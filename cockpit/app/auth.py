@@ -172,12 +172,14 @@ def metrics_source(ip: str) -> bool:
 
 def allowed(path: str, ip: str, cookie_header: str | None, forwarded: bool = False) -> bool:
     """forwarded : la requête porte un en-tête de reverse proxy (X-Forwarded-For…). Prometheus et Grafana n'en
-    envoient pas ; une personne passée par un proxy doit se connecter comme les autres."""
+    envoient pas ; une personne passée par un proxy doit se connecter comme les autres.
+    Un réseau de confiance vaut pour l'adresse de la machine qui se connecte (l'écran mural) : derrière un reverse proxy,
+    cette adresse est celle du proxy, partagée par tous ceux qui passent par lui, donc elle ne dispense de rien."""
     if path in MACHINE_PATHS and not forwarded and metrics_source(ip):
         return True
     if misconfigured():
         return is_public(path) and path not in ("/api/login",)
-    if not active() or is_public(path) or trusted(ip):
+    if not active() or is_public(path) or (trusted(ip) and not forwarded):
         return True
     return valid(cookie_value(cookie_header))
 

@@ -5,7 +5,7 @@ Please report vulnerabilities **privately**, through GitHub's "Report a vulnerab
 ## Deployment recommendations
 
 - **The cockpit asks for a password** (since this version). `./setup.sh` generates it, shows it at the end and keeps it in `.env` (`COCKPIT_PASSWORD`). Sessions are signed cookies (HttpOnly, SameSite) that end at sign-out and when the password changes, and repeated wrong passwords are slowed down (5 tries per 5 minutes per address).
-  - Wall screen: list its address in `COCKPIT_TRUSTED_NETWORKS` instead of turning the login off.
+  - Wall screen: list its address in `COCKPIT_TRUSTED_NETWORKS` instead of turning the login off. It only applies to devices that connect directly: anyone relayed by a reverse proxy signs in, whatever the proxy's address.
   - `COCKPIT_AUTH=off` removes the login: only for a personal lab.
 - **`/metrics` is no longer public**: it lists every device (IP, MAC, name, OS). Without a session it only answers the local Docker networks (where Prometheus and Grafana read it from), never a request relayed by a reverse proxy. An external Prometheus, or one installed directly on the host: add its address to `COCKPIT_METRICS_NETWORKS` (e.g. `127.0.0.1/32`).
 - **Behind an HTTPS reverse proxy** that sends `X-Forwarded-Proto: https`, the session cookie is marked `Secure`.

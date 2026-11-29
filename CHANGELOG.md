@@ -4,6 +4,7 @@
 
 Not published yet: these changes will make the next release.
 
+- Security: `COCKPIT_TRUSTED_NETWORKS` now only spares the sign-in to devices that connect directly (a wall screen). A request relayed by a reverse proxy always needs a session, even when the proxy's own address is in a trusted network.
 - Windows agent: the installer's messages showed garbled accents ("TÃ©lÃ©chargement") in Windows PowerShell 5.1; the script now carries a UTF-8 byte order mark. Tested by installing the agent on ten Windows Server 2016 machines at once with PowerShell remoting.
 - Networks to ignore: a network seen but that is not a building (an isolated VM, the phone network) can be given to `./setup.sh --configure` ("Networks to ignore", or `ignore_networks` in `config/cockpit.yml`). It stays on the map, and the overview and Setup screen stop flagging it as not declared.
 - Wording: NetCockpit no longer assumes a provider manages your network. The README, the setup assistant, the Setup and Switches screens, the Grafana switch dashboard and the AI diagnosis now speak to every team: turn SNMP on on your switches, or ask whoever manages them. The Switches screen points to `./setup.sh --configure` instead of editing `config/cockpit.yml` by hand.

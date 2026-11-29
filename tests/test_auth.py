@@ -80,6 +80,16 @@ class Access(unittest.TestCase):
         self.assertTrue(a.allowed("/api/overview", "10.0.9.7", None))
         self.assertFalse(a.allowed("/api/overview", "192.0.2.51", None))
 
+    def test_trusted_network_does_not_cover_a_reverse_proxy(self):
+        # the proxy sits in a trusted network: the people it relays still sign in
+        a = load(COCKPIT_TRUSTED_NETWORKS="10.10.9.0/24")
+        self.assertFalse(a.allowed("/api/overview", "10.10.9.20", None, forwarded=True))
+        self.assertFalse(a.allowed("/", "10.10.9.20", None, forwarded=True))
+        token, _ = a.new_session()
+        self.assertTrue(a.allowed("/api/overview", "10.10.9.20", f"nc_session={token}", forwarded=True))
+        self.assertTrue(a.allowed("/login", "10.10.9.20", None, forwarded=True))
+        self.assertTrue(a.allowed("/api/overview", "10.10.9.21", None))   # the wall screen itself, direct
+
     def test_auth_off_opens_everything(self):
         a = load(COCKPIT_AUTH="off")
         self.assertTrue(a.allowed("/api/overview", "192.0.2.50", None))
