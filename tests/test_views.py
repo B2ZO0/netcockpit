@@ -1,6 +1,8 @@
 """API views follow the building filter the same way on every screen."""
 import json
 import os
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -85,6 +87,57 @@ class OnlineDemo(unittest.TestCase):
         recorded = set(re.findall(r'"([a-z]+)"', build[build.index("for name in ("):build.index("for s in sites")]))
         handled = {"node", "ai", "rescan", "login", "logout"}   # recorded per device / answered by the shim / never in the demo
         self.assertEqual(sorted(used - recorded - handled), [])
+
+
+SHIM_RUN = r"""
+const vm = require("vm"), fs = require("fs");
+const [file, width, uiLang, browserLang] = process.argv.slice(1);
+const listeners = {}, made = [], view = { style: {} };
+const sandbox = {
+  fetch: () => new Promise(() => {}), TextEncoder, URL, Response: function () {},
+  location: { href: "https://example.test/netcockpit/", origin: "https://example.test" },
+  navigator: { language: browserLang },
+  matchMedia: (q) => ({ matches: Number(width) <= Number(/max-width: (\d+)px/.exec(q)[1]), addEventListener() {} }),
+  document: {
+    addEventListener: (ev, fn) => { listeners[ev] = fn; },
+    createElement: () => { const el = { style: {} }; made.push(el); return el; },
+    getElementById: (id) => (id === "view" ? view : null),
+    body: { appendChild() {} },
+  },
+};
+sandbox.window = sandbox;
+const ctx = vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(file, "utf8"), ctx);
+vm.runInContext(`const I18n = { lang: ${JSON.stringify(uiLang)} };`, ctx);   // like i18n.js: a global constant
+listeners.DOMContentLoaded();
+const b = made[0];
+const css = Object.fromEntries((b.style.cssText || "").split(";").filter(Boolean).map((d) => d.split(":").map((x) => x.trim())));
+console.log(JSON.stringify({ bottom: b.style.bottom || css.bottom, text: b.textContent, viewPad: view.style.paddingBottom || "" }));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class OnlineDemoBanner(unittest.TestCase):
+    """The "Live demo" banner of the online demo (scripts/demo-shim.js)."""
+
+    def banner(self, width, ui_lang="en", browser_lang="en-US"):
+        shim = APP.parent.parent / "scripts" / "demo-shim.js"
+        out = subprocess.run(["node", "-e", SHIM_RUN, str(shim), str(width), ui_lang, browser_lang],
+                             capture_output=True, text=True, timeout=30, check=True).stdout
+        return json.loads(out)
+
+    def test_banner_stays_above_the_phone_navigation(self):
+        # measured with Playwright at 390x844: the banner covered every icon of the bottom navigation bar (56 px high)
+        b = self.banner(390)
+        self.assertGreaterEqual(int(b["bottom"].rstrip("px")), 56 + 8)
+        self.assertTrue(b["viewPad"])   # the end of each screen is not hidden under the banner either
+
+    def test_banner_keeps_its_corner_on_a_computer(self):
+        self.assertEqual(self.banner(1440)["bottom"], "16px")
+
+    def test_banner_speaks_the_interface_language(self):
+        self.assertIn("Démo en ligne", self.banner(1440, "fr", "en-US")["text"])
+        self.assertIn("Live demo", self.banner(1440, "en", "fr-FR")["text"])
 
 
 class Phone(unittest.TestCase):

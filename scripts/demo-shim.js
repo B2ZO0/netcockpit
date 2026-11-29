@@ -41,7 +41,9 @@
 
   // banner: this is a demo, here is how to install it
   document.addEventListener("DOMContentLoaded", () => {
-    const fr = (window.I18n && window.I18n.lang ? window.I18n.lang : navigator.language || "").startsWith("fr");
+    // I18n (i18n.js) is a global constant, not a property of window: read it by name, as the interface does
+    const lang = typeof I18n !== "undefined" && I18n.lang ? I18n.lang : navigator.language || "";
+    const fr = String(lang).startsWith("fr");
     const b = document.createElement("a");
     b.href = "https://github.com/B2ZO0/netcockpit";
     b.target = "_blank"; b.rel = "noopener";
@@ -50,6 +52,16 @@
     b.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:9999;padding:8px 14px;border-radius:999px;" +
       "background:linear-gradient(90deg,#7c3aed,#c026d3);color:#fff;font:600 13px/1.2 system-ui,sans-serif;" +
       "text-decoration:none;box-shadow:0 6px 20px rgba(124,58,237,.35)";
+    // on a phone the navigation bar (56 px) runs along the bottom: the banner sits above it, never over it
+    const phone = window.matchMedia ? window.matchMedia("(max-width: 760px)") : null;
+    const place = () => {
+      const small = !!(phone && phone.matches);
+      b.style.bottom = small ? "68px" : "16px";
+      const view = document.getElementById("view");
+      if (view) view.style.paddingBottom = small ? "72px" : "";
+    };
+    place();
+    if (phone && phone.addEventListener) phone.addEventListener("change", place);
     document.body.appendChild(b);
   });
 })();
