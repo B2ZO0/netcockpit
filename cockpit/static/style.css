@@ -353,6 +353,10 @@ pre.cmd { background: var(--sunken); border: 1px solid var(--line); border-radiu
   .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gauge { border-left: 0; border-top: 1px solid var(--line); }
   .verdict h2 { font-size: 22px; } .verdict .ai { display: none; }
   #drawer { width: 100vw; }
+  /* rien ne déborde de l'écran : résultats de recherche à la largeur de l'écran, tableaux défilant dans leur cadre, longues commandes coupées */
+  #search-results { position: fixed; top: calc(var(--top) - 4px); left: 12px; right: 12px; width: auto; max-height: 60vh; }
+  .panel > table.t { display: block; overflow-x: auto; }
+  .st-how code { overflow-wrap: anywhere; }
   /* au doigt : tout ce qu'on touche fait au moins 40 px de haut ; les liens texte gardent leur place mais se touchent plus facilement */
   .chip, button.sm, button.ai, .site-chip { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
   .notice a, span.right a, #view p a { display: inline-block; padding: 12px 0; margin: -12px 0; }

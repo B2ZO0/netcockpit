@@ -4,6 +4,7 @@
 
 Not published yet: these changes will make the next release.
 
+- Phones: search results fit the screen, and the Services, Switches and Setup screens no longer scroll sideways (wide tables scroll inside their panel, long addresses wrap), so the certificate column of the web checks stays reachable.
 - Online demo: on phones, the "Live demo" banner sits above the navigation bar instead of covering it, and it follows the interface language.
 - Security: `COCKPIT_TRUSTED_NETWORKS` now only spares the sign-in to devices that connect directly (a wall screen). A request relayed by a reverse proxy always needs a session, even when the proxy's own address is in a trusted network.
 - Windows agent: the installer's messages showed garbled accents ("TÃ©lÃ©chargement") in Windows PowerShell 5.1; the script now carries a UTF-8 byte order mark. Tested by installing the agent on ten Windows Server 2016 machines at once with PowerShell remoting.

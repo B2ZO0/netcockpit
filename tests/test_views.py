@@ -148,6 +148,16 @@ class Phone(unittest.TestCase):
         phone = phone[:phone.index("@media (prefers-reduced-motion")]
         self.assertRegex(phone, r"\.chip, button\.sm, button\.ai, \.site-chip \{ min-height: 40px;")
 
+    def test_nothing_runs_off_a_phone_screen(self):
+        # measured with Playwright at 390 px: search results from -139 to 301 px, the Services, Switches and Setup
+        # screens 479, 407 and 425 px wide (tables and a long Telegram address)
+        css = (APP.parent / "static" / "style.css").read_text(encoding="utf-8")
+        phone = css[css.index("@media (max-width: 760px)"):]
+        phone = phone[:phone.index("@media (prefers-reduced-motion")]
+        self.assertRegex(phone, r"#search-results \{ position: fixed;[^}]*left: 12px; right: 12px; width: auto;")
+        self.assertRegex(phone, r"\.panel > table\.t \{ display: block; overflow-x: auto; \}")
+        self.assertRegex(phone, r"\.st-how code \{ overflow-wrap: anywhere; \}")
+
 
 if __name__ == "__main__":
     unittest.main()
