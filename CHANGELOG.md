@@ -4,6 +4,7 @@
 
 Not published yet: these changes will make the next release.
 
+- Updates: Grafana 13.3.2 and Loki 3.7.11 (patch releases of the versions already used); `./setup.sh --update` downloads them.
 - **Prometheus and Grafana read the cockpit with a key of their own**: `/metrics` (the whole inventory) and the Grafana node graph now answer the key `COCKPIT_METRICS_KEY`, created by `./setup.sh` and given to Prometheus (a file in `secrets/`) and Grafana, instead of answering every container of the host. Another container on the monitoring host can no longer read the inventory. An external Prometheus uses the same key (`authorization: credentials_file`, see docs/configuration.md); `COCKPIT_METRICS_NETWORKS` keeps working. **Updating**: `./setup.sh --update` creates the key and restarts what needs it, nothing to do. Checked in CI with the real Prometheus and Grafana of the stack against a cockpit with the password on.
 - Phones: search results fit the screen, and the Services, Switches and Setup screens no longer scroll sideways (wide tables scroll inside their panel, long addresses wrap), so the certificate column of the web checks stays reachable.
 - Online demo: on phones, the "Live demo" banner sits above the navigation bar instead of covering it, and it follows the interface language.
