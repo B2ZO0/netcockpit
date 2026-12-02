@@ -37,6 +37,8 @@ After any change: `./setup.sh`.
 |---|---|
 | `PUBLIC_HOST` | IP or DNS name of the monitoring VM (links in alerts and between tools). |
 | `COCKPIT_IMAGE` | `auto` (default): download the ready-made cockpit image matching your code from `ghcr.io/b2zo0/netcockpit`, build it on the host if unavailable. `build`: always build on the host. A registry mirror (`registry.example.local/netcockpit`): same automatic tag, from your registry. With a tag (`…/netcockpit:1.2`): that exact image. |
+| `COCKPIT_METRICS_KEY` | Key with which Prometheus and Grafana read the cockpit's `/metrics` (the whole inventory) and the node graph. Created by `./setup.sh`; other containers of the host can no longer read them without it. To change it: delete the line, then `./setup.sh`. |
+| `COCKPIT_METRICS_NETWORKS` | Older way, without a key: addresses allowed to read `/metrics`, e.g. `127.0.0.1/32`. Prefer the key. |
 | `RETENTION` | Prometheus retention (default `30d`). Loki retention is in `loki/loki.yml`. |
 | `GRAFANA_ADMIN_PASSWORD` | Grafana `admin` password. |
 | `ENABLE_ZABBIX` | `true` / `false`. Zabbix uses ~0.5 GB of RAM on a small network, more as it grows. |
@@ -50,6 +52,20 @@ After any change: `./setup.sh`.
 | `DISCORD_WEBHOOK_URL` | Channel settings → Integrations → Webhooks. |
 | `ALERT_EMAIL_TO`, `SMTP_*` | Email notifications. |
 | `NOTIFY_INFO` | Send "info" alerts (new device, reboot…). |
+
+### Another Prometheus reads the cockpit
+
+`/metrics` answers with the key `COCKPIT_METRICS_KEY` (in `.env`), sent as `Authorization: Bearer <key>`. In the other Prometheus:
+
+```yaml
+scrape_configs:
+  - job_name: netcockpit
+    authorization:
+      credentials_file: /etc/prometheus/netcockpit.key   # a file holding the key only, readable by Prometheus
+    static_configs: [{ targets: ["monitoring.example.local:8088"] }]
+```
+
+Check from that machine: `curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer <key>" http://monitoring.example.local:8088/metrics` answers `200` (`401` without the key). The key only opens `/metrics` and the node graph, nothing else of the cockpit. It travels in clear over HTTP: keep it on your internal network or behind an HTTPS reverse proxy.
 
 ### Read-only VMware account
 

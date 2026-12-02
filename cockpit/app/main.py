@@ -690,7 +690,8 @@ class Handler(BaseHTTPRequestHandler):
     def _gate(self, path):
         """True si la requête peut continuer ; sinon la réponse (401 ou page de connexion) est envoyée."""
         forwarded = any(self.headers.get(h) for h in FORWARD_HEADERS)
-        if auth.allowed(path, self.client_address[0], self.headers.get("Cookie"), forwarded):
+        if auth.allowed(path, self.client_address[0], self.headers.get("Cookie"), forwarded,
+                        self.headers.get("Authorization")):
             return True
         if path.startswith("/api/") or path == "/metrics":
             self._send(401, {"error": "login required"})
@@ -841,6 +842,8 @@ def main():
         log.error("connexion activée mais COCKPIT_PASSWORD est vide : l'interface reste fermée. Lance ./setup.sh")
     elif not auth.active():
         log.warning("interface SANS mot de passe (COCKPIT_AUTH=off) : toute personne du réseau peut la consulter")
+    elif not auth.METRICS_KEY:
+        log.warning("pas de COCKPIT_METRICS_KEY : /metrics répond à tous les conteneurs Docker de la machine. Lance ./setup.sh")
     C.TARGETS_DIR.mkdir(parents=True, exist_ok=True)
     try:
         write_targets()

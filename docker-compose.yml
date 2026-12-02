@@ -27,6 +27,7 @@ services:
       COCKPIT_TRUSTED_NETWORKS: ${COCKPIT_TRUSTED_NETWORKS:-}
       COCKPIT_SESSION_HOURS: ${COCKPIT_SESSION_HOURS:-12}
       COCKPIT_METRICS_NETWORKS: ${COCKPIT_METRICS_NETWORKS:-}
+      COCKPIT_METRICS_KEY: ${COCKPIT_METRICS_KEY:-}   # Prometheus and Grafana read /metrics and the node graph with it
       COCKPIT_CONFIG: /config/cockpit.yml
       COCKPIT_TARGETS_DIR: /targets
       COCKPIT_DATA_DIR: /data
@@ -73,6 +74,11 @@ services:
     volumes:
       - ./prometheus:/etc/prometheus:ro
       - ./data/targets:/etc/prometheus-targets:ro
+      - type: bind                               # key to read the cockpit (COCKPIT_METRICS_KEY), generated from .env
+        source: ./secrets/cockpit-metrics.key
+        target: /etc/prometheus-secrets/cockpit-metrics.key
+        read_only: true
+        bind: { create_host_path: false }
       - prometheus-data:/prometheus
     ports: ["127.0.0.1:9091:9090"]   # this host only (cockpit); agents push through agent-gateway (9090)
     extra_hosts: ["host.docker.internal:host-gateway"]
@@ -157,6 +163,7 @@ services:
       GF_PLUGINS_PREINSTALL_SYNC: yesoreyeram-infinity-datasource,alexanderzobnin-zabbix-app
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/00-vue-ensemble.json
       ZABBIX_GRAFANA_PASSWORD: ${ZABBIX_GRAFANA_PASSWORD:-}
+      COCKPIT_METRICS_KEY: ${COCKPIT_METRICS_KEY:-}   # the node graph reads the cockpit with it (datasources.yml)
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro

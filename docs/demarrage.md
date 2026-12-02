@@ -240,6 +240,7 @@ Sans git (installation par archive) : décompresse la nouvelle version DANS ce m
 |---|---|
 | Le cockpit affiche « Site A », « 10.10.0.x », DC01, DC02 | C'est la configuration d'exemple de la démo. Relance `./setup.sh --configure`. |
 | Un réseau n'apparaît pas | Il n'est déclaré dans aucun bâtiment : `./setup.sh --configure`. Vérifie aussi que la VM le joint : `ping <une IP de ce réseau>`. |
+| Le graphe du réseau est vide dans Grafana, ou la cible `cockpit` est en panne dans Prometheus | Prometheus et Grafana lisent le cockpit avec leur propre clé (`COCKPIT_METRICS_KEY` dans `.env`). Si tu l'as modifiée ou vidée : supprime la ligne et lance `./setup.sh`, qui crée une nouvelle clé et la donne aux trois. |
 | Changer le mot de passe du cockpit | Dans `.env`, modifie la ligne `COCKPIT_PASSWORD=` (`nano .env`), puis `./setup.sh`. Les sessions ouvertes se ferment : chacun se reconnecte avec le nouveau mot de passe. |
 | Pastille Zabbix rouge juste après l'installation | Zabbix crée sa base : attends 3 minutes. |
 | Pastille Zabbix rouge qui ne passe jamais au vert | Le mot de passe de `.env` ne correspond plus à la base, souvent parce que `.env` a été recréé (installation dans un autre dossier). Remets l'ancien `.env` depuis `backups/<date>/` ou l'ancien dossier, puis `./setup.sh`. Sinon : `docker compose logs --tail 50 zabbix-server zabbix-web`. |

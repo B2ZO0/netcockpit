@@ -5,9 +5,11 @@ COCKPIT_AUTH               on (défaut) | off
 COCKPIT_SECRET             clé de signature des sessions (générée par setup.sh)
 COCKPIT_TRUSTED_NETWORKS   réseaux autorisés sans connexion (écran mural), ex. "192.0.2.50/32,10.0.9.0/24"
 COCKPIT_SESSION_HOURS      durée d'une session (défaut 12)
-COCKPIT_METRICS_NETWORKS   réseaux autorisés à lire /metrics sans connexion, en plus des réseaux Docker locaux
-                           (d'où Prometheus et Grafana interrogent le cockpit), ex. "127.0.0.1/32" pour un Prometheus
-                           installé directement sur la machine
+COCKPIT_METRICS_KEY        clé de Prometheus et Grafana (générée par setup.sh) : /metrics et le graphe de Grafana
+                           répondent à « Authorization: Bearer <clé> ». Sans clé (installation qui n'a pas relancé
+                           setup.sh), ils répondent aux réseaux Docker locaux comme avant.
+COCKPIT_METRICS_NETWORKS   réseaux autorisés à lire /metrics sans connexion ni clé, ex. "127.0.0.1/32" pour un
+                           Prometheus installé directement sur la machine (une clé est préférable)
 """
 import hashlib
 import hmac
@@ -40,6 +42,7 @@ def _networks(value: str | None) -> list:
 
 TRUSTED = _networks(os.environ.get("COCKPIT_TRUSTED_NETWORKS"))
 METRICS_NETWORKS = _networks(os.environ.get("COCKPIT_METRICS_NETWORKS"))
+METRICS_KEY = (os.environ.get("COCKPIT_METRICS_KEY") or "").strip()
 DOCKER_IFACES = re.compile(r"^(docker\d*|br-)")
 _docker = {"at": 0.0, "nets": []}
 
@@ -49,8 +52,9 @@ _docker = {"at": 0.0, "nets": []}
 PUBLIC_PREFIXES = ("/login", "/api/login", "/health", "/-/healthy", "/agents/",
                    "/lib/fonts/", "/style.css", "/i18n.js", "/favicon", "/login.js", "/theme.js")
 
-# Chemins lus par des machines (Prometheus, le graphe de Grafana) : ouverts aux réseaux Docker locaux et à
-# COCKPIT_METRICS_NETWORKS, jamais à une requête relayée par un reverse proxy (voir allowed).
+# Chemins lus par des machines (Prometheus, le graphe de Grafana) : ouverts à qui présente la clé COCKPIT_METRICS_KEY et
+# à COCKPIT_METRICS_NETWORKS ; aux réseaux Docker locaux seulement s'il n'y a pas de clé. Sans clé, jamais à une requête
+# relayée par un reverse proxy (voir allowed).
 MACHINE_PATHS = ("/metrics", "/api/nodegraph")
 
 _fails: dict[str, list[float]] = {}
@@ -158,24 +162,41 @@ def docker_networks() -> list:
     return nets
 
 
+def metrics_key_ok(authorization: str | None) -> bool:
+    """« Authorization: Bearer <COCKPIT_METRICS_KEY> », comparé en temps constant. Pas de clé configurée : jamais."""
+    if not METRICS_KEY or not authorization:
+        return False
+    scheme, _, value = authorization.strip().partition(" ")
+    if scheme.lower() != "bearer":
+        return False
+    return hmac.compare_digest(value.strip().encode(errors="replace"), METRICS_KEY.encode())
+
+
 def metrics_source(ip: str) -> bool:
-    """Qui peut lire /metrics sans connexion : les conteneurs Docker locaux (Prometheus, Grafana) et les réseaux de
-    COCKPIT_METRICS_NETWORKS. Pas 127.0.0.1 : un reverse proxy installé sur la machine arrive de là."""
+    """Qui peut lire /metrics sans connexion ni clé : les réseaux de COCKPIT_METRICS_NETWORKS, et les conteneurs Docker
+    locaux seulement tant qu'aucune clé n'est configurée (avec une clé, Prometheus et Grafana la présentent : un autre
+    conteneur de la machine ne lit plus l'inventaire). Pas 127.0.0.1 : un reverse proxy installé sur la machine arrive
+    de là."""
     try:
         a = ipaddress.ip_address(ip)
     except ValueError:
         return False
     if any(a in n for n in METRICS_NETWORKS):
         return True
+    if METRICS_KEY:
+        return False
     return any(a in n for n in docker_networks())
 
 
-def allowed(path: str, ip: str, cookie_header: str | None, forwarded: bool = False) -> bool:
+def allowed(path: str, ip: str, cookie_header: str | None, forwarded: bool = False,
+            authorization: str | None = None) -> bool:
     """forwarded : la requête porte un en-tête de reverse proxy (X-Forwarded-For…). Prometheus et Grafana n'en
     envoient pas ; une personne passée par un proxy doit se connecter comme les autres.
+    authorization : en-tête Authorization ; la clé de Prometheus et Grafana n'ouvre que /metrics et le graphe, d'où
+    qu'elle vienne (elle prouve qui demande, contrairement à une adresse).
     Un réseau de confiance vaut pour l'adresse de la machine qui se connecte (l'écran mural) : derrière un reverse proxy,
     cette adresse est celle du proxy, partagée par tous ceux qui passent par lui, donc elle ne dispense de rien."""
-    if path in MACHINE_PATHS and not forwarded and metrics_source(ip):
+    if path in MACHINE_PATHS and (metrics_key_ok(authorization) or (not forwarded and metrics_source(ip))):
         return True
     if misconfigured():
         return is_public(path) and path not in ("/api/login",)

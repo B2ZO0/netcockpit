@@ -23,6 +23,7 @@ scrape_configs:
   - job_name: snmp_exporter
     static_configs: [{ targets: ["snmp-exporter:9116"] }]
   - job_name: cockpit
+    authorization: { credentials_file: /etc/prometheus-secrets/cockpit-metrics.key }   # COCKPIT_METRICS_KEY
     static_configs: [{ targets: ["host.docker.internal:8088"] }]
 
   # --- Sondes : tout ce que cockpit a découvert + les équipements de config/cockpit.yml ---

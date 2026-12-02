@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Génère, à partir du .env : secrets/alertmanager.yml, secrets/snmp-auth.yml et secrets/agent-gateway.conf
-(bibliothèque standard uniquement). Les fichiers YAML produits sont du JSON, qui est du YAML valide.
+"""Génère, à partir du .env : secrets/alertmanager.yml, secrets/snmp-auth.yml, secrets/agent-gateway.conf et
+secrets/cockpit-metrics.key (bibliothèque standard uniquement). Les fichiers YAML produits sont du JSON, qui est du YAML valide.
 
 secrets/ est en 700 : les autres utilisateurs de la machine ne peuvent pas l'ouvrir. Les fichiers sont en 644 car les
 conteneurs (Alertmanager, SNMP exporter) tournent sous un autre utilisateur et les lisent par un montage du fichier lui-même,
@@ -122,6 +122,17 @@ def agent_gateway(env):
     return "\n".join(lines), mode
 
 
+def metrics_key(env):
+    """Clé avec laquelle Prometheus lit /metrics (COCKPIT_METRICS_KEY). Contrôlée comme le jeton des agents : la même
+    valeur part dans l'en-tête que Grafana envoie, rien d'autre qu'une valeur simple ne doit y entrer."""
+    key = env.get("COCKPIT_METRICS_KEY", "")
+    if not TOKEN_RE.fullmatch(key):
+        sys.exit("COCKPIT_METRICS_KEY (.env) doit faire 16 à 128 caractères parmi A-Z a-z 0-9 _ - : supprime la ligne et "
+                 "relance ./setup.sh, il en génère une nouvelle. / COCKPIT_METRICS_KEY in .env must be 16 to 128 "
+                 "characters (A-Z a-z 0-9 _ -): delete the line and run ./setup.sh again, it creates a new one.")
+    return key
+
+
 def _write(path, text):
     path.write_text(text, encoding="utf-8")
     path.chmod(0o644)
@@ -145,6 +156,7 @@ def render(root):
     gateway, mode = agent_gateway(env)
     _write(secrets / "agent-gateway.conf", gateway)
     print("Agents : jeton exigé" if mode == "required" else "Agents : jeton accepté mais pas encore exigé (AGENT_AUTH=optional)")
+    _write(secrets / "cockpit-metrics.key", metrics_key(env))   # Prometheus lit ce fichier à chaque collecte
 
     # Copies des versions précédentes, lisibles par tous les utilisateurs de la machine : retirées.
     for old in (root / "alertmanager" / "alertmanager.yml", root / "snmp" / "auth.yml"):

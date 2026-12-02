@@ -56,7 +56,7 @@ class GatewayRule(unittest.TestCase):
     def test_rendered_next_to_the_other_secrets(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / ".env").write_text(f"AGENT_TOKEN={TOKEN}\n", encoding="utf-8")
+            (root / ".env").write_text(f"AGENT_TOKEN={TOKEN}\nCOCKPIT_METRICS_KEY=ci-metrics-key-0123456789\n", encoding="utf-8")
             render_config.render(root)
             conf = root / "secrets" / "agent-gateway.conf"
             self.assertEqual(conf.stat().st_mode & 0o777, 0o644)          # read through a file mount by nginx

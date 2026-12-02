@@ -33,6 +33,7 @@ datasources:
       implementation: prometheus
       handleGrafanaManagedAlerts: false
 
+  # le graphe du réseau ; le cockpit ne répond qu'avec sa clé (COCKPIT_METRICS_KEY), envoyée seulement à allowedHosts
   - name: Cockpit
     uid: cockpit
     type: yesoreyeram-infinity-datasource
@@ -40,6 +41,9 @@ datasources:
     jsonData:
       allowedHosts:
         - http://host.docker.internal:8088
+      httpHeaderName1: Authorization
+    secureJsonData:
+      httpHeaderValue1: Bearer ${COCKPIT_METRICS_KEY}
 
   # Zabbix (compte "grafana" en lecture seule créé automatiquement par le cockpit)
   - name: Zabbix
