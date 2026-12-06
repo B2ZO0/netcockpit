@@ -255,7 +255,7 @@ const Topo = (() => {
       <span style="color:var(--up)"><b>${s.up ?? 0}</b> ${t("tp.ok")}</span>
       <span style="color:${s.down ? "var(--down)" : "var(--muted)"}"><b>${s.down ?? 0}</b> ${t("tp.down")}</span>
       <span style="color:${s.warning ? "var(--warning)" : "var(--muted)"}"><b>${s.warning ?? 0}</b> ${t("tp.alerts")}</span>
-      <span class="muted"><b>${s.absent ?? 0}</b> ${t("tp.absent")}</span>`;
+      <span class="muted"><b>${(s.absent ?? 0) + (s.off ?? 0)}</b> ${t("tp.absent")}</span>`;
   }
 
   function highlight(id) {

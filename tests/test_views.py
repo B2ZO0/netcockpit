@@ -120,6 +120,16 @@ class AiRequestInput(unittest.TestCase):
             srv.server_close()
 
 
+class TopologyCounters(unittest.TestCase):
+    def test_counters_add_up_to_the_total(self):
+        # demo, all buildings: "78 devices, 68 OK, 1 down, 3 warnings, 5 absent" - the device that is off was in none
+        js = (APP.parent / "static" / "topo.js").read_text(encoding="utf-8")
+        stats = js[js.index('$("#topo-stats").innerHTML'):]
+        stats = stats[:stats.index("`;") + 2]
+        for key in ("s.up", "s.down", "s.warning", "s.absent", "s.off"):
+            self.assertIn(key, stats)
+
+
 class OnlineDemo(unittest.TestCase):
     def test_every_screen_call_is_recorded_for_the_online_demo(self):
         import re

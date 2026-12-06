@@ -4,6 +4,7 @@
 
 Not published yet: these changes will make the next release.
 
+- Topology: the counters above the map add up to the total again; devices that are off were counted in the total but in no counter, they now join the absent ones ("absent or off", the grey of the legend).
 - Device sheet: the Grafana and Zabbix links keep a name that contains `&`, `#` or spaces whole (the filter was cut at that character), and the web interface link is only offered for a real IP address. An AI request with a malformed device id now gets a clear 400 answer instead of an internal error.
 - Security: without a session, the cockpit only serves the sign-in page, its own files, the health check and the agent scripts, however the address is written; addresses containing `.` or `..` segments are refused.
 - Updates: Grafana 13.3.2 and Loki 3.7.11 (patch releases of the versions already used); `./setup.sh --update` downloads them.
