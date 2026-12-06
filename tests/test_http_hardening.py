@@ -103,6 +103,17 @@ class Server(unittest.TestCase):
             urllib.request.urlopen(req, timeout=5)
         self.assertEqual(e.exception.code, 401)
 
+    def test_public_prefixes_only_open_their_own_files(self):
+        # "/agents/" and "/login" are open without a session: an address that starts with them but climbs out with ".."
+        # must not open anything else
+        for path in ("/agents/../index.html", "/login/../core.js", "/lib/fonts/../../views.js", "/agents/./../api/overview"):
+            reply = self.raw(f"GET {path} HTTP/1.1\r\nHost: x\r\n\r\n".encode())
+            self.assertFalse(reply.startswith("HTTP/1.0 200"), f"{path}: {reply[:40]}")
+        reply = self.raw(b"POST /agents/../api/rescan HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}")
+        self.assertFalse(reply.startswith("HTTP/1.0 202"), reply[:40])
+        self.assertTrue(self.raw(b"GET /login HTTP/1.1\r\nHost: x\r\n\r\n").startswith("HTTP/1.0 200"))
+        self.assertTrue(self.raw(b"GET /style.css HTTP/1.1\r\nHost: x\r\n\r\n").startswith("HTTP/1.0 200"))
+
     def test_garbage_cookie_gets_an_answer(self):
         reply = self.raw(b"GET /api/features HTTP/1.1\r\nHost: x\r\nCookie: nc_session=\xb2.ab\r\n\r\n")   # "²": a digit for isdigit()
         self.assertTrue(reply.startswith("HTTP/1.0 401"), reply)

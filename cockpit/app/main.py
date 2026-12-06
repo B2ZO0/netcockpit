@@ -689,6 +689,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _gate(self, path):
         """True si la requête peut continuer ; sinon la réponse (401 ou page de connexion) est envoyée."""
+        # Le contrôle se fait sur le chemin tel qu'il est écrit : un segment « . » ou « .. » ferait qu'un chemin public
+        # (/agents/, /login…) désigne en réalité un autre fichier. Aucun lien de l'interface n'en contient.
+        if any(seg in (".", "..") for seg in path.split("/")):
+            self._send(400, {"error": "bad path"})
+            return False
         forwarded = any(self.headers.get(h) for h in FORWARD_HEADERS)
         if auth.allowed(path, self.client_address[0], self.headers.get("Cookie"), forwarded,
                         self.headers.get("Authorization")):
