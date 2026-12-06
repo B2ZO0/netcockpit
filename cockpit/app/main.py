@@ -9,7 +9,7 @@ import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import ai
 import auth
@@ -317,19 +317,27 @@ def node_detail(nid):
     if n["id"] in mdl.switch_ports:
         sv = M.switches_view(mdl, traffic())
         d["switch"] = next((s for s in sv["switches"] if s["id"] == nid), None)
-    feats = features()
+    d["links"] = node_links(n, features())
+    return d
+
+
+def node_links(n, feats):
+    """Liens de la fiche d'un équipement. Les noms viennent du réseau (NetBIOS, DNS, agents) : ils sont encodés dans
+    l'adresse, pour qu'un « & », un « # » ou un espace ne coupe pas le filtre de Grafana ou de Zabbix."""
     links = []
+    ip = n.get("ip")
     g = feats["grafana_url"]
     if g and n.get("agent"):
-        links += [("Métriques (Grafana)", f"{g}/d/serveur?var-instance={n['agent']}"), ("Logs (Grafana)", f"{g}/d/logs?var-host={n['agent']}")]
+        inst = quote(str(n["agent"]), safe="")
+        links += [("Métriques (Grafana)", f"{g}/d/serveur?var-instance={inst}"), ("Logs (Grafana)", f"{g}/d/logs?var-host={inst}")]
     if g and ip:
-        links.append(("Historique réseau", f"{g}/d/reseau?var-node={nid}"))
+        links.append(("Historique réseau", f"{g}/d/reseau?var-node={quote(str(n['id']), safe='')}"))
     if feats["zabbix"] and feats["zabbix"]["url"]:
-        links.append(("Zabbix", f"{feats['zabbix']['url']}/zabbix.php?action=problem.view&filter_set=1&name={n['name']}"))
-    if ip and n["role"] in ("switch", "network", "firewall", "router", "gateway", "nas", "printer", "esxi", "wifi"):
-        links.append(("Interface web", f"https://{ip}"))
-    d["links"] = [{"label": a, "url": b} for a, b in links]
-    return d
+        links.append(("Zabbix", f"{feats['zabbix']['url']}/zabbix.php?action=problem.view&filter_set=1&name={quote(str(n['name'] or ''), safe='')}"))
+    if probe_address(ip) and n["role"] in ("switch", "network", "firewall", "router", "gateway", "nas", "printer", "esxi", "wifi"):
+        host = f"[{ip}]" if ":" in str(ip) else ip
+        links.append(("Interface web", f"https://{host}"))
+    return [{"label": a, "url": b} for a, b in links]
 
 
 _traffic = {"t": 0, "data": {}}
@@ -826,6 +834,8 @@ class Handler(BaseHTTPRequestHandler):
                 RESCAN.set()
                 return self._send(202, {"ok": True})
             if url.path == "/api/ai/explain":
+                if not isinstance(body.get("id", ""), str):
+                    return self._send(400, {"error": "id must be text"})
                 d = node_detail(body.get("id", ""))
                 if not d:
                     return self._send(404, {"error": "équipement introuvable"})

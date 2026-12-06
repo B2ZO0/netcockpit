@@ -9,6 +9,7 @@ import time
 import types
 from unittest import mock
 import unittest
+import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -74,6 +75,49 @@ class InventoryCsv(unittest.TestCase):
             self.assertFalse(cell.lstrip('"')[:1] in ("=", "+", "-", "@", "\t"), line)
         self.assertIn("'=HYPERLINK", line)
         self.assertIn("192.0.2.9", line)
+
+
+class DeviceSheetLinks(unittest.TestCase):
+    FEATS = {"grafana_url": "http://192.0.2.5:3000", "zabbix": {"url": "http://192.0.2.5:8081"}}
+
+    def test_names_from_the_network_stay_inside_their_filter(self):
+        # a NetBIOS, DNS or agent name may hold "&", "#" or spaces: the Zabbix and Grafana filters must keep it whole
+        import main
+        from urllib.parse import parse_qs, urlparse
+        n = {"id": "ip:192.0.2.20", "name": "R&D #2 srv", "ip": "192.0.2.20", "agent": "R&D #2 srv", "role": "switch"}
+        links = {l["label"]: l["url"] for l in main.node_links(n, self.FEATS)}
+        zbx = urlparse(links["Zabbix"])
+        self.assertEqual(parse_qs(zbx.query)["name"], ["R&D #2 srv"])
+        self.assertEqual(zbx.fragment, "")
+        self.assertEqual(parse_qs(urlparse(links["Métriques (Grafana)"]).query)["var-instance"], ["R&D #2 srv"])
+        self.assertEqual(parse_qs(urlparse(links["Logs (Grafana)"]).query)["var-host"], ["R&D #2 srv"])
+        self.assertEqual(links["Interface web"], "https://192.0.2.20")
+
+    def test_web_interface_link_only_for_a_real_address(self):
+        import main
+        n = {"id": "x", "name": "sw", "ip": "198.51.100.9/evil", "role": "switch"}
+        self.assertNotIn("Interface web", [l["label"] for l in main.node_links(n, {"grafana_url": "", "zabbix": None})])
+
+
+class AiRequestInput(unittest.TestCase):
+    def test_id_that_is_not_text_is_a_client_error(self):
+        import importlib
+        os.environ["COCKPIT_AUTH"] = "off"
+        import auth
+        importlib.reload(auth)
+        import main
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), main.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            for body in (b'{"id": ["a"]}', b'{"id": {"a": 1}}'):
+                req = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/api/ai/explain", data=body,
+                                             method="POST", headers={"Content-Type": "application/json"})
+                with self.assertRaises(urllib.error.HTTPError) as e:
+                    urllib.request.urlopen(req, timeout=5)
+                self.assertEqual(e.exception.code, 400, body)
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 class OnlineDemo(unittest.TestCase):
