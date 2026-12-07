@@ -45,6 +45,7 @@ T = {
         "h_ign": "L'écran Mise en route liste les réseaux vus mais pas déclarés. Ceux que tu mets ici restent sur la carte mais ne sont plus signalés. Aucun : Entrée.",
         "nets_req": "Réseaux de « {n} » (ex. 10.20.0.0/24) : ",
         "bad_net": "  Réseau invalide : {x} (exemple attendu : 10.20.0.0/24)",
+        "pub_net": "  ! {x} est un réseau public, pas un réseau interne : NetCockpit ne scanne que les réseaux privés (10.x, 172.16-31.x, 192.168.x). Ne scanne que des réseaux qui sont à toi ou que tu as le droit de surveiller.",
         "dnsq": "Serveurs DNS internes (contrôleurs de domaine), séparés par des virgules",
         "gwq": "Adresse de la passerelle / du firewall",
         "gwname": "Passerelle / Firewall",
@@ -99,6 +100,7 @@ T = {
         "h_ign": "The Setup screen lists the networks seen but not declared. The ones you enter here stay on the map but are no longer flagged. None: press Enter.",
         "nets_req": "Networks of \"{n}\" (e.g. 10.20.0.0/24): ",
         "bad_net": "  Invalid network: {x} (expected something like 10.20.0.0/24)",
+        "pub_net": "  ! {x} is a public network, not an internal one: NetCockpit only scans private networks (10.x, 172.16-31.x, 192.168.x). Only scan networks you own or are allowed to monitor.",
         "dnsq": "Internal DNS servers (domain controllers), comma-separated",
         "gwq": "Gateway / firewall address",
         "gwname": "Gateway / Firewall",
@@ -308,7 +310,16 @@ def parse_nets(text, s):
             bad.append(x)
     for b in bad:
         print(s["bad_net"].format(x=b))
+    for n in out:
+        if not C_private(n):
+            print(s["pub_net"].format(x=n))
     return out, bad
+
+
+def C_private(net):
+    """Même règle que le cockpit (config.private_net) : sans ALLOW_PUBLIC_SCAN, un réseau public n'est pas scanné."""
+    n = ipaddress.ip_network(net, strict=False)
+    return n.is_private or n.subnet_of(ipaddress.ip_network("100.64.0.0/10")) if n.version == 4 else n.is_private
 
 
 def parse_ips(text):

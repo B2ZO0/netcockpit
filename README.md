@@ -6,7 +6,7 @@
 
 ### Your whole infrastructure, live, in one cockpit.
 
-**Auto-discovered topology, VMware, switches port by port, alerts, logs and optional AI diagnosis,<br>for IT teams of any size, whether you run the switches yourself or someone else does.**
+**Network monitoring cockpit for IT teams. One command installs Prometheus, Grafana, Loki and Zabbix,<br>then shows a live map of your network, servers, VMware and Proxmox, alerts and a TV wall screen.<br>Self-hosted, read-only, secure by default.**
 
 [![CI](https://github.com/B2ZO0/netcockpit/actions/workflows/ci.yml/badge.svg)](https://github.com/B2ZO0/netcockpit/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/B2ZO0/netcockpit?color=8a6cff&label=release)](https://github.com/B2ZO0/netcockpit/releases)
@@ -258,6 +258,10 @@ NetCockpit is glue and UI on top of excellent open-source projects:
 - [Cytoscape.js](https://js.cytoscape.org) and [cytoscape-fcose](https://github.com/iVis-at-Bilkent/cytoscape.js-fcose) (iVis@Bilkent), bundled under the MIT licence in `cockpit/static/lib/`
 - [B612](https://github.com/polarsys/b612) typeface by Airbus, Intactile Design and ENAC, bundled under the SIL Open Font License in `cockpit/static/lib/fonts/`
 - [Nmap](https://nmap.org), [pyVmomi](https://github.com/vmware/pyvmomi), [lldpd](https://lldpd.github.io), [net-snmp](http://www.net-snmp.org)
+
+## ⚖️ Responsible use
+
+NetCockpit is made to watch **your own network**, or one you are allowed to monitor. It only reads (ping, ports, SNMP, APIs with read-only accounts) and never changes anything. It only scans **private networks** (10.x, 172.16–31.x, 192.168.x): a public range in the configuration is skipped, unless `COCKPIT_ALLOW_PUBLIC_SCAN=1` is set for a public range that belongs to you. Scanning a network without permission is illegal in most countries (in France, articles 323-1 and following of the Code pénal). Tell your security team or provider before the first scan.
 
 ## 📄 License
 

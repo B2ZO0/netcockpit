@@ -4,6 +4,7 @@
 
 Not published yet: these changes will make the next release.
 
+- Responsible use: NetCockpit only scans private networks (10.x, 172.16–31.x, 192.168.x, 100.64/10, IPv6 ULA). A public range in `config/cockpit.yml` is skipped with a warning, and the setup assistant says so, unless `COCKPIT_ALLOW_PUBLIC_SCAN=1` is set for a public range that belongs to you. The README has a "Responsible use" section.
 - **TV mode**: a full-screen view for the screen on the wall of the IT office (`#/tv`, screen icon at the bottom of the left rail). The verdict and the time stay at the top; below, pages turn every 20 seconds: overview, servers (CPU, RAM, disk, network throughput), network (Internet latency over 24 h, server throughput, switches), alerts and the map. Pages without data are skipped. Arrow keys change page, Space pauses, Esc leaves; `?every=30` and `?page=servers` in the address. A red banner shows when it loses contact with NetCockpit. Opens without a password from `COCKPIT_TRUSTED_NETWORKS`; the guides show how to start it in kiosk mode.
 - Servers with an agent now report their network throughput (in and out), shown on the TV screen.
 - Topology: the counters above the map add up to the total again; devices that are off were counted in the total but in no counter, they now join the absent ones ("absent or off", the grey of the legend).

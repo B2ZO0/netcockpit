@@ -6,7 +6,7 @@
 
 ### Toute ton infrastructure, en direct, dans un seul cockpit.
 
-**Topologie découverte automatiquement, VMware, switchs port par port, alertes, logs et diagnostic IA en option,<br>pour les équipes informatiques de toutes tailles, que tu gères tes switchs toi-même ou que quelqu'un d'autre s'en charge.**
+**Cockpit de supervision réseau pour les équipes informatiques. Une commande installe Prometheus, Grafana, Loki et Zabbix,<br>puis affiche en direct la carte du réseau, les serveurs, VMware et Proxmox, les alertes et un écran pour la télé du bureau.<br>Auto-hébergé, en lecture seule, sécurisé par défaut.**
 
 [![CI](https://github.com/B2ZO0/netcockpit/actions/workflows/ci.yml/badge.svg)](https://github.com/B2ZO0/netcockpit/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/v/release/B2ZO0/netcockpit?color=8a6cff&label=version)](https://github.com/B2ZO0/netcockpit/releases)
@@ -220,6 +220,10 @@ Idées, traductions et pull requests bienvenues : voir [CONTRIBUTING.md](CONTRIB
 ## 🙏 Remerciements
 
 NetCockpit assemble d'excellents projets open source, détaillés dans le [README anglais](README.md#-credits) : Prometheus, Alertmanager, Blackbox et SNMP exporter, Grafana, Loki, Alloy, Zabbix, Cytoscape.js, la police B612 (Airbus, Intactile Design et ENAC, licence SIL OFL), Nmap, pyVmomi, lldpd et net-snmp.
+
+## ⚖️ Usage responsable
+
+NetCockpit sert à surveiller **ton propre réseau**, ou un réseau que tu as le droit de surveiller. Il ne fait que lire (ping, ports, SNMP, API avec des comptes en lecture seule) et ne modifie jamais rien. Il ne scanne que des **réseaux privés** (10.x, 172.16–31.x, 192.168.x) : une plage publique dans la configuration est ignorée, sauf si `COCKPIT_ALLOW_PUBLIC_SCAN=1` est réglé pour une plage publique qui t'appartient. Scanner un réseau sans autorisation est illégal dans la plupart des pays (en France, articles 323-1 et suivants du Code pénal). Préviens ton équipe sécurité ou ton prestataire avant le premier scan.
 
 ## 📄 Licence
 
