@@ -113,15 +113,34 @@ Si un encadré orange indique « Réseaux vus mais pas encore déclarés », le 
 
 ### Le mode télé (un écran au mur)
 
-L'icône d'écran dans la barre de gauche ouvre `http://<IP>:8088/#/tv` : la phrase « tout va bien » ou le nombre de problèmes, les chiffres clés en très gros, les problèmes en cours, la carte et l'état de chaque bâtiment, avec l'heure. Tout se met à jour seul toutes les 20 secondes, et un bandeau rouge prévient si la télé perd le contact avec NetCockpit. Bouton **Plein écran** en bas à droite (il apparaît quand la souris bouge) ; **Échap** ou ✕ pour revenir.
+L'icône d'écran en bas de la barre de gauche ouvre `http://<IP>:8088/#/tv`. En haut, toujours : « tout va bien » ou le nombre de problèmes, et l'heure. En dessous, les pages défilent toutes les 20 secondes :
+
+| Page | Ce qu'elle montre |
+|---|---|
+| Vue globale | Les chiffres clés en très gros, les problèmes en cours, l'état de chaque bâtiment |
+| Serveurs | CPU, RAM, disque et débit réseau de chaque serveur avec agent, les plus chargés d'abord |
+| Réseau | La latence vers Internet sur 24 h, le débit des serveurs, les switchs (ports actifs, port le plus chargé avec le SNMP) |
+| Alertes | La liste des problèmes, quand il y en a plus de trois |
+| Carte | La topologie en grand |
+
+Une page sans données (pas d'agent, pas de switch) n'apparaît pas. Les données se rechargent toutes les 20 secondes, et un bandeau rouge prévient si la télé perd le contact avec NetCockpit. Au clavier : **← →** pour changer de page, **Espace** pour figer, **Échap** pour sortir. Bouton **Plein écran** en bas à droite (il apparaît quand la souris bouge). Options dans l'adresse : `#/tv?every=30` pour 30 secondes par page, `#/tv?page=servers` pour n'afficher qu'une page.
 
 Pour que la télé (ou le mini-PC branché dessus) l'ouvre **sans mot de passe**, ajoute son adresse dans `.env`, puis `./setup.sh` :
 
 ```
-COCKPIT_TRUSTED_NETWORKS=192.168.1.50/32
+COCKPIT_TRUSTED_NETWORKS=192.0.2.50/32
 ```
 
-Mets seulement l'adresse de cet écran, jamais tout un réseau : chaque machine de la liste voit tout le cockpit sans se connecter.
+Mets seulement l'adresse de cet écran, jamais tout un réseau : chaque machine de la liste voit tout le cockpit sans se connecter. Sans cette ligne, la télé demande le mot de passe au premier affichage, puis reste connectée 12 heures (`COCKPIT_SESSION_HOURS`).
+
+Pour que l'écran démarre tout seul sur le mode télé, lance le navigateur en mode kiosque au démarrage du mini-PC :
+
+```
+# Linux (Raspberry Pi, mini-PC)
+chromium --kiosk --noerrdialogs --disable-infobars "http://192.0.2.10:8088/#/tv"
+# Windows
+"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk "http://192.0.2.10:8088/#/tv" --edge-kiosk-type=fullscreen
+```
 
 ## 5. Ajouter un bâtiment ou changer d'adressage
 

@@ -88,7 +88,7 @@ def collect_live():
         ever[ip] = max(ever.get(ip, 0), v)
     inet = SRC.prom('max(probe_success{job="blackbox_icmp", role="internet"})')
     metrics = {}
-    for key, q in (("cpu", SRC.CPU), ("mem", SRC.MEM), ("disk", SRC.DISK), ("uptime", SRC.UPTIME)):
+    for key, q in (("cpu", SRC.CPU), ("mem", SRC.MEM), ("disk", SRC.DISK), ("uptime", SRC.UPTIME), ("net_in", SRC.NET_IN), ("net_out", SRC.NET_OUT)):
         for inst, v in SRC.prom_map(q).items():
             metrics.setdefault(inst, {})[key] = round(v, 1)
     return {"agents": agents, "agents_alive": alive, "lldp": lldp, "icmp": icmp, "tcp": tcp, "rtt": rtt, "ever_up": ever,
@@ -175,7 +175,8 @@ def overview(site=None):
         if n.get("agent") and (not site or n.get("site") == site):
             mt = n.get("metrics") or {}
             servers.append({"id": n["id"], "name": n["name"], "ip": n.get("ip"), "status": n["status"], "os": n.get("os"),
-                            "cpu": mt.get("cpu"), "mem": mt.get("mem"), "disk": mt.get("disk")})
+                            "cpu": mt.get("cpu"), "mem": mt.get("mem"), "disk": mt.get("disk"),
+                            "net_in": mt.get("net_in"), "net_out": mt.get("net_out")})
     vc = virt()
     inet_series = SRC.prom_range('avg(probe_icmp_duration_seconds{job="blackbox_icmp", role="internet", phase="rtt"}) * 1000', hours=24)
     new = [M.public_node(n, light=True) for n in mdl.nodes.values() if n.get("new") and (not site or n.get("site") == site)]

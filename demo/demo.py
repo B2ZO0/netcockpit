@@ -204,6 +204,8 @@ AGENTS = [("FILESRV01", "10.10.0.20", "windows"), ("APPSRV01", "10.10.0.21", "wi
           ("web01", "10.10.0.40", "linux"), ("monitoring", "10.10.0.50", "linux")]
 MET = {a[0]: {"cpu": round(random.uniform(4, 60), 1), "mem": round(random.uniform(35, 85), 1), "disk": round(random.uniform(30, 80), 1),
               "uptime": 86400 * random.randint(2, 50)} for a in AGENTS}
+for m in MET.values(): m["net_in"] = round(random.uniform(0.2, 40) * 1e6); m["net_out"] = round(random.uniform(0.1, 15) * 1e6)
+MET["FILESRV01"]["net_out"] = 312e6; MET["BACKUP01"]["net_in"] = 284e6
 MET["FILESRV01"]["disk"] = 93.4; MET["RDS01"]["cpu"] = 87.2; MET["SQL01"]["mem"] = 91.5
 NOW = time.time()
 ago = lambda minutes: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - minutes * 60))
@@ -248,6 +250,9 @@ def prom_query(q):
     if 'max by (instance) (probe_success{job="blackbox_icmp"})' in q: return vec([({"instance": ip}, up_ip(ip)) for ip in icmp_ips])
     if 'max by (instance) (probe_success{job="blackbox_tcp"})' in q: return vec([({"instance": t}, up_ip(t.split(":")[0])) for t in tcp_t])
     if 'role="internet"' in q: return vec([({}, 1)])
+    if "node_network_receive_bytes_total" in q or "node_network_transmit_bytes_total" in q:
+        k = "net_in" if "receive" in q else "net_out"
+        return vec([({"instance": i}, MET[i][k]) for i, ip, o in AGENTS if ip not in DOWN])
     for key, name in (("node_cpu_seconds_total", "cpu"), ("MemAvailable", "mem"), ("node_filesystem_avail", "disk"), ("boot_time", "uptime")):
         if key in q and "instance=" not in q:
             return vec([({"instance": i}, MET[i][name]) for i, ip, o in AGENTS if ip not in DOWN])

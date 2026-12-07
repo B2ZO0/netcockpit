@@ -113,15 +113,34 @@ If an orange box says "Networks seen but not declared yet", the cockpit met devi
 
 ### TV mode (a screen on the wall)
 
-The screen icon in the left rail opens `http://<IP>:8088/#/tv`: "all good" or the number of problems, the key figures in very large type, the open problems, the map and each building's state, with the time. It refreshes by itself every 20 seconds, and a red banner shows if the TV loses contact with NetCockpit. **Full screen** button at the bottom right (it shows when the mouse moves); **Esc** or ✕ to leave.
+The screen icon at the bottom of the left rail opens `http://<IP>:8088/#/tv`. At the top, always: "all good" or the number of problems, and the time. Below, the pages turn every 20 seconds:
+
+| Page | What it shows |
+|---|---|
+| Overview | The key figures in very large type, open problems, each building's state |
+| Servers | CPU, RAM, disk and network throughput of every server with an agent, busiest first |
+| Network | Latency to the Internet over 24 h, server throughput, switches (ports up, busiest port with SNMP) |
+| Alerts | The list of problems, when there are more than three |
+| Map | The topology, large |
+
+A page with no data (no agent, no switch) does not appear. Data reloads every 20 seconds, and a red banner shows if the TV loses contact with NetCockpit. Keyboard: **← →** to change page, **Space** to pause, **Esc** to leave. **Full screen** button at the bottom right (it shows when the mouse moves). Options in the address: `#/tv?every=30` for 30 seconds per page, `#/tv?page=servers` to show only one page.
 
 So that the TV (or the mini PC plugged into it) opens it **without a password**, add its address to `.env`, then run `./setup.sh`:
 
 ```
-COCKPIT_TRUSTED_NETWORKS=192.168.1.50/32
+COCKPIT_TRUSTED_NETWORKS=192.0.2.50/32
 ```
 
-List only that screen's address, never a whole network: every machine in the list sees the whole cockpit without signing in.
+List only that screen's address, never a whole network: every machine in the list sees the whole cockpit without signing in. Without that line, the TV asks for the password the first time, then stays signed in for 12 hours (`COCKPIT_SESSION_HOURS`).
+
+To have the screen start on TV mode by itself, launch the browser in kiosk mode when the mini PC starts:
+
+```
+# Linux (Raspberry Pi, mini PC)
+chromium --kiosk --noerrdialogs --disable-infobars "http://192.0.2.10:8088/#/tv"
+# Windows
+"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk "http://192.0.2.10:8088/#/tv" --edge-kiosk-type=fullscreen
+```
 
 ## 5. Add a building or change addressing
 

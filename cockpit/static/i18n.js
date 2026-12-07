@@ -5,7 +5,9 @@ const I18n = (() => {
     fr: {
       "nav.setup": "Mise en route",
       "nav.tv": "Mode télé", "tv.full": "Plein écran", "tv.exit": "Quitter le mode télé (Échap)", "tv.updated": "mis à jour à {t}", "tv.vms": "VM allumées · {ok}/{h} hyperviseurs · stockage {ds}",
-      "tv.lost": "Connexion perdue avec NetCockpit : nouvel essai toutes les 20 secondes. Les chiffres affichés peuvent être anciens.", "tv.more": "+ {n} autre(s), voir l'écran Alertes",
+      "tv.lost": "Connexion perdue avec NetCockpit : nouvel essai toutes les 20 secondes. Les chiffres affichés peuvent être anciens.", "tv.more": "+ {n} autre(s), voir l'écran Alertes", "tv.moreSrv": "+ {n} autre(s) serveur(s), voir l'Inventaire", "tv.paused": "en pause (Espace pour reprendre)",
+      "tv.p.overview": "Vue globale", "tv.p.servers": "Serveurs", "tv.p.network": "Réseau", "tv.p.alerts": "Alertes", "tv.p.map": "Carte",
+      "tv.internet": "Latence vers Internet", "tv.inetSub": "Dernières 24 heures", "tv.flows": "Débit des serveurs", "tv.ports": "{up}/{n} ports actifs", "tv.portsSeen": "{n} port(s) vu(s)", "tv.net": "Réseau", "tv.busiest": "port le plus chargé : {p} ({v})",
       "su.progress": "{d} étape(s) essentielle(s) sur {n} terminée(s)", "su.done": "Tout l'essentiel est en place. Les étapes restantes sont des options.",
       "su.intro": "Chaque étape se coche toute seule dès que NetCockpit la voit fonctionner. Les commandes sont à lancer sur la machine de supervision, sauf mention contraire.",
       "su.optional": "option", "su.review": "Revoir comment faire", "su.guide": "Guide détaillé", "su.state.done": "Fait", "su.state.todo": "À faire", "su.state.warn": "À vérifier", "su.state.off": "Désactivé",
@@ -145,7 +147,9 @@ const I18n = (() => {
     en: {
       "nav.setup": "Setup",
       "nav.tv": "TV mode", "tv.full": "Full screen", "tv.exit": "Leave TV mode (Esc)", "tv.updated": "updated at {t}", "tv.vms": "VMs on · {ok}/{h} hypervisors · storage {ds}",
-      "tv.lost": "Connection to NetCockpit lost: trying again every 20 seconds. The figures shown may be old.", "tv.more": "+ {n} more, see the Alerts screen",
+      "tv.lost": "Connection to NetCockpit lost: trying again every 20 seconds. The figures shown may be old.", "tv.more": "+ {n} more, see the Alerts screen", "tv.moreSrv": "+ {n} more server(s), see the Inventory", "tv.paused": "paused (Space to resume)",
+      "tv.p.overview": "Overview", "tv.p.servers": "Servers", "tv.p.network": "Network", "tv.p.alerts": "Alerts", "tv.p.map": "Map",
+      "tv.internet": "Latency to the Internet", "tv.inetSub": "Last 24 hours", "tv.flows": "Server throughput", "tv.ports": "{up}/{n} ports up", "tv.portsSeen": "{n} port(s) seen", "tv.net": "Network", "tv.busiest": "busiest port: {p} ({v})",
       "su.progress": "{d} of {n} essential steps done", "su.done": "All the essentials are in place. The remaining steps are options.",
       "su.intro": "Each step ticks itself as soon as NetCockpit sees it working. Commands run on the monitoring host unless stated otherwise.",
       "su.optional": "option", "su.review": "How it was done", "su.guide": "Detailed guide", "su.state.done": "Done", "su.state.todo": "To do", "su.state.warn": "Check", "su.state.off": "Off",

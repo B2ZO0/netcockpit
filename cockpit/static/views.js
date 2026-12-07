@@ -124,23 +124,30 @@
   });
 
   // ================================================================ MODE TÉLÉ
-  // Pour l'écran au mur du service informatique : tout sur un écran, lisible de loin, sans menu.
+  // Pour l'écran au mur du service informatique : plusieurs pages qui défilent, lisibles de loin, sans menu.
+  // Les données sont rechargées toutes les 20 s (comme les autres écrans) ; les pages tournent entre deux chargements.
+  // #/tv?every=30 change la durée d'une page, #/tv?page=servers en fige une. ← → pour changer, Espace pour figer.
   // S'ouvre sans mot de passe depuis COCKPIT_TRUSTED_NETWORKS ; Échap ou ✕ pour revenir.
-  let tvClock = null, tvKeys = null;
-  App.register("tv", {
-    full: true,
-    async render(el, first) {
-      document.body.classList.add("tv-mode");
-      const d = await api("api/overview");
-      App.setAlertCount(d.alerts_count);
-      const s = d.stats, ac = d.alerts_count;
-      const inetUp = (d.internet_path.find((h) => h.role === "internet") || {}).status;
-      const inetHop = d.internet_path.find((h) => h.role === "isp") || d.internet_path[d.internet_path.length - 2];
-      const problems = ac.critical + ac.warning;
-      const mood = inetUp === "down" || ac.critical ? "bad" : problems ? "warn" : "ok";
-      const headline = inetUp === "down" ? t("ov.outage") : problems ? t("ov.problems", { n: problems }) : t("ov.nominal");
-      const scope = App.state.site ? I18n.name(App.state.site) : App.allSites();
-      const tile = (cls, lab, val, sub) => `<div class="tv-tile ${cls}"><div class="lab">${lab}</div><div class="val">${val}</div><div class="sub">${sub}</div></div>`;
+  const TV = { data: null, sw: null, page: 0, paused: false, rot: null, clock: null, keys: null, el: null, shownAt: 0 };
+  const tvOpt = () => new URLSearchParams(location.hash.split("?")[1] || "");
+  const tvPages = () => {
+    const d = TV.data; if (!d) return [];
+    const p = ["overview"];
+    if (d.servers.length) p.push("servers");
+    if (d.servers.some((x) => x.net_in != null) || (TV.sw && TV.sw.switches.length) || d.internet_series.length) p.push("network");
+    if (d.alerts.length > 3) p.push("alerts");
+    p.push("map");
+    return p;
+  };
+  const tvBar = (v, warn, bad) => `<div class="tv-bar"><span style="width:${Math.max(0, Math.min(100, v || 0))}%;background:${v == null ? "var(--line2)" : v >= bad ? "var(--down)" : v >= warn ? "var(--warning)" : "var(--up)"}"></span></div>`;
+
+  function tvPage(name) {
+    const d = TV.data, s = d.stats, ac = d.alerts_count;
+    const inetUp = (d.internet_path.find((h) => h.role === "internet") || {}).status;
+    const inetHop = d.internet_path.find((h) => h.role === "isp") || d.internet_path[d.internet_path.length - 2];
+    const problems = ac.critical + ac.warning;
+    const tile = (cls, lab, val, sub) => `<div class="tv-tile ${cls}"><div class="lab">${lab}</div><div class="val">${val}</div><div class="sub">${sub}</div></div>`;
+    if (name === "overview") {
       const tiles = [
         tile(s.down ? "bad" : "", t("g.devices"), `${s.up + s.warning}<small>/ ${s.total}</small>`, s.down ? t("g.down", { n: s.down }) : t("g.absentOff", { a: s.absent, o: s.off })),
         tile(ac.critical ? "bad" : ac.warning ? "warn" : "", t("g.alerts"), problems, t("g.alertsSub", { c: ac.critical, w: ac.warning, i: ac.info })),
@@ -150,38 +157,102 @@
         d.vmware ? tile(d.vmware.hosts_ok < d.vmware.hosts ? "bad" : d.vmware.alarms ? "warn" : "", t("g.vmware"), `${d.vmware.vms_on}<small>/ ${d.vmware.vms}</small>`,
           t("tv.vms", { ok: d.vmware.hosts_ok, h: d.vmware.hosts, ds: fmt.pct(d.vmware.datastore_max) })) : "",
       ].join("");
-      const list = d.alerts.length ? `<div class="alist tv-alerts">${d.alerts.slice(0, 6).map((a) => alertItem(a)).join("")}</div>${d.alerts.length > 6 ? `<div class="muted tv-more">${t("tv.more", { n: d.alerts.length - 6 })}</div>` : ""}` : calm(t("ov.noProblem"));
+      const list = d.alerts.length ? `<div class="alist tv-alerts">${d.alerts.slice(0, 5).map((a) => alertItem(a)).join("")}</div>${d.alerts.length > 5 ? `<div class="muted tv-more">${t("tv.more", { n: d.alerts.length - 5 })}</div>` : ""}` : calm(t("ov.noProblem"));
       const sites = d.sites.filter((x) => !App.state.site || x.name === App.state.site).map((st) => {
         const tt = st.stats, c = tt.down ? "bad" : st.alerts ? "warn" : "ok";
         return `<div class="tv-site ${c}"><span class="beacon"></span><b>${esc(I18n.name(st.name))}</b><span>${t("site.online", { n: tt.up + tt.warning })}${tt.down ? ` · ${t("site.down", { n: tt.down })}` : ""}${st.alerts ? ` · ${t("site.alerts", { n: st.alerts })}` : ""}</span></div>`;
       }).join("");
-      el.innerHTML = `<div class="tv">
-        <div class="tv-head verdict ${mood}"><span class="beacon"></span><div><h2>${esc(headline)}</h2><div class="facts">${esc(scope)} · ${t("tv.updated", { t: fmt.time(Date.now() / 1000) })}</div></div>
-          <div class="tv-clock mono" id="tv-clock"></div>
-          <div class="tv-actions"><button type="button" id="tv-full">${esc(t("tv.full"))}</button><button type="button" id="tv-exit" aria-label="${esc(t("tv.exit"))}" title="${esc(t("tv.exit"))}">✕</button></div></div>
-        <div class="tv-lost">${esc(t("tv.lost"))}</div>
-        <div class="tv-tiles">${tiles}</div>
-        <div class="tv-body">
-          <div class="panel"><h2>${t("ov.problemsTitle")}</h2>${list}</div>
-          <div class="panel tv-map-panel"><h2>${t("ov.mini")}</h2><div class="tv-map" id="tv-map"></div></div>
-        </div>
-        <div class="tv-sites">${sites}</div></div>`;
-      const tick = () => { const c = $("#tv-clock"); if (c) c.textContent = new Date().toLocaleTimeString(I18n.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" }); };
-      tick(); if (!tvClock) tvClock = setInterval(tick, 5000);
-      if (!tvKeys) { tvKeys = (e) => { if (e.key === "Escape" && !document.fullscreenElement) location.hash = "#/overview"; }; document.addEventListener("keydown", tvKeys); }
-      $("#tv-exit").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.hash = "#/overview"; });
-      const fb = $("#tv-full");
-      if (!document.documentElement.requestFullscreen || document.fullscreenElement) fb.classList.add("hidden");
-      fb.addEventListener("click", () => { document.documentElement.requestFullscreen().then(() => fb.classList.add("hidden")).catch(() => {}); });
+      return `<div class="tv-tiles">${tiles}</div><div class="tv-body"><div class="panel"><h2>${t("ov.problemsTitle")}</h2>${list}</div>
+        <div class="panel tv-sites-panel"><h2>${esc(App.words().many)}</h2><div class="tv-sites">${sites}</div></div></div>`;
+    }
+    if (name === "servers") {
+      const top = d.servers.slice().sort((a, b) => (b.status === "down") - (a.status === "down") || Math.max(b.cpu || 0, b.mem || 0, b.disk || 0) - Math.max(a.cpu || 0, a.mem || 0, a.disk || 0)).slice(0, 12);
+      const hot = (x) => (x.cpu >= 90 || x.mem >= 95 || x.disk >= 90 ? "bad" : x.cpu >= 75 || x.mem >= 85 || x.disk >= 80 || x.status === "warning" ? "warn" : "");
+      const card = (x) => `<div class="tv-srv ${x.status === "down" ? "bad" : hot(x)}"><div class="tv-srv-h">${lamp(x.status)}<b>${esc(x.name)}</b></div>
+        ${[["CPU", x.cpu, 75, 90], ["RAM", x.mem, 85, 95], [t("col.disk"), x.disk, 80, 90]].map(([l, v, w, b]) => `<div class="tv-m"><span>${l}</span>${tvBar(v, w, b)}<b>${fmt.pct(v)}</b></div>`).join("")}
+        ${x.net_in != null ? `<div class="tv-m tv-netline"><span>${t("tv.net")}</span><span class="mono">↓ ${fmt.bps(x.net_in)}  ↑ ${fmt.bps(x.net_out)}</span></div>` : ""}</div>`;
+      return `<div class="tv-srvs">${top.map(card).join("")}</div>${d.servers.length > 12 ? `<div class="muted tv-more">${t("tv.moreSrv", { n: d.servers.length - 12 })}</div>` : ""}`;
+    }
+    if (name === "network") {
+      const lat = d.internet_series.length ? d.internet_series[d.internet_series.length - 1][1] : null;
+      const inet = `<div class="panel"><h2>${t("tv.internet")}</h2><div class="tv-inet"><div class="val">${inetUp === "down" ? t("g.cut") : fmt.ms(lat)}</div>${spark(d.internet_series, { w: 600, h: 110 })}</div><div class="muted">${t("tv.inetSub")}</div></div>`;
+      const flows = d.servers.filter((x) => x.net_in != null).map((x) => ({ x, v: (x.net_in || 0) + (x.net_out || 0) })).sort((a, b) => b.v - a.v).slice(0, 6);
+      const max = Math.max(1, ...flows.map((f) => f.v));
+      const srv = flows.length ? `<div class="panel"><h2>${t("tv.flows")}</h2>${flows.map(({ x, v }) => `<div class="tv-flow"><b>${esc(x.name)}</b>${tvBar((v / max) * 100, 101, 101)}<span class="mono">↓ ${fmt.bps(x.net_in)} · ↑ ${fmt.bps(x.net_out)}</span></div>`).join("")}</div>` : "";
+      const sws = TV.sw && TV.sw.switches.length ? `<div class="panel tv-span"><h2>${t("nav.switches")}</h2><div class="tv-sws">${TV.sw.switches.slice(0, 10).map((w) => {
+        const known = w.ports.filter((p) => p.up != null), up = known.filter((p) => p.up).length;
+        const busy = w.ports.filter((p) => p.in_bps != null).sort((a, b) => (b.in_bps + b.out_bps) - (a.in_bps + a.out_bps))[0];
+        return `<div class="tv-sw ${w.status === "down" ? "bad" : ""}">${lamp(w.status)}<b>${esc(w.name)}</b><span class="muted">${known.length ? t("tv.ports", { up, n: known.length }) : t("tv.portsSeen", { n: w.ports.length })}${busy ? `<br>${t("tv.busiest", { p: esc(busy.name), v: fmt.bps(busy.in_bps + busy.out_bps) })}` : ""}</span></div>`;
+      }).join("")}</div></div>` : "";
+      return `<div class="tv-net">${inet}${srv}${sws}</div>`;
+    }
+    if (name === "alerts") return `<div class="panel tv-full-panel"><h2>${t("ov.problemsTitle")} · ${problems}</h2><div class="alist tv-alerts">${d.alerts.slice(0, 9).map((a) => alertItem(a)).join("")}</div>${d.alerts.length > 9 ? `<div class="muted tv-more">${t("tv.more", { n: d.alerts.length - 9 })}</div>` : ""}</div>`;
+    return `<div class="panel tv-full-panel tv-map-panel"><h2>${t("ov.mini")}</h2><div class="tv-map" id="tv-map"></div></div>`;
+  }
+
+  async function tvShow() {
+    const el = TV.el; if (!el || !TV.data) return;
+    const pages = tvPages(); if (TV.page >= pages.length) TV.page = 0;
+    const name = pages[TV.page], d = TV.data, ac = d.alerts_count;
+    const inetUp = (d.internet_path.find((h) => h.role === "internet") || {}).status;
+    const problems = ac.critical + ac.warning;
+    const mood = inetUp === "down" || ac.critical ? "bad" : problems ? "warn" : "ok";
+    const headline = inetUp === "down" ? t("ov.outage") : problems ? t("ov.problems", { n: problems }) : t("ov.nominal");
+    const scope = App.state.site ? I18n.name(App.state.site) : App.allSites();
+    Topo.dropMini();
+    el.innerHTML = `<div class="tv">
+      <div class="tv-head verdict ${mood}"><span class="beacon"></span><div><h2>${esc(headline)}</h2><div class="facts">${esc(scope)} · ${t("tv.updated", { t: fmt.time(TV.shownAt / 1000) })}</div></div><div class="tv-clock mono" id="tv-clock"></div></div>
+      <div class="tv-lost">${esc(t("tv.lost"))}</div>
+      <div class="tv-page" data-page="${name}">${tvPage(name)}</div>
+      <div class="tv-foot"><div class="tv-dots">${pages.map((p, i) => `<button type="button" class="${i === TV.page ? "on" : ""}" data-i="${i}">${esc(t(`tv.p.${p}`))}</button>`).join("")}${TV.paused ? `<span class="tv-paused">${esc(t("tv.paused"))}</span>` : ""}</div>
+        <div class="tv-actions"><button type="button" id="tv-full">${esc(t("tv.full"))}</button><button type="button" id="tv-exit" aria-label="${esc(t("tv.exit"))}" title="${esc(t("tv.exit"))}">✕</button></div></div></div>`;
+    const tick = () => { const c = $("#tv-clock"); if (c) c.textContent = new Date().toLocaleTimeString(I18n.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" }); };
+    tick();
+    $$(".tv-dots button", el).forEach((b) => b.addEventListener("click", () => { TV.page = +b.dataset.i; TV.paused = true; tvShow(); }));
+    $("#tv-exit").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.hash = "#/overview"; });
+    const fb = $("#tv-full");
+    if (!document.documentElement.requestFullscreen || document.fullscreenElement) fb.classList.add("hidden");
+    fb.addEventListener("click", () => { document.documentElement.requestFullscreen().then(() => fb.classList.add("hidden")).catch(() => {}); });
+    if (name === "map") {
       try {
         if (!graphCache.d || Date.now() - graphCache.t > 60000 || graphCache.site !== App.state.site) graphCache = { t: Date.now(), site: App.state.site, d: await api("api/graph") };
         Topo.drawMini($("#tv-map"), graphCache.d);
-      } catch (e) { /* la carte est un bonus : l'écran reste utile sans */ }
+      } catch (e) { /* la carte est un bonus */ }
+    }
+  }
+
+  App.register("tv", {
+    full: true,
+    async render(el) {
+      document.body.classList.add("tv-mode");
+      TV.el = el;
+      const [d, sw] = await Promise.all([api("api/overview"), api("api/switches").catch(() => null)]);
+      App.setAlertCount(d.alerts_count);
+      TV.data = d; TV.sw = sw; TV.shownAt = Date.now();
+      const o = tvOpt(), pin = o.get("page");
+      if (pin && tvPages().includes(pin)) { TV.page = tvPages().indexOf(pin); TV.paused = true; }
+      if (!TV.rot) {
+        const every = Math.max(10, Math.min(300, +o.get("every") || 20)) * 1000;
+        TV.rot = setInterval(() => { if (!TV.paused && !document.hidden) { TV.page = (TV.page + 1) % Math.max(1, tvPages().length); tvShow(); } }, every);
+      }
+      if (!TV.clock) TV.clock = setInterval(() => { const c = $("#tv-clock"); if (c) c.textContent = new Date().toLocaleTimeString(I18n.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" }); }, 5000);
+      if (!TV.keys) {
+        TV.keys = (e) => {
+          const n = Math.max(1, tvPages().length);
+          if (e.key === "Escape" && !document.fullscreenElement) location.hash = "#/overview";
+          else if (e.key === "ArrowRight") { TV.page = (TV.page + 1) % n; tvShow(); }
+          else if (e.key === "ArrowLeft") { TV.page = (TV.page - 1 + n) % n; tvShow(); }
+          else if (e.key === " ") { e.preventDefault(); TV.paused = !TV.paused; tvShow(); }
+        };
+        document.addEventListener("keydown", TV.keys);
+      }
+      await tvShow();
     },
     leave() {
       document.body.classList.remove("tv-mode");
-      clearInterval(tvClock); tvClock = null;
-      if (tvKeys) { document.removeEventListener("keydown", tvKeys); tvKeys = null; }
+      clearInterval(TV.rot); clearInterval(TV.clock); TV.rot = TV.clock = null;
+      if (TV.keys) { document.removeEventListener("keydown", TV.keys); TV.keys = null; }
+      TV.el = null; TV.paused = false; TV.page = 0;
       Topo.dropMini();
     },
   });

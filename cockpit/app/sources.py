@@ -126,3 +126,8 @@ DISK = ('max by (instance) ((1 - node_filesystem_avail_bytes{fstype!~"tmpfs|over
         ' or max by (instance) ((1 - windows_logical_disk_free_bytes{volume!~"HarddiskVolume.*"}'
         ' / windows_logical_disk_size_bytes{volume!~"HarddiskVolume.*"}) * 100)')
 UPTIME = 'max by (instance) (time() - (node_boot_time_seconds or windows_system_boot_time_timestamp_seconds))'
+# Débit réseau des serveurs avec agent, en bits par seconde (cartes physiques : sans loopback, Docker, ponts ni tunnels)
+NET_IN = ('(sum by (instance) (rate(node_network_receive_bytes_total{device!~"lo|docker.*|veth.*|br-.*|virbr.*|cni.*|flannel.*"}[5m])) * 8)'
+          ' or (sum by (instance) (rate(windows_net_bytes_received_total{nic!~".*(isatap|Loopback|Teredo|6to4).*"}[5m])) * 8)')
+NET_OUT = ('(sum by (instance) (rate(node_network_transmit_bytes_total{device!~"lo|docker.*|veth.*|br-.*|virbr.*|cni.*|flannel.*"}[5m])) * 8)'
+           ' or (sum by (instance) (rate(windows_net_bytes_sent_total{nic!~".*(isatap|Loopback|Teredo|6to4).*"}[5m])) * 8)')
