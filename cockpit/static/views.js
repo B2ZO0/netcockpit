@@ -1,7 +1,7 @@
 /* Vues : vue d'ensemble, VMware, switchs, inventaire, alertes, services */
 "use strict";
 (() => {
-  const { icon, roleIcon, roleLabel, esc, $, $$, fmt, bar, meter, lamp, segBar, spark, statusBadge, sevBadge, api } = App;
+  const { icon, roleIcon, roleLabel, esc, $, $$, fmt, bar, meter, lamp, segBar, spark, areaChart, statusBadge, sevBadge, api } = App;
   const CAT_ICON = { servers: "server", workstations: "windows", printers: "printer", phones: "phone", cameras: "camera", network: "switch", mobile: "mobile", other: "monitor" };
   const sevVar = (s) => `var(--${s === "critical" ? "down" : s === "warning" ? "warning" : "info"})`;
 
@@ -175,10 +175,10 @@
     }
     if (name === "network") {
       const lat = d.internet_series.length ? d.internet_series[d.internet_series.length - 1][1] : null;
-      const inet = `<div class="panel"><h2>${t("tv.internet")}</h2><div class="tv-inet"><div class="val">${inetUp === "down" ? t("g.cut") : fmt.ms(lat)}</div>${spark(d.internet_series, { w: 600, h: 110 })}</div><div class="muted">${t("tv.inetSub")}</div></div>`;
-      const flows = d.servers.filter((x) => x.net_in != null).map((x) => ({ x, v: (x.net_in || 0) + (x.net_out || 0) })).sort((a, b) => b.v - a.v).slice(0, 6);
+      const inet = `<div class="panel tv-inet-panel"><h2>${t("tv.internet")}</h2><div class="val">${inetUp === "down" ? t("g.cut") : fmt.ms(lat)}</div><div class="tv-inet">${areaChart(d.internet_series, { unit: "ms" })}</div></div>`;
+      const flows = d.servers.filter((x) => x.net_in != null).map((x) => ({ x, v: (x.net_in || 0) + (x.net_out || 0) })).sort((a, b) => b.v - a.v).slice(0, 8);
       const max = Math.max(1, ...flows.map((f) => f.v));
-      const srv = flows.length ? `<div class="panel"><h2>${t("tv.flows")}</h2>${flows.map(({ x, v }) => `<div class="tv-flow"><b>${esc(x.name)}</b>${tvBar((v / max) * 100, 101, 101)}<span class="mono">↓ ${fmt.bps(x.net_in)} · ↑ ${fmt.bps(x.net_out)}</span></div>`).join("")}</div>` : "";
+      const srv = flows.length ? `<div class="panel"><h2>${t("tv.flows")}</h2>${flows.map(({ x, v }) => `<div class="tv-flow"><b title="${esc(x.name)}">${esc(x.name)}</b>${tvBar((v / max) * 100, 101, 101)}<span class="mono">↓ ${fmt.bps(x.net_in)} · ↑ ${fmt.bps(x.net_out)}</span></div>`).join("")}</div>` : "";
       const sws = TV.sw && TV.sw.switches.length ? `<div class="panel tv-span"><h2>${t("nav.switches")}</h2><div class="tv-sws">${TV.sw.switches.slice(0, 10).map((w) => {
         const known = w.ports.filter((p) => p.up != null), up = known.filter((p) => p.up).length;
         const busy = w.ports.filter((p) => p.in_bps != null).sort((a, b) => (b.in_bps + b.out_bps) - (a.in_bps + a.out_bps))[0];

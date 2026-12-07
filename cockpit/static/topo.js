@@ -285,7 +285,7 @@ const Topo = (() => {
     }
     const s = nodes.map((n) => n.id).sort().join("|");
     let pos = s !== miniSig ? layout(nodes) : null;
-    if (pos) Object.values(pos).forEach((q) => { const x = q.x; q.x = q.y * 1.4; q.y = x * 0.5; });   // arbre couché : de gauche à droite
+    if (pos) Object.values(pos).forEach((q) => { const x = q.x; q.x = q.y * 1.4; q.y = x * 0.66; });   // arbre couché : de gauche à droite
     miniSig = s;
     sync(mini, nodes, [], pos);
     mini.resize(); mini.fit(undefined, 16);
