@@ -189,10 +189,10 @@ const App = (() => {
   async function refresh(first) {
     try {
       if (state.current) await state.current.render($("#view"), first);
-      $("#live-dot").classList.remove("stale"); $("#live-txt").textContent = t("top.live");
+      $("#live-dot").classList.remove("stale"); $("#live-txt").textContent = t("top.live"); document.body.classList.remove("conn-lost");
     } catch (e) {
       console.error(e);
-      $("#live-dot").classList.add("stale"); $("#live-txt").textContent = t("top.lost");
+      $("#live-dot").classList.add("stale"); $("#live-txt").textContent = t("top.lost"); document.body.classList.add("conn-lost");
     }
     hydrateIcons();
   }

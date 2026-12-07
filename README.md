@@ -85,6 +85,7 @@ Open **http://localhost:8088**. Without Docker: `pip install pyyaml requests && 
 | **Switches** | CDP/LLDP from ESXi (vCenter API) and Linux servers (lldpd); full map from SNMP: LLDP/CDP neighbours, MAC tables, ARP, port status, speed, traffic |
 | **VMware** | Hosts, VMs, datastores, alarms, quick stats (vCenter or standalone ESXi), plus Zabbix native VMware monitoring |
 | **Servers** | Grafana Alloy agent (Linux & Windows): CPU, RAM, disks, services, systemd, Windows Event Log, journald; one-line install served by the cockpit |
+| **TV mode** | Full-screen view for the screen on the IT office wall: verdict, key figures, open problems, map and buildings, readable from across the room, refreshes by itself |
 | **Availability** | Blackbox exporter: ICMP, TCP, HTTP(S) with certificate expiry, DNS |
 | **Logs** | Loki: server logs + **syslog receiver** (UDP/TCP 514) for firewalls and switches |
 | **Alerting** | ~40 ready-made rules (down, disk full or filling up, CPU/RAM, datastore, vCenter alarms, SSH brute force, disk I/O errors, OOM, saturated switch port, certificate, new device…), Alertmanager → Telegram / Discord / email |

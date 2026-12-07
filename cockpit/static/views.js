@@ -123,6 +123,69 @@
     leave() { Topo.dropMini(); },
   });
 
+  // ================================================================ MODE TÉLÉ
+  // Pour l'écran au mur du service informatique : tout sur un écran, lisible de loin, sans menu.
+  // S'ouvre sans mot de passe depuis COCKPIT_TRUSTED_NETWORKS ; Échap ou ✕ pour revenir.
+  let tvClock = null, tvKeys = null;
+  App.register("tv", {
+    full: true,
+    async render(el, first) {
+      document.body.classList.add("tv-mode");
+      const d = await api("api/overview");
+      App.setAlertCount(d.alerts_count);
+      const s = d.stats, ac = d.alerts_count;
+      const inetUp = (d.internet_path.find((h) => h.role === "internet") || {}).status;
+      const inetHop = d.internet_path.find((h) => h.role === "isp") || d.internet_path[d.internet_path.length - 2];
+      const problems = ac.critical + ac.warning;
+      const mood = inetUp === "down" || ac.critical ? "bad" : problems ? "warn" : "ok";
+      const headline = inetUp === "down" ? t("ov.outage") : problems ? t("ov.problems", { n: problems }) : t("ov.nominal");
+      const scope = App.state.site ? I18n.name(App.state.site) : App.allSites();
+      const tile = (cls, lab, val, sub) => `<div class="tv-tile ${cls}"><div class="lab">${lab}</div><div class="val">${val}</div><div class="sub">${sub}</div></div>`;
+      const tiles = [
+        tile(s.down ? "bad" : "", t("g.devices"), `${s.up + s.warning}<small>/ ${s.total}</small>`, s.down ? t("g.down", { n: s.down }) : t("g.absentOff", { a: s.absent, o: s.off })),
+        tile(ac.critical ? "bad" : ac.warning ? "warn" : "", t("g.alerts"), problems, t("g.alertsSub", { c: ac.critical, w: ac.warning, i: ac.info })),
+        tile(inetUp === "down" ? "bad" : "", t("g.internet"), inetUp === "down" ? t("g.cut") : inetHop && inetHop.latency_ms != null ? fmt.ms(inetHop.latency_ms) : "OK", inetHop ? esc(App.nm(inetHop.name)) : ""),
+        d.agents.total ? tile(d.agents.alive < d.agents.total ? "bad" : "", t("g.agents"), `${d.agents.alive}<small>/ ${d.agents.total}</small>`,
+          d.agents.alive < d.agents.total ? t("g.silent", { n: d.agents.total - d.agents.alive }) : t("g.allReport")) : "",
+        d.vmware ? tile(d.vmware.hosts_ok < d.vmware.hosts ? "bad" : d.vmware.alarms ? "warn" : "", t("g.vmware"), `${d.vmware.vms_on}<small>/ ${d.vmware.vms}</small>`,
+          t("tv.vms", { ok: d.vmware.hosts_ok, h: d.vmware.hosts, ds: fmt.pct(d.vmware.datastore_max) })) : "",
+      ].join("");
+      const list = d.alerts.length ? `<div class="alist tv-alerts">${d.alerts.slice(0, 6).map((a) => alertItem(a)).join("")}</div>${d.alerts.length > 6 ? `<div class="muted tv-more">${t("tv.more", { n: d.alerts.length - 6 })}</div>` : ""}` : calm(t("ov.noProblem"));
+      const sites = d.sites.filter((x) => !App.state.site || x.name === App.state.site).map((st) => {
+        const tt = st.stats, c = tt.down ? "bad" : st.alerts ? "warn" : "ok";
+        return `<div class="tv-site ${c}"><span class="beacon"></span><b>${esc(I18n.name(st.name))}</b><span>${t("site.online", { n: tt.up + tt.warning })}${tt.down ? ` · ${t("site.down", { n: tt.down })}` : ""}${st.alerts ? ` · ${t("site.alerts", { n: st.alerts })}` : ""}</span></div>`;
+      }).join("");
+      el.innerHTML = `<div class="tv">
+        <div class="tv-head verdict ${mood}"><span class="beacon"></span><div><h2>${esc(headline)}</h2><div class="facts">${esc(scope)} · ${t("tv.updated", { t: fmt.time(Date.now() / 1000) })}</div></div>
+          <div class="tv-clock mono" id="tv-clock"></div>
+          <div class="tv-actions"><button type="button" id="tv-full">${esc(t("tv.full"))}</button><button type="button" id="tv-exit" aria-label="${esc(t("tv.exit"))}" title="${esc(t("tv.exit"))}">✕</button></div></div>
+        <div class="tv-lost">${esc(t("tv.lost"))}</div>
+        <div class="tv-tiles">${tiles}</div>
+        <div class="tv-body">
+          <div class="panel"><h2>${t("ov.problemsTitle")}</h2>${list}</div>
+          <div class="panel tv-map-panel"><h2>${t("ov.mini")}</h2><div class="tv-map" id="tv-map"></div></div>
+        </div>
+        <div class="tv-sites">${sites}</div></div>`;
+      const tick = () => { const c = $("#tv-clock"); if (c) c.textContent = new Date().toLocaleTimeString(I18n.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" }); };
+      tick(); if (!tvClock) tvClock = setInterval(tick, 5000);
+      if (!tvKeys) { tvKeys = (e) => { if (e.key === "Escape" && !document.fullscreenElement) location.hash = "#/overview"; }; document.addEventListener("keydown", tvKeys); }
+      $("#tv-exit").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.hash = "#/overview"; });
+      const fb = $("#tv-full");
+      if (!document.documentElement.requestFullscreen || document.fullscreenElement) fb.classList.add("hidden");
+      fb.addEventListener("click", () => { document.documentElement.requestFullscreen().then(() => fb.classList.add("hidden")).catch(() => {}); });
+      try {
+        if (!graphCache.d || Date.now() - graphCache.t > 60000 || graphCache.site !== App.state.site) graphCache = { t: Date.now(), site: App.state.site, d: await api("api/graph") };
+        Topo.drawMini($("#tv-map"), graphCache.d);
+      } catch (e) { /* la carte est un bonus : l'écran reste utile sans */ }
+    },
+    leave() {
+      document.body.classList.remove("tv-mode");
+      clearInterval(tvClock); tvClock = null;
+      if (tvKeys) { document.removeEventListener("keydown", tvKeys); tvKeys = null; }
+      Topo.dropMini();
+    },
+  });
+
   // ================================================================ VMWARE
   App.register("vmware", {
     async render(el) {

@@ -4,6 +4,8 @@ const I18n = (() => {
   const D = {
     fr: {
       "nav.setup": "Mise en route",
+      "nav.tv": "Mode télé", "tv.full": "Plein écran", "tv.exit": "Quitter le mode télé (Échap)", "tv.updated": "mis à jour à {t}", "tv.vms": "VM allumées · {ok}/{h} hyperviseurs · stockage {ds}",
+      "tv.lost": "Connexion perdue avec NetCockpit : nouvel essai toutes les 20 secondes. Les chiffres affichés peuvent être anciens.", "tv.more": "+ {n} autre(s), voir l'écran Alertes",
       "su.progress": "{d} étape(s) essentielle(s) sur {n} terminée(s)", "su.done": "Tout l'essentiel est en place. Les étapes restantes sont des options.",
       "su.intro": "Chaque étape se coche toute seule dès que NetCockpit la voit fonctionner. Les commandes sont à lancer sur la machine de supervision, sauf mention contraire.",
       "su.optional": "option", "su.review": "Revoir comment faire", "su.guide": "Guide détaillé", "su.state.done": "Fait", "su.state.todo": "À faire", "su.state.warn": "À vérifier", "su.state.off": "Désactivé",
@@ -142,6 +144,8 @@ const I18n = (() => {
     },
     en: {
       "nav.setup": "Setup",
+      "nav.tv": "TV mode", "tv.full": "Full screen", "tv.exit": "Leave TV mode (Esc)", "tv.updated": "updated at {t}", "tv.vms": "VMs on · {ok}/{h} hypervisors · storage {ds}",
+      "tv.lost": "Connection to NetCockpit lost: trying again every 20 seconds. The figures shown may be old.", "tv.more": "+ {n} more, see the Alerts screen",
       "su.progress": "{d} of {n} essential steps done", "su.done": "All the essentials are in place. The remaining steps are options.",
       "su.intro": "Each step ticks itself as soon as NetCockpit sees it working. Commands run on the monitoring host unless stated otherwise.",
       "su.optional": "option", "su.review": "How it was done", "su.guide": "Detailed guide", "su.state.done": "Done", "su.state.todo": "To do", "su.state.warn": "Check", "su.state.off": "Off",

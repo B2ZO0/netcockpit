@@ -105,10 +105,23 @@ Open `http://<host IP>:8088`. The first scan takes **2 to 5 minutes**.
 | Switches | What is plugged into which port (through ESXi hosts, Linux servers or SNMP). |
 | Inventory | Every device, filterable, CSV export. |
 | Alerts | Everything that is wrong, whatever the source (Prometheus, logs, Zabbix). |
+| TV mode | For the screen on the wall of the IT office: everything on one screen, large, no menu (see below). |
 
 At the bottom of the left rail: the **sources light** (green = connected, red = error, with the reason), the rescan button, the day/night theme and the language.
 
-If an orange box says "Networks seen but not declared yet", the cockpit met devices in a network that belongs to no building. Add it with the next step.
+If an orange box says "Networks seen but not declared yet", the cockpit met devices in a network that belongs to no building. Add it with the next step, or ignore it if it is not a building.
+
+### TV mode (a screen on the wall)
+
+The screen icon in the left rail opens `http://<IP>:8088/#/tv`: "all good" or the number of problems, the key figures in very large type, the open problems, the map and each building's state, with the time. It refreshes by itself every 20 seconds, and a red banner shows if the TV loses contact with NetCockpit. **Full screen** button at the bottom right (it shows when the mouse moves); **Esc** or ✕ to leave.
+
+So that the TV (or the mini PC plugged into it) opens it **without a password**, add its address to `.env`, then run `./setup.sh`:
+
+```
+COCKPIT_TRUSTED_NETWORKS=192.168.1.50/32
+```
+
+List only that screen's address, never a whole network: every machine in the list sees the whole cockpit without signing in.
 
 ## 5. Add a building or change addressing
 

@@ -4,6 +4,7 @@
 
 Not published yet: these changes will make the next release.
 
+- **TV mode**: a full-screen view for the screen on the wall of the IT office (`#/tv`, screen icon in the left rail): the verdict, the key figures in very large type, open problems, the map and each building, with the time. It refreshes by itself, shows a red banner when it loses contact with NetCockpit, has a Full screen button, and Esc leaves it. Opens without a password from `COCKPIT_TRUSTED_NETWORKS`.
 - Topology: the counters above the map add up to the total again; devices that are off were counted in the total but in no counter, they now join the absent ones ("absent or off", the grey of the legend).
 - Device sheet: the Grafana and Zabbix links keep a name that contains `&`, `#` or spaces whole (the filter was cut at that character), and the web interface link is only offered for a real IP address. An AI request with a malformed device id now gets a clear 400 answer instead of an internal error.
 - Security: without a session, the cockpit only serves the sign-in page, its own files, the health check and the agent scripts, however the address is written; addresses containing `.` or `..` segments are refused.

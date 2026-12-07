@@ -105,10 +105,23 @@ Ouvre `http://<IP de la VM>:8088`. Le premier scan prend **2 à 5 minutes**.
 | Switchs | Qui est branché sur quel port (via les ESXi, les serveurs Linux ou le SNMP). |
 | Inventaire | Tous les équipements, filtrables, exportables en CSV. |
 | Alertes | Tout ce qui ne va pas, quelle que soit la source (Prometheus, logs, Zabbix). |
+| Mode télé | Pour l'écran au mur du service : tout sur un écran, en gros, sans menu (voir ci-dessous). |
 
 En bas de la barre de gauche : la **pastille des sources** (vert = connecté, rouge = erreur, avec la raison), le bouton pour relancer un scan, le thème jour/nuit et la langue.
 
-Si un encadré orange indique « Réseaux vus mais pas encore déclarés », le cockpit a croisé des équipements dans un réseau qui n'appartient à aucun bâtiment. Ajoute ce réseau avec l'étape suivante.
+Si un encadré orange indique « Réseaux vus mais pas encore déclarés », le cockpit a croisé des équipements dans un réseau qui n'appartient à aucun bâtiment. Ajoute ce réseau avec l'étape suivante, ou ignore-le si ce n'est pas un bâtiment.
+
+### Le mode télé (un écran au mur)
+
+L'icône d'écran dans la barre de gauche ouvre `http://<IP>:8088/#/tv` : la phrase « tout va bien » ou le nombre de problèmes, les chiffres clés en très gros, les problèmes en cours, la carte et l'état de chaque bâtiment, avec l'heure. Tout se met à jour seul toutes les 20 secondes, et un bandeau rouge prévient si la télé perd le contact avec NetCockpit. Bouton **Plein écran** en bas à droite (il apparaît quand la souris bouge) ; **Échap** ou ✕ pour revenir.
+
+Pour que la télé (ou le mini-PC branché dessus) l'ouvre **sans mot de passe**, ajoute son adresse dans `.env`, puis `./setup.sh` :
+
+```
+COCKPIT_TRUSTED_NETWORKS=192.168.1.50/32
+```
+
+Mets seulement l'adresse de cet écran, jamais tout un réseau : chaque machine de la liste voit tout le cockpit sans se connecter.
 
 ## 5. Ajouter un bâtiment ou changer d'adressage
 
