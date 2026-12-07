@@ -261,7 +261,7 @@ NetCockpit is glue and UI on top of excellent open-source projects:
 
 ## ⚖️ Responsible use
 
-NetCockpit is made to watch **your own network**, or one you are allowed to monitor. It only reads (ping, ports, SNMP, APIs with read-only accounts) and never changes anything. It only scans **private networks** (10.x, 172.16–31.x, 192.168.x): a public range in the configuration is skipped, unless `COCKPIT_ALLOW_PUBLIC_SCAN=1` is set for a public range that belongs to you. Scanning a network without permission is illegal in most countries (in France, articles 323-1 and following of the Code pénal). Tell your security team or provider before the first scan.
+NetCockpit is made to watch **your own network**, or one you are allowed to monitor. It only reads (ping, ports, SNMP, APIs with read-only accounts) and never changes anything. It only scans **private networks** (10.x, 172.16–31.x, 192.168.x): a public range in the configuration is not swept, unless `COCKPIT_ALLOW_PUBLIC_SCAN=1` is set for a public range that belongs to you. The public address of your own firewall, VPN or website is still watched one by one (`watch`, the Internet path, `http_checks`): only the automatic sweep of whole networks is limited to private ranges. Scanning a network without permission is illegal in most countries (in France, articles 323-1 and following of the Code pénal). Tell your security team or provider before the first scan.
 
 ## 📄 License
 

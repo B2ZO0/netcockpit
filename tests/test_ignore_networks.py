@@ -102,3 +102,17 @@ class PrivateNetworksOnly(unittest.TestCase):
             out, _ = configure.parse_nets("192.168.1.0, 8.8.8.0/24", s or configure.STR["en"])
         self.assertEqual(out, ["192.168.1.0/24", "8.8.8.0/24"])
         self.assertTrue(any("public network" in str(c) for c in pr.call_args_list))
+
+    def test_public_addresses_still_watched_one_by_one(self):
+        # the public IP of your own firewall or VPN: watched, pinged, on the Internet path; only network sweeps are private
+        import config as C
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "cockpit.yml"
+            p.write_text("watch: [{name: VPN, ip: 198.51.100.7, role: firewall, port: 443}]\n"
+                         "internet_targets: [{name: ISP, ip: 203.0.113.1}]\nhttp_checks: [{name: Site, url: 'https://www.example.com'}]\n",
+                         encoding="utf-8")
+            with mock.patch.object(C, "CONFIG_PATH", p):
+                cfg = C.load()
+        self.assertEqual(cfg["watch"][0]["ip"], "198.51.100.7")
+        self.assertEqual(cfg["internet_targets"][0]["ip"], "203.0.113.1")
+        self.assertEqual(len(cfg["http_checks"]), 1)
