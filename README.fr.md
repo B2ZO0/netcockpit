@@ -223,7 +223,7 @@ NetCockpit assemble d'excellents projets open source, détaillés dans le [READM
 
 ## ⚖️ Usage responsable
 
-NetCockpit sert à surveiller **ton propre réseau**, ou un réseau que tu as le droit de surveiller. Il ne fait que lire (ping, ports, SNMP, API avec des comptes en lecture seule) et ne modifie jamais rien. Il ne scanne que des **réseaux privés** (10.x, 172.16–31.x, 192.168.x) : une plage publique dans la configuration n'est pas balayée, sauf si `COCKPIT_ALLOW_PUBLIC_SCAN=1` est réglé pour une plage publique qui t'appartient. L'adresse publique de ton propre firewall, VPN ou site web reste surveillée une par une (`watch`, la route vers Internet, `http_checks`) : seul le balayage automatique de réseaux entiers est limité aux plages privées. Scanner un réseau sans autorisation est illégal dans la plupart des pays (en France, articles 323-1 et suivants du Code pénal). Préviens ton équipe sécurité ou ton prestataire avant le premier scan.
+NetCockpit sert à surveiller **ton propre réseau**, ou un réseau que tu as le droit de surveiller. Il ne fait que lire (ping, ports, SNMP, API avec des comptes en lecture seule) et ne modifie jamais rien. Scanner un réseau sans autorisation est illégal dans la plupart des pays (en France, articles 323-1 et suivants du Code pénal). Préviens ton équipe sécurité ou ton prestataire avant le premier scan.
 
 ## 📄 Licence
 

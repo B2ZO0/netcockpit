@@ -56,13 +56,6 @@ def _list(v):
     return [x for x in (v or []) if x is not None]
 
 
-def private_net(net):
-    """Réseau interne : RFC 1918, 100.64.0.0/10 (CGNAT) en IPv4, fc00::/7 et lien local en IPv6."""
-    if net.version == 4:
-        return net.is_private or net.subnet_of(ipaddress.ip_network("100.64.0.0/10"))
-    return net.is_private
-
-
 def load():
     try:
         cfg = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8")) or {}
@@ -89,28 +82,17 @@ def load():
         except ValueError:
             log.warning("réseau à ignorer invalide : %s", n)
 
-    # Sites (bâtiments) : chacun avec ses réseaux. Uniquement des réseaux privés : NetCockpit surveille ton réseau
-    # interne, il ne doit pas servir à scanner des adresses publiques qui appartiennent à d'autres.
-    allow_public = ENV("COCKPIT_ALLOW_PUBLIC_SCAN", "").lower() in ("1", "true", "yes")
-
-    def scan_net(n):
-        net = ipaddress.ip_network(str(n), strict=False)
-        if allow_public or private_net(net):
-            return str(net)
-        log.warning("réseau public ignoré (NetCockpit ne scanne que des réseaux privés ; COCKPIT_ALLOW_PUBLIC_SCAN=1 pour un "
-                    "réseau public qui t'appartient) : %s", net)
-        return None
+    # Sites (bâtiments) : chacun avec ses réseaux
     sites = []
     for s in _list(cfg.get("sites")):
         nets = []
         for n in _list(s.get("subnets")):
             try:
-                if scan_net(n):
-                    nets.append(scan_net(n))
+                nets.append(str(ipaddress.ip_network(str(n), strict=False)))
             except ValueError:
                 log.warning("réseau invalide ignoré : %s", n)
         sites.append({"name": str(s.get("name") or "Site"), "subnets": nets, "color": s.get("color")})
-    legacy = [x for x in (scan_net(n) for n in _list(scan.get("subnets"))) if x]
+    legacy = [str(ipaddress.ip_network(str(n), strict=False)) for n in _list(scan.get("subnets"))]
     if legacy:
         known = {n for s in sites for n in s["subnets"]}
         extra = [n for n in legacy if n not in known]
