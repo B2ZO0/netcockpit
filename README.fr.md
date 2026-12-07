@@ -15,7 +15,7 @@
 ![Docker Compose](https://img.shields.io/badge/d%C3%A9ploiement-docker%20compose-2496ED?logo=docker&logoColor=white)
 ![Interface : English | Français](https://img.shields.io/badge/interface-English%20%7C%20Fran%C3%A7ais-4cc9f0)
 
-[English](README.md) · **Français** · [**Démo en ligne**](https://b2zo0.github.io/netcockpit/) · [🎬 Vidéo (4 min)](https://youtu.be/G1qtRnapp1k) · [Lancer la démo](#-démo-en-une-minute) · [Guide pas à pas](docs/demarrage.md) · [Comment ça marche](docs/comment-ca-marche.md) · [Documentation](docs/)
+[English](README.md) · **Français** · [**Démo en ligne**](https://b2zo0.github.io/netcockpit/) · [🎬 Vidéo (4 min)](https://youtu.be/G1qtRnapp1k) · [📺 Mode télé (2 min)](https://youtu.be/iTcVKcgcrV8) · [Lancer la démo](#-démo-en-une-minute) · [Guide pas à pas](docs/demarrage.md) · [Comment ça marche](docs/comment-ca-marche.md) · [Documentation](docs/)
 
 <a href="https://alternativeto.net/software/netcockpit/about/?utm_source=badge&utm_medium=referral"><img src="https://alternativeto.net/static/badges/badge-wide-dark.svg" alt="NetCockpit on AlternativeTo" height="40"></a>
 
@@ -85,7 +85,7 @@ Ouvre ensuite **http://localhost:8088**. Sans Docker : `pip install pyyaml reque
 | **Switchs** | CDP/LLDP via les ESXi (API vCenter) et les serveurs Linux (lldpd) ; carte complète en SNMP : voisins LLDP/CDP, tables MAC, ARP, état, vitesse et trafic des ports |
 | **VMware** | Hôtes, VM, datastores, alarmes, statistiques (vCenter ou ESXi seul), plus la supervision VMware native de Zabbix |
 | **Serveurs** | Agent Grafana Alloy (Linux et Windows) : CPU, RAM, disques, services, systemd, journaux Windows, journald ; installation en une ligne, servie par le cockpit |
-| **Mode télé** | Vue plein écran pour l'écran au mur du service : verdict, chiffres clés, problèmes en cours, carte et bâtiments, lisible de loin, mise à jour toute seule |
+| **Mode télé** | Vue plein écran pour l'écran au mur du service : verdict, chiffres clés, problèmes en cours, carte et bâtiments, lisible de loin, mise à jour toute seule ([vidéo de 2 minutes](https://youtu.be/iTcVKcgcrV8)) |
 | **Disponibilité** | Blackbox exporter : ICMP, TCP, HTTP(S) avec expiration des certificats, DNS |
 | **Logs** | Loki : logs des serveurs + **récepteur syslog** (UDP/TCP 514) pour les firewalls et les switchs |
 | **Alertes** | ~40 règles prêtes à l'emploi (panne, disque plein ou qui se remplit, CPU/RAM, datastore, alarmes vCenter, force brute SSH, erreurs disque, OOM, port de switch saturé, certificat, nouvel appareil…), Alertmanager → Telegram / Discord / email |
