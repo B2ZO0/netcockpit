@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.1
 
-Not published yet: these changes will make the next release.
+TV mode for the screen on the wall of the IT office, server network throughput, a key of their own for Prometheus and Grafana, and a simpler agent install.
 
 - README: a "Responsible use" section (watch your own network, or one you are allowed to monitor).
 - **TV mode**: a full-screen view for the screen on the wall of the IT office (`#/tv`, screen icon at the bottom of the left rail). The verdict and the time stay at the top; below, pages turn every 20 seconds: overview, servers (CPU, RAM, disk, network throughput), network (Internet latency over 24 h, server throughput, switches), alerts and the map. Pages without data are skipped. Arrow keys change page, Space pauses, Esc leaves; `?every=30` and `?page=servers` in the address. A red banner shows when it loses contact with NetCockpit. Opens without a password from `COCKPIT_TRUSTED_NETWORKS`; the guides show how to start it in kiosk mode.
