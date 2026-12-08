@@ -2,6 +2,7 @@
 import json
 import logging
 import re
+import threading
 import time
 
 import requests
@@ -10,6 +11,10 @@ import config as C
 
 log = logging.getLogger("cockpit.ai")
 _cache = {}
+_lock = threading.Lock()
+CACHE_TTL_MAX = 600          # plus longue durée de vie d'une réponse en cache (voir summarize)
+MAX_CALLS, WINDOW = 30, 600  # appels à l'API au plus par fenêtre de 10 minutes, pour tout le cockpit
+_calls = []                  # heures des derniers appels partis vers l'API (les réponses en cache ne comptent pas)
 
 SYSTEM = (
     "Tu es un ingénieur système et réseau senior qui assiste l'équipe informatique d'une PME française. "
@@ -68,6 +73,29 @@ def _redact(text):
     return re.sub(r"(\w+://)[^/@\s]+@", r"\1***@", text or "")
 
 
+def _take_slot(now=None):
+    """Un appel à l'API peut-il partir ? Au plus MAX_CALLS par fenêtre de WINDOW secondes : un clic répété ou un script
+    qui passe d'un équipement à l'autre ne fait pas grimper la facture du fournisseur. Renvoie 0 si oui, sinon le
+    nombre de secondes à attendre."""
+    now = time.time() if now is None else now
+    with _lock:
+        while _calls and now - _calls[0] >= WINDOW:
+            _calls.pop(0)
+        if len(_calls) >= MAX_CALLS:
+            return int(WINDOW - (now - _calls[0])) + 1
+        _calls.append(now)
+        return 0
+
+
+def _remember(key, text, now=None):
+    """Met la réponse en cache et oublie celles qui ont expiré : le cache ne grossit pas au fil des mois."""
+    now = time.time() if now is None else now
+    with _lock:
+        for k in [k for k, v in _cache.items() if now - v[0] >= CACHE_TTL_MAX]:
+            del _cache[k]
+        _cache[key] = (now, text)
+
+
 def ask(key, prompt, ttl=300, lang="fr"):
     key = f"{lang}:{key}"
     if not enabled():
@@ -75,6 +103,11 @@ def ask(key, prompt, ttl=300, lang="fr"):
     hit = _cache.get(key)
     if hit and time.time() - hit[0] < ttl:
         return {"text": hit[1], "cached": True, **info()}
+    wait = _take_slot()
+    if wait:
+        log.warning("IA : %d analyses en %d minutes, la suivante attend %d s", MAX_CALLS, WINDOW // 60, wait)
+        return {"error": (f"Too many AI analyses in a short time: try again in {wait} s." if lang == "en" else
+                          f"Trop d'analyses IA en peu de temps : réessaie dans {wait} s.")}
     try:
         text = _call(prompt, lang)
     except requests.HTTPError as e:
@@ -86,7 +119,7 @@ def ask(key, prompt, ttl=300, lang="fr"):
     except Exception as e:
         log.warning("IA : %s", _redact(str(e)))
         return {"error": f"Impossible de joindre l'API IA : {_redact(str(e))}"}
-    _cache[key] = (time.time(), text)
+    _remember(key, text)
     return {"text": text, "cached": False, **info()}
 
 

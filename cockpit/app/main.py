@@ -696,8 +696,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _gate(self, path):
-        """True si la requête peut continuer ; sinon la réponse (401 ou page de connexion) est envoyée."""
+    def _gate(self, path, write=False):
+        """True si la requête peut continuer ; sinon la réponse (401 ou page de connexion) est envoyée.
+        write : la requête agit (POST) ; un réseau de confiance n'en dispense pas de la connexion (voir auth.allowed)."""
         # Le contrôle se fait sur le chemin tel qu'il est écrit : un segment « . » ou « .. » ferait qu'un chemin public
         # (/agents/, /login…) désigne en réalité un autre fichier. Aucun lien de l'interface n'en contient.
         if any(seg in (".", "..") for seg in path.split("/")):
@@ -705,7 +706,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         forwarded = any(self.headers.get(h) for h in FORWARD_HEADERS)
         if auth.allowed(path, self.client_address[0], self.headers.get("Cookie"), forwarded,
-                        self.headers.get("Authorization")):
+                        self.headers.get("Authorization"), write=write):
             return True
         if path.startswith("/api/") or path == "/metrics":
             self._send(401, {"error": "login required"})
@@ -776,9 +777,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "introuvable"})
         except BrokenPipeError:
             pass
-        except Exception as e:
+        except Exception:
+            # Le détail reste dans le journal : un message d'exception peut contenir une adresse interne, un chemin ou
+            # l'URL d'une source avec son identifiant, et l'écran mural lit l'API sans connexion.
             log.exception("erreur HTTP %s", self.path)
-            return self._send(500, {"error": str(e)})
+            return self._send(500, {"error": "internal error, see the cockpit log"})
 
     def _same_origin(self):
         """A browser sends Origin on POST: refuse requests started by another site (CSRF),
@@ -805,7 +808,7 @@ class Handler(BaseHTTPRequestHandler):
         if length < 0:
             return self._send(400, {"error": "bad Content-Length"})
         # Nothing is read from a client that is not allowed in (except to sign in or out).
-        if url.path not in ("/api/login", "/api/logout") and not self._gate(url.path):
+        if url.path not in ("/api/login", "/api/logout") and not self._gate(url.path, write=True):
             return
         try:
             body = json.loads(self.rfile.read(min(length, MAX_BODY)) or b"{}") if length else {}
@@ -845,9 +848,9 @@ class Handler(BaseHTTPRequestHandler):
                 mdl, live = current()
                 return self._send(200, ai.summarize(overview(), M.alerts_view(mdl, live["alerts"]), "en" if body.get("lang") == "en" else "fr"))
             return self._send(404, {"error": "introuvable"})
-        except Exception as e:
+        except Exception:
             log.exception("erreur HTTP POST %s", self.path)
-            return self._send(500, {"error": str(e)})
+            return self._send(500, {"error": "internal error, see the cockpit log"})
 
 
 def main():

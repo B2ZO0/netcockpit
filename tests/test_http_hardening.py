@@ -9,6 +9,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "cockpit" / "app"))
@@ -133,6 +134,32 @@ class Server(unittest.TestCase):
         self.assertEqual(call("/api/rescan", cookie)[0], 202)
         self.assertEqual(call("/api/logout", cookie)[0], 200)
         self.assertEqual(call("/api/rescan", cookie)[0], 401)
+
+    def test_trusted_wall_screen_reads_but_does_not_act(self):
+        old = self.auth.TRUSTED
+        self.auth.TRUSTED = self.auth._networks("127.0.0.1/32")
+        try:
+            self.assertTrue(self.raw(b"GET /api/features HTTP/1.1\r\nHost: x\r\n\r\n").startswith("HTTP/1.0 200"))
+            for path in ("/api/rescan", "/api/ai/summary", "/api/ai/explain"):
+                reply = self.raw(f"POST {path} HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{{}}".encode())
+                self.assertTrue(reply.startswith("HTTP/1.0 401"), f"{path}: {reply[:40]}")
+        finally:
+            self.auth.TRUSTED = old
+
+    def test_errors_do_not_reach_the_browser(self):
+        secret = "http://admin:Hunter2@10.0.0.5/sdk"
+        with mock.patch.object(self.main, "features", side_effect=RuntimeError(secret)), \
+                mock.patch.object(self.auth, "TRUSTED", self.auth._networks("127.0.0.1/32")), \
+                self.assertLogs("cockpit", level="ERROR"):
+            with socket.create_connection(("127.0.0.1", self.port), timeout=5) as s:
+                s.sendall(b"GET /api/features HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+                reply = b""
+                while chunk := s.recv(4096):
+                    reply += chunk
+        reply = reply.decode(errors="replace")
+        self.assertTrue(reply.startswith("HTTP/1.0 500"), reply[:40])
+        self.assertNotIn("Hunter2", reply)
+        self.assertNotIn("10.0.0.5", reply)
 
     def test_idle_connections_are_closed(self):
         self.assertTrue(0 < (self.main.Handler.timeout or 0) <= 60)

@@ -5,7 +5,7 @@ Please report vulnerabilities **privately**, through GitHub's "Report a vulnerab
 ## Deployment recommendations
 
 - **The cockpit asks for a password** (since this version). `./setup.sh` generates it, shows it at the end and keeps it in `.env` (`COCKPIT_PASSWORD`). Sessions are signed cookies (HttpOnly, SameSite) that end at sign-out and when the password changes, and repeated wrong passwords are slowed down (5 tries per 5 minutes per address).
-  - Wall screen: list its address in `COCKPIT_TRUSTED_NETWORKS` instead of turning the login off. It only applies to devices that connect directly: anyone relayed by a reverse proxy signs in, whatever the proxy's address.
+  - Wall screen: list its address in `COCKPIT_TRUSTED_NETWORKS` instead of turning the login off. It only applies to devices that connect directly: anyone relayed by a reverse proxy signs in, whatever the proxy's address. A trusted network only looks: starting a scan, an AI analysis or showing the agent token still asks for the password.
   - `COCKPIT_AUTH=off` removes the login: only for a personal lab.
 - **`/metrics` is not public**: it lists every device (IP, MAC, name, OS), and the Grafana node graph draws the whole network. Without a session they only answer the key of Prometheus and Grafana (`COCKPIT_METRICS_KEY`, created by `./setup.sh`, sent as `Authorization: Bearer`), not any container of the host. An external Prometheus uses the same key ([docs/configuration.md](docs/configuration.md#another-prometheus-reads-the-cockpit)). `COCKPIT_METRICS_NETWORKS` (addresses allowed without the key, never through a reverse proxy) remains for older setups. An install that has not run `./setup.sh` since this change has no key and keeps the previous rule: local Docker networks only.
 - **Behind an HTTPS reverse proxy** that sends `X-Forwarded-Proto: https`, the session cookie is marked `Secure`.
@@ -27,4 +27,4 @@ Please report vulnerabilities **privately**, through GitHub's "Report a vulnerab
 - Use **read-only** accounts: vCenter/ESXi "Read-only" role, SNMP read-only community.
 - `.env` holds all secrets (mode 600) and `backups/` its previous versions (mode 700); the notification and SNMP settings generated from it live in `secrets/` (mode 700). Never commit them.
 - The internal scan uses nmap (ping, a few TCP ports, NetBIOS). Get the network owner's approval and use `scan.exclude` for fragile devices.
-- The optional AI feature sends the analysed device's data (name, IP, alerts, log excerpts) to the configured provider. Use a local model (`AI_PROVIDER=openai` + Ollama) if that is not acceptable.
+- The optional AI feature sends the analysed device's data (name, IP, alerts, log excerpts) to the configured provider. Use a local model (`AI_PROVIDER=openai` + Ollama) if that is not acceptable. The cockpit sends at most 30 analyses per 10 minutes to the provider.

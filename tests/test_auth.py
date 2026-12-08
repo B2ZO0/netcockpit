@@ -90,6 +90,24 @@ class Access(unittest.TestCase):
         self.assertTrue(a.allowed("/login", "10.10.9.20", None, forwarded=True))
         self.assertTrue(a.allowed("/api/overview", "10.10.9.21", None))   # the wall screen itself, direct
 
+    def test_trusted_network_only_looks(self):
+        # the wall screen reads every page, but acting (rescan, paid AI analysis) needs a session, like the agent token
+        a = load(COCKPIT_TRUSTED_NETWORKS="192.0.2.50/32")
+        self.assertTrue(a.allowed("/api/overview", "192.0.2.50", None))
+        for path in ("/api/rescan", "/api/ai/explain", "/api/ai/summary"):
+            self.assertFalse(a.allowed(path, "192.0.2.50", None, write=True), path)
+        token, _ = a.new_session()
+        self.assertTrue(a.allowed("/api/rescan", "192.0.2.50", f"nc_session={token}", write=True))
+
+    def test_machine_key_does_not_open_actions(self):
+        a = load(COCKPIT_METRICS_KEY="m" * 40)
+        self.assertTrue(a.allowed("/metrics", "192.0.2.50", None, authorization="Bearer " + "m" * 40))
+        self.assertFalse(a.allowed("/metrics", "192.0.2.50", None, authorization="Bearer " + "m" * 40, write=True))
+
+    def test_auth_off_still_lets_everyone_act(self):
+        a = load(COCKPIT_AUTH="off")
+        self.assertTrue(a.allowed("/api/rescan", "192.0.2.50", None, write=True))
+
     def test_auth_off_opens_everything(self):
         a = load(COCKPIT_AUTH="off")
         self.assertTrue(a.allowed("/api/overview", "192.0.2.50", None))
@@ -102,6 +120,34 @@ class Access(unittest.TestCase):
         self.assertFalse(a.allowed("/api/login", "192.0.2.50", None))
         self.assertTrue(a.allowed("/login", "192.0.2.50", None))
         self.assertFalse(a.allowed("/metrics", "192.0.2.50", None))
+
+
+class Lockout(unittest.TestCase):
+    def test_five_wrong_passwords_lock_the_address(self):
+        a = load()
+        for _ in range(5):
+            self.assertEqual(a.check_password("192.0.2.70", "nope"), (False, 0))
+        ok, wait = a.check_password("192.0.2.70", "s3cret")
+        self.assertFalse(ok)
+        self.assertGreater(wait, 0)
+        self.assertEqual(a.check_password("192.0.2.71", "s3cret"), (True, 0))   # another address is not locked
+
+    def test_failure_table_stays_bounded(self):
+        # wrong passwords from a huge number of addresses (IPv6) must not grow memory without end
+        a = load()
+        a.FAILS_MAX = 50
+        for i in range(400):
+            a.check_password(f"2001:db8::{i:x}", "nope")
+        self.assertLessEqual(len(a._fails), 51)
+        self.assertIn("2001:db8::18f", a._fails)          # the most recent addresses are kept
+
+    def test_stale_failures_are_forgotten(self):
+        a = load()
+        a.FAILS_MAX = 3
+        old = time.time() - 400
+        a._fails.update({f"192.0.2.{i}": [old] for i in range(1, 6)})
+        a.check_password("192.0.2.99", "nope")
+        self.assertEqual(set(a._fails), {"192.0.2.99"})
 
 
 class Metrics(unittest.TestCase):

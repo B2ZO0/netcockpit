@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Security: a trusted network (`COCKPIT_TRUSTED_NETWORKS`, the wall screen) now only looks. Starting a scan or an AI analysis asks for the password, like showing the agent token; until now a device of a trusted network could start them without signing in, again and again (a scan right after the other, or a paid call to the AI provider for each device).
+- Security: at most 30 AI analyses per 10 minutes for the whole cockpit, so a repeated click or a script cannot run up the provider's bill. Answers already given stay available from the cache, which now also forgets expired answers instead of growing for months.
+- Security: an unexpected server error no longer sends its message to the browser (it could hold an internal address or a source's URL); the message stays in the cockpit log.
+- Security: the list of addresses that typed a wrong password forgets old entries and stays bounded, even with attempts from a very large number of addresses.
+
 ## 1.2.1
 
 TV mode for the screen on the wall of the IT office, server network throughput, a key of their own for Prometheus and Grafana, and a simpler agent install.

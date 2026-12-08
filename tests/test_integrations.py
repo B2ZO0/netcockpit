@@ -40,6 +40,47 @@ class AiErrors(unittest.TestCase):
         self.assertNotIn("Ollama-Pass", "\n".join(logs.output))
 
 
+class AiCost(unittest.TestCase):
+    def setUp(self):
+        import ai
+        self.ai = ai
+        ai._calls.clear()
+        ai._cache.clear()
+
+    def tearDown(self):
+        self.ai._calls.clear()
+        self.ai._cache.clear()
+
+    def test_paid_calls_are_capped(self):
+        ai = self.ai
+        sent = []
+        with mock.patch.multiple(ai.C, AI_PROVIDER="anthropic", AI_API_KEY="k", AI_MODEL="m", AI_BASE_URL=""), \
+                mock.patch.object(ai, "_call", side_effect=lambda prompt, lang: sent.append(prompt) or "ok"), \
+                self.assertLogs("cockpit.ai", level="WARNING"):
+            for i in range(ai.MAX_CALLS + 5):
+                out = ai.ask(f"node:{i}", "p", lang="en")
+            self.assertEqual(len(sent), ai.MAX_CALLS)
+            self.assertIn("try again", out["error"])
+            self.assertEqual(ai.ask("node:0", "p", lang="en")["text"], "ok")   # already answered: served from the cache
+            self.assertIn("réessaie", ai.ask("node:999", "p")["error"])
+
+    def test_window_slides(self):
+        ai = self.ai
+        t0 = 1_000_000.0
+        for i in range(ai.MAX_CALLS):
+            self.assertEqual(ai._take_slot(t0 + i), 0)
+        self.assertGreater(ai._take_slot(t0 + ai.MAX_CALLS), 0)
+        self.assertEqual(ai._take_slot(t0 + ai.WINDOW + 1), 0)     # the oldest calls left the window
+
+    def test_cache_forgets_expired_answers(self):
+        ai = self.ai
+        t0 = 2_000_000.0
+        for i in range(50):
+            ai._remember(f"k{i}", "x", now=t0)
+        ai._remember("fresh", "y", now=t0 + ai.CACHE_TTL_MAX + 1)
+        self.assertEqual(list(ai._cache), ["fresh"])
+
+
 class ZabbixPassword(unittest.TestCase):
     def test_empty_admin_password_is_refused_not_left_at_the_default(self):
         import zabbix

@@ -189,26 +189,43 @@ def metrics_source(ip: str) -> bool:
 
 
 def allowed(path: str, ip: str, cookie_header: str | None, forwarded: bool = False,
-            authorization: str | None = None) -> bool:
+            authorization: str | None = None, write: bool = False) -> bool:
     """forwarded : la requête porte un en-tête de reverse proxy (X-Forwarded-For…). Prometheus et Grafana n'en
     envoient pas ; une personne passée par un proxy doit se connecter comme les autres.
     authorization : en-tête Authorization ; la clé de Prometheus et Grafana n'ouvre que /metrics et le graphe, d'où
     qu'elle vienne (elle prouve qui demande, contrairement à une adresse).
+    write : la requête agit (POST : relancer le scan, analyse IA qui coûte un appel payant). Un réseau de confiance sert
+    à regarder (l'écran mural) : agir demande une session, comme voir le jeton des agents.
     Un réseau de confiance vaut pour l'adresse de la machine qui se connecte (l'écran mural) : derrière un reverse proxy,
     cette adresse est celle du proxy, partagée par tous ceux qui passent par lui, donc elle ne dispense de rien."""
-    if path in MACHINE_PATHS and (metrics_key_ok(authorization) or (not forwarded and metrics_source(ip))):
+    if not write and path in MACHINE_PATHS and (metrics_key_ok(authorization) or (not forwarded and metrics_source(ip))):
         return True
     if misconfigured():
         return is_public(path) and path not in ("/api/login",)
-    if not active() or is_public(path) or (trusted(ip) and not forwarded):
+    if not active() or is_public(path) or (not write and trusted(ip) and not forwarded):
         return True
     return valid(cookie_value(cookie_header))
+
+
+FAILS_MAX = 4096   # adresses suivies au plus : au-delà, les plus anciennes sont oubliées
+
+
+def _prune_fails(now: float) -> None:
+    """Oublie les adresses sans essai raté depuis 5 minutes, puis, s'il en reste trop (essais venus d'un très grand
+    nombre d'adresses), les plus anciennes : la table ne grossit pas sans fin. Appelée sous _lock."""
+    for k in [k for k, v in _fails.items() if not v or now - v[-1] >= 300]:
+        del _fails[k]
+    if len(_fails) > FAILS_MAX:
+        for k in sorted(_fails, key=lambda k: _fails[k][-1])[:len(_fails) - FAILS_MAX]:
+            del _fails[k]
 
 
 def check_password(ip: str, password: str) -> tuple[bool, int]:
     """Renvoie (ok, secondes d'attente). 5 essais ratés en 5 minutes : 5 minutes de blocage."""
     now = time.time()
     with _lock:
+        if len(_fails) > FAILS_MAX:
+            _prune_fails(now)
         recent = [t for t in _fails.get(ip, []) if now - t < 300]
         if len(recent) >= 5:
             _fails[ip] = recent
