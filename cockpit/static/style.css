@@ -390,17 +390,24 @@ body.conn-lost .tv-lost { display: block; }
 .tv-alerts .aitem b { font-size: clamp(15px, 1.25vw, 22px); }
 .tv-alerts .aitem .meta { font-size: clamp(12px, .95vw, 16px); }
 .tv-more { margin-top: 8px; font-size: clamp(12px, 1vw, 17px); }
-.tv-sites { display: flex; flex-direction: column; gap: 10px; }
-.tv-site { display: flex; align-items: center; gap: 12px; background: var(--raised); border-radius: 6px; padding: 12px 16px; font-size: clamp(14px, 1.2vw, 21px); flex-wrap: wrap; }
+.tv-more:empty { display: none; }
+.tv-fit .tv-alerts { min-height: 0; overflow: hidden; }
+.tv-sites { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+.tv-site { background: var(--raised); border-radius: 6px; padding: 12px 16px; font-size: clamp(14px, 1.2vw, 21px); }
+.tv-site-h { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tv-cats { margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.tv-cats .cat { background: var(--surface); padding: 10px 12px; }
+.tv-cats .cat b { font-size: clamp(16px, 1.4vw, 26px); }
+.tv-cats .cat small, .tv-cats .cat .warnc { font-size: clamp(11px, .85vw, 15px); }
 .tv-site .beacon { width: 14px; height: 14px; border-radius: 50%; background: var(--up); flex: none; }
 .tv-site.warn .beacon { background: var(--warning); } .tv-site.bad .beacon { background: var(--down); }
-.tv-site span:last-child { color: var(--muted); }
+.tv-site-h span:last-child { color: var(--muted); }
 .tv-full-panel { flex: 1; }
 .tv-map-panel { padding-bottom: 0; } .tv-map { flex: 1; min-height: 200px; }
 .tv-bar { height: 12px; background: var(--sunken); border-radius: 3px; overflow: hidden; }
 .tv-bar span { display: block; height: 100%; background: var(--violet); }
-.tv-srvs { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; align-content: start; }
-.tv-srv { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--up); border-radius: 8px; padding: 14px 18px; }
+.tv-srvs { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; overflow: hidden; }
+.tv-srv { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--up); border-radius: 8px; padding: 14px 18px; display: flex; flex-direction: column; justify-content: space-evenly; }
 .tv-srv.warn { border-left-color: var(--warning); } .tv-srv.bad { border-left-color: var(--down); }
 .tv-netline { grid-template-columns: 56px 1fr; color: var(--muted); }
 #btn-tv { color: var(--muted); } #btn-tv:hover { color: var(--text); }

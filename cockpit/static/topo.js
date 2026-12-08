@@ -283,9 +283,18 @@ const Topo = (() => {
       mini.on("tap", "node", (e) => App.openNode(e.target.id()));
       miniSig = "";
     }
-    const s = nodes.map((n) => n.id).sort().join("|");
+    const aspect = (container.clientWidth || 1) / (container.clientHeight || 1);
+    const s = nodes.map((n) => n.id).sort().join("|") + "@" + aspect.toFixed(1);
     let pos = s !== miniSig ? layout(nodes) : null;
-    if (pos) Object.values(pos).forEach((q) => { const x = q.x; q.x = q.y * 1.4; q.y = x * 0.66; });   // arbre couché : de gauche à droite
+    if (pos) {
+      const q = Object.values(pos);
+      q.forEach((p) => { const x = p.x; p.x = p.y * 1.4; p.y = x * 0.66; });   // arbre couché : de gauche à droite
+      // étiré sur la largeur du cadre (bandeau large de la vue d'ensemble) : plus d'air entre les colonnes, carte plus grande
+      const xs = q.map((p) => p.x), ys = q.map((p) => p.y), x0 = Math.min(...xs);
+      const w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - Math.min(...ys) || 1;
+      const f = Math.min(2.2, (aspect * h / w) * 0.9);
+      if (f > 1.02) q.forEach((p) => { p.x = x0 + (p.x - x0) * f; });
+    }
     miniSig = s;
     sync(mini, nodes, [], pos);
     mini.resize(); mini.fit(undefined, 16);

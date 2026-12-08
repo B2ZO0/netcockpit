@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- TV mode: the lists of problems show as many as the screen holds, then "+ N more"; the servers page fills the screen (the cards that fit, stretched to its height, the others counted); with up to three sites, each one shows what it holds (workstations, servers, phones…) when it fits.
+- Overview: the live topology spreads over the whole width of its frame instead of staying small in the middle.
+- Real singular and plural everywhere instead of "(s)": "1 critique, 2 critiques", "1 alert, 3 alerts"; in French, 0 and 1 take the singular.
 - Security: a trusted network (`COCKPIT_TRUSTED_NETWORKS`, the wall screen) now only looks. Starting a scan or an AI analysis asks for the password, like showing the agent token; until now a device of a trusted network could start them without signing in, again and again (a scan right after the other, or a paid call to the AI provider for each device).
 - Security: at most 30 AI analyses per 10 minutes for the whole cockpit, so a repeated click or a script cannot run up the provider's bill. Answers already given stay available from the cache, which now also forgets expired answers instead of growing for months.
 - Security: an unexpected server error no longer sends its message to the browser (it could hold an internal address or a source's URL); the message stays in the cockpit log.

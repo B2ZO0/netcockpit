@@ -54,7 +54,7 @@
           s.down ? `<b style="color:var(--down)">${t("g.down", { n: s.down })}</b>, ${t("g.absentOff", { a: s.absent, o: s.off })}` : t("g.absentOff", { a: s.absent, o: s.off }),
           segBar([{ v: s.up, c: "var(--up)" }, { v: s.warning, c: "var(--warning)" }, { v: s.down, c: "var(--down)" }, { v: s.absent + s.off, c: "var(--line2)" }])),
         g(`click ${ac.critical ? "bad" : ac.warning ? "warn" : ""}`, t("g.alerts"), "bell", problems,
-          t("g.alertsSub", { c: ac.critical, w: ac.warning, i: ac.info }), "", `data-go="#/alerts"`),
+          t("g.alertsSub", { c: t("g.critN", { n: ac.critical }), w: ac.warning, i: ac.info }), "", `data-go="#/alerts"`),
         g(inetUp === "down" ? "bad" : "", t("g.internet"), "globe", inetUp === "down" ? t("g.cut") : inetHop && inetHop.latency_ms != null ? fmt.ms(inetHop.latency_ms) : "OK",
           inetHop ? esc(App.nm(inetHop.name)) : t("g.noPath"), spark(d.internet_series, { w: 90, h: 26 })),
         g(d.agents.total && d.agents.alive < d.agents.total ? "bad" : "", t("g.agents"), "server", `${d.agents.alive}<small>/ ${d.agents.total}</small>`,
@@ -62,7 +62,7 @@
         d.vmware ? g(`click calm-val ${d.vmware.hosts_ok < d.vmware.hosts ? "bad" : d.vmware.alarms ? "warn" : ""}`, t("g.vmware"), "layers", `${d.vmware.vms_on}<small>${t("g.vmOn", { n: d.vmware.vms })}</small>`,
           t("g.vmSub", { ok: d.vmware.hosts_ok, h: d.vmware.hosts, ds: fmt.pct(d.vmware.datastore_max) }) + (d.vmware.alarms ? `, <b style="color:var(--warning)">${t("g.vmAlarms", { n: d.vmware.alarms })}</b>` : ""), "", `data-go="#/vmware"`)
           : (d.virt_detected ? g("click warn", t("g.vmware"), "layers", `<span style="font-size:17px">${t("g.vmSeen")}</span>`, esc(d.virt_detected), "", `data-go="#/setup"`) : ""),
-        d.zabbix ? g(d.zabbix.problems ? "warn" : "", t("g.zabbix"), "alert", d.zabbix.up ? `${d.zabbix.problems}<small>${t("g.zProblems")}</small>` : "—", d.zabbix.up ? t("g.zSub") : t("g.zDown"))
+        d.zabbix ? g(d.zabbix.problems ? "warn" : "", t("g.zabbix"), "alert", d.zabbix.up ? `${d.zabbix.problems}<small>${t("g.zProblems", { n: d.zabbix.problems })}</small>` : "—", d.zabbix.up ? t("g.zSub") : t("g.zDown"))
           : g("", t("g.lastScan"), "clock", fmt.time(d.features.last_scan), t("g.scanDur", { n: Math.round(d.features.scan_duration || 0) })),
       ].join("");
 
@@ -141,6 +141,43 @@
   };
   const tvBar = (v, warn, bad) => `<div class="tv-bar"><span style="width:${Math.max(0, Math.min(100, v || 0))}%;background:${v == null ? "var(--line2)" : v >= bad ? "var(--down)" : v >= warn ? "var(--warning)" : "var(--up)"}"></span></div>`;
 
+  // A list of alerts as long as the screen allows: tvFit hides what does not fit and counts it in the last line.
+  const tvList = (alerts, max) => `<div class="alist tv-alerts">${alerts.slice(0, max).map((a) => alertItem(a)).join("")}</div><div class="muted tv-more" data-total="${alerts.length}">${alerts.length > 1 ? t("tv.more", { n: alerts.length }) : ""}</div>`;
+
+  function tvFit(root) {
+    root.querySelectorAll(".tv-fit").forEach((box) => {
+      const list = box.querySelector(".tv-alerts"), more = box.querySelector(".tv-more");
+      if (!list || !more) return;
+      const items = [...list.children], total = Number(more.dataset.total) || items.length;
+      items.forEach((it) => { it.style.display = ""; });
+      const bottom = box.getBoundingClientRect().bottom - parseFloat(getComputedStyle(box).paddingBottom || 0) - more.offsetHeight - 8;
+      let shown = items.length;
+      while (shown > 1 && items[shown - 1].getBoundingClientRect().bottom > bottom) items[--shown].style.display = "none";
+      more.textContent = total > shown ? t("tv.more", { n: total - shown }) : "";
+    });
+    // servers: the cards that fit, in rows stretched to the height of the screen (at least 3 rows, so a few
+    // servers keep the usual size); the others are counted in the last line
+    root.querySelectorAll(".tv-srvs").forEach((grid) => {
+      const cards = [...grid.children], css = getComputedStyle(grid);
+      const cols = css.gridTemplateColumns.split(" ").filter(Boolean).length || 1, gap = parseFloat(css.rowGap) || 0;
+      cards.forEach((c) => { c.style.display = ""; });
+      grid.style.gridTemplateRows = "none";
+      const h = Math.max(1, ...cards.map((c) => c.offsetHeight));
+      const fit = Math.max(1, Math.floor((grid.clientHeight + gap) / (h + gap)));
+      const keep = Math.min(cards.length, fit * cols);
+      cards.forEach((c, i) => { c.style.display = i < keep ? "" : "none"; });
+      grid.style.gridTemplateRows = `repeat(${Math.min(fit, Math.max(3, Math.ceil(keep / cols)))}, minmax(0, 1fr))`;
+      const more = grid.nextElementSibling, total = Number(grid.dataset.total) || cards.length;
+      if (more && more.classList.contains("tv-more")) more.textContent = total > keep ? t("tv.moreSrv", { n: total - keep }) : "";
+    });
+    // sites: what each one holds only if every site still fits
+    root.querySelectorAll(".tv-sites").forEach((box) => {
+      const cats = box.querySelectorAll(".tv-cats");
+      cats.forEach((c) => { c.style.display = ""; });
+      if (box.scrollHeight > box.clientHeight + 1) cats.forEach((c) => { c.style.display = "none"; });
+    });
+  }
+
   function tvPage(name) {
     const d = TV.data, s = d.stats, ac = d.alerts_count;
     const inetUp = (d.internet_path.find((h) => h.role === "internet") || {}).status;
@@ -150,19 +187,22 @@
     if (name === "overview") {
       const tiles = [
         tile(s.down ? "bad" : "", t("g.devices"), `${s.up + s.warning}<small>/ ${s.total}</small>`, s.down ? t("g.down", { n: s.down }) : t("g.absentOff", { a: s.absent, o: s.off })),
-        tile(ac.critical ? "bad" : ac.warning ? "warn" : "", t("g.alerts"), problems, t("g.alertsSub", { c: ac.critical, w: ac.warning, i: ac.info })),
+        tile(ac.critical ? "bad" : ac.warning ? "warn" : "", t("g.alerts"), problems, t("g.alertsSub", { c: t("g.critN", { n: ac.critical }), w: ac.warning, i: ac.info })),
         tile(inetUp === "down" ? "bad" : "", t("g.internet"), inetUp === "down" ? t("g.cut") : inetHop && inetHop.latency_ms != null ? fmt.ms(inetHop.latency_ms) : "OK", inetHop ? esc(App.nm(inetHop.name)) : ""),
         d.agents.total ? tile(d.agents.alive < d.agents.total ? "bad" : "", t("g.agents"), `${d.agents.alive}<small>/ ${d.agents.total}</small>`,
           d.agents.alive < d.agents.total ? t("g.silent", { n: d.agents.total - d.agents.alive }) : t("g.allReport")) : "",
         d.vmware ? tile(d.vmware.hosts_ok < d.vmware.hosts ? "bad" : d.vmware.alarms ? "warn" : "", t("g.vmware"), `${d.vmware.vms_on}<small>/ ${d.vmware.vms}</small>`,
           t("tv.vms", { ok: d.vmware.hosts_ok, h: d.vmware.hosts, ds: fmt.pct(d.vmware.datastore_max) })) : "",
       ].join("");
-      const list = d.alerts.length ? `<div class="alist tv-alerts">${d.alerts.slice(0, 5).map((a) => alertItem(a)).join("")}</div>${d.alerts.length > 5 ? `<div class="muted tv-more">${t("tv.more", { n: d.alerts.length - 5 })}</div>` : ""}` : calm(t("ov.noProblem"));
-      const sites = d.sites.filter((x) => !App.state.site || x.name === App.state.site).map((st) => {
+      const list = d.alerts.length ? tvList(d.alerts, 12) : calm(t("ov.noProblem"));
+      const shown = d.sites.filter((x) => !App.state.site || x.name === App.state.site);
+      const sites = shown.map((st) => {
         const tt = st.stats, c = tt.down ? "bad" : st.alerts ? "warn" : "ok";
-        return `<div class="tv-site ${c}"><span class="beacon"></span><b>${esc(I18n.name(st.name))}</b><span>${t("site.online", { n: tt.up + tt.warning })}${tt.down ? ` · ${t("site.down", { n: tt.down })}` : ""}${st.alerts ? ` · ${t("site.alerts", { n: st.alerts })}` : ""}</span></div>`;
+        // few sites: what each one holds, so the panel tells something instead of staying empty
+        const cats = shown.length <= 3 ? `<div class="cats tv-cats">${st.categories.map((k) => `<div class="cat">${icon(CAT_ICON[k.key] || "monitor")}<div><b>${k.total}</b><small>${esc(t(`cat.${k.key}`) || k.label)}</small>${k.down ? `<span class="warnc">${t("cat.down", { n: k.down })}</span>` : k.absent ? `<small>${t("cat.absent", { n: k.absent })}</small>` : ""}</div></div>`).join("")}</div>` : "";
+        return `<div class="tv-site ${c}"><div class="tv-site-h"><span class="beacon"></span><b>${esc(I18n.name(st.name))}</b><span>${t("site.online", { n: tt.up + tt.warning })}${tt.down ? ` · ${t("site.down", { n: tt.down })}` : ""}${st.alerts ? ` · ${t("site.alerts", { n: st.alerts })}` : ""}</span></div>${cats}</div>`;
       }).join("");
-      return `<div class="tv-tiles">${tiles}</div><div class="tv-body"><div class="panel"><h2>${t("ov.problemsTitle")}</h2>${list}</div>
+      return `<div class="tv-tiles">${tiles}</div><div class="tv-body"><div class="panel tv-fit"><h2>${t("ov.problemsTitle")}</h2>${list}</div>
         <div class="panel tv-sites-panel"><h2>${esc(App.words().many)}</h2><div class="tv-sites">${sites}</div></div></div>`;
     }
     if (name === "servers") {
@@ -171,7 +211,7 @@
       const card = (x) => `<div class="tv-srv ${x.status === "down" ? "bad" : hot(x)}"><div class="tv-srv-h">${lamp(x.status)}<b>${esc(x.name)}</b></div>
         ${[["CPU", x.cpu, 75, 90], ["RAM", x.mem, 85, 95], [t("col.disk"), x.disk, 80, 90]].map(([l, v, w, b]) => `<div class="tv-m"><span>${l}</span>${tvBar(v, w, b)}<b>${fmt.pct(v)}</b></div>`).join("")}
         ${x.net_in != null ? `<div class="tv-m tv-netline"><span>${t("tv.net")}</span><span class="mono">↓ ${fmt.bps(x.net_in)}  ↑ ${fmt.bps(x.net_out)}</span></div>` : ""}</div>`;
-      return `<div class="tv-srvs">${top.map(card).join("")}</div>${d.servers.length > 12 ? `<div class="muted tv-more">${t("tv.moreSrv", { n: d.servers.length - 12 })}</div>` : ""}`;
+      return `<div class="tv-srvs" data-total="${d.servers.length}">${top.map(card).join("")}</div><div class="muted tv-more">${d.servers.length > 12 ? t("tv.moreSrv", { n: d.servers.length - 12 }) : ""}</div>`;
     }
     if (name === "network") {
       const lat = d.internet_series.length ? d.internet_series[d.internet_series.length - 1][1] : null;
@@ -186,7 +226,7 @@
       }).join("")}</div></div>` : "";
       return `<div class="tv-net">${inet}${srv}${sws}</div>`;
     }
-    if (name === "alerts") return `<div class="panel tv-full-panel"><h2>${t("ov.problemsTitle")} · ${problems}</h2><div class="alist tv-alerts">${d.alerts.slice(0, 9).map((a) => alertItem(a)).join("")}</div>${d.alerts.length > 9 ? `<div class="muted tv-more">${t("tv.more", { n: d.alerts.length - 9 })}</div>` : ""}</div>`;
+    if (name === "alerts") return `<div class="panel tv-full-panel tv-fit"><h2>${t("ov.problemsTitle")} · ${problems}</h2>${tvList(d.alerts, 20)}</div>`;
     return `<div class="panel tv-full-panel tv-map-panel"><h2>${t("ov.mini")}</h2><div class="tv-map" id="tv-map"></div></div>`;
   }
 
@@ -208,6 +248,8 @@
         <div class="tv-actions"><button type="button" id="tv-full">${esc(t("tv.full"))}</button><button type="button" id="tv-exit" aria-label="${esc(t("tv.exit"))}" title="${esc(t("tv.exit"))}">✕</button></div></div></div>`;
     const tick = () => { const c = $("#tv-clock"); if (c) c.textContent = new Date().toLocaleTimeString(I18n.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" }); };
     tick();
+    tvFit(el);
+    if (!TV.fitWired) { TV.fitWired = true; window.addEventListener("resize", () => { if (TV.el && document.body.classList.contains("tv-mode")) tvFit(TV.el); }); }
     $$(".tv-dots button", el).forEach((b) => b.addEventListener("click", () => { TV.page = +b.dataset.i; TV.paused = true; tvShow(); }));
     $("#tv-exit").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.hash = "#/overview"; });
     const fb = $("#tv-full");
@@ -263,7 +305,7 @@
       const d = await api("api/vmware");
       if (!d.configured) { el.innerHTML = `<div class="notice"><h3>${t("vm.notTitle")}</h3>${t("vm.notBody")}</div>`; return; }
       const tot = d.hosts.reduce((a, h) => ({ vms: a.vms + h.vms.length, on: a.on + h.vms_on }), { vms: 0, on: 0 });
-      $("#page-sub").textContent = t("vm.sub", { h: d.hosts.length, on: tot.on, n: tot.vms }) + (d.up ? "" : t("vm.unreach", { e: d.error }));
+      $("#page-sub").textContent = t("vm.sub", { h: t("vm.hostsN", { n: d.hosts.length }), on: tot.on, n: tot.vms }) + (d.up ? "" : t("vm.unreach", { e: d.error }));
       const hosts = d.hosts.map((h) => {
         const vms = h.vms.map((v) => {
           const on = v.power === "poweredOn";
@@ -449,18 +491,18 @@
     const nm = d.names || {};
     add({ key: "names", essential: true, title: t("su.names.t"),
       state: !nm.total ? "todo" : nm.named / nm.total >= 0.6 ? "done" : "warn",
-      sum: t("su.names.s", { named: nm.named || 0, total: nm.total || 0 }), how: `<p>${t("su.names.how")}</p>${conf}` });
+      sum: t("su.names.s", { n: nm.named || 0, total: nm.total || 0 }), how: `<p>${t("su.names.how")}</p>${conf}` });
     const vm = d.vmware || {};
     add({ key: "vmware", essential: !!vm.configured, optional: !vm.configured, title: t("su.vm.t"),
       state: vm.up ? "done" : vm.configured || ((vm.detected || {}).vmware || []).length || ((vm.detected || {}).proxmox || []).length ? "warn" : "todo",
-      sum: vm.up ? t("su.vm.ok", { h: vm.hosts, v: vm.vms }) : vm.configured ? t("su.vm.err", { e: vm.error || "?" })
+      sum: vm.up ? t("su.vm.ok", { n: vm.hosts, v: vm.vms }) : vm.configured ? t("su.vm.err", { e: vm.error || "?" })
         : (() => { const dt = vm.detected || {}; const p = [...(dt.vmware || []).map((i) => `VMware ESXi ${i}`), ...(dt.proxmox || []).map((i) => `Proxmox ${i}`)];
           return p.length ? t("su.vm.seen", { l: p.join(", ") }) : t("su.vm.none"); })(),
       how: `<p>${t("su.vm.how")}</p>${conf}` });
     const ag = d.agents || {};
     add({ key: "agents", essential: true, title: t("su.ag.t"),
       state: !ag.total ? "todo" : ag.silent && ag.silent.length ? "warn" : "done",
-      sum: !ag.total ? t("su.ag.none") : ag.silent && ag.silent.length ? t("su.ag.silent", { list: ag.silent.join(", "), host }) : t("su.ag.ok", { n: ag.alive }),
+      sum: !ag.total ? t("su.ag.none") : ag.silent && ag.silent.length ? t("su.ag.silent", { n: ag.silent.length, list: ag.silent.join(", "), host }) : t("su.ag.ok", { n: ag.alive }),
       how: `${ag.token_view && !shownToken ? `<p><b>1.</b> ${esc(t("su.ag.s1"))}</p><p><button class="ai" type="button" id="show-token">${esc(t("su.ag.show"))}</button></p>`
             : shownToken ? `<p><b>1.</b> ${esc(t("su.ag.shown"))}</p>` : `<p><b>1.</b> ${t("su.ag.token")}</p>${cmd(`grep AGENT_TOKEN= ${dir}/.env`)}`}
         <p><b>2.</b> ${t("su.ag.how")}</p>${cmd(`Set-ExecutionPolicy -Scope Process Bypass -Force\niwr http://${host}:8088/agents/windows/install.ps1 -OutFile $env:TEMP\\install.ps1 -UseBasicParsing\n& $env:TEMP\\install.ps1 -Server ${host} -Token '<AGENT_TOKEN>'`)}
@@ -516,7 +558,7 @@
           ${s.state === "done" || s.state === "off" ? `<details><summary>${t("su.review")}</summary>${how}</details>` : how}</div>
           <span class="badge b-${s.state === "done" ? "up" : s.state === "warn" ? "warning" : s.state === "off" ? "off" : "info"}">${t(`su.state.${s.state}`)}</span></div>`;
       }).join("");
-      el.innerHTML = `<div class="setup-head"><h2>${t("su.progress", { d: done, n: ess.length })}</h2>
+      el.innerHTML = `<div class="setup-head"><h2>${t("su.progress", { n: done, total: ess.length })}</h2>
           ${segBar([{ v: done, c: "var(--up)" }, { v: ess.length - done, c: "var(--line2)" }])}</div>
         <div class="muted">${done === ess.length ? t("su.done") : t("su.intro")}</div>
         <div class="steps">${items}</div>`;
