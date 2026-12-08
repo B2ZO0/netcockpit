@@ -122,6 +122,65 @@ class Access(unittest.TestCase):
         self.assertFalse(a.allowed("/metrics", "192.0.2.50", None))
 
 
+class HostNames(unittest.TestCase):
+    """DNS rebinding: a web page points its own name at the cockpit's address to read it from a browser of the network.
+    Without a session, the cockpit only opens under its own names."""
+
+    def setUp(self):
+        self.a = load(COCKPIT_HOSTNAMES="supervision.example.local, http://cockpit.example.local:8088/",
+                      COCKPIT_PUBLIC_URL="http://monitoring.example.local:8088")
+        self.a._own["names"] = {"srv-mon", "srv-mon.example.local"}     # this machine's names, without asking DNS
+
+    def test_host_header_parsing(self):
+        a = self.a
+        self.assertEqual(a.host_name("Cockpit.LAN:8088"), "cockpit.lan")
+        self.assertEqual(a.host_name("[::1]:8088"), "::1")
+        self.assertEqual(a.host_name("192.0.2.10"), "192.0.2.10")
+        self.assertEqual(a.host_name("name.example.local."), "name.example.local")
+        self.assertEqual(a.host_name("http://user:pw@name.example.local:8088/x"), "name.example.local")
+        self.assertIsNone(a.host_name(""))
+        self.assertIsNone(a.host_name(None))
+
+    def test_own_names_are_known(self):
+        a = self.a
+        for host in ("192.0.2.10:8088", "[2001:db8::5]:8088", "localhost:8088", "LOCALHOST", "srv-mon:8088",
+                     "srv-mon.example.local", "supervision.example.local:8088", "cockpit.example.local",
+                     "monitoring.example.local:8088", None, ""):
+            self.assertTrue(a.known_host(host), host)
+
+    def test_other_names_are_not(self):
+        a = self.a
+        for host in ("evil.example:8088", "srv-mon.evil.example", "192.0.2.10.nip.io", "example.local", "mon"):
+            self.assertFalse(a.known_host(host), host)
+
+    def test_auth_off_only_answers_its_own_names(self):
+        a = load(COCKPIT_AUTH="off")
+        a._own["names"] = {"srv-mon"}
+        self.assertTrue(a.allowed("/api/overview", "192.0.2.50", None, host="192.0.2.10:8088"))
+        self.assertTrue(a.allowed("/api/overview", "192.0.2.50", None, host="srv-mon:8088"))
+        self.assertFalse(a.allowed("/api/overview", "192.0.2.50", None, host="evil.example:8088"))
+        self.assertFalse(a.allowed("/api/rescan", "192.0.2.50", None, write=True, host="evil.example:8088"))
+        self.assertTrue(a.allowed("/login", "192.0.2.50", None, host="evil.example:8088"))       # public pages stay public
+
+    def test_trusted_network_needs_a_known_name(self):
+        a = load(COCKPIT_TRUSTED_NETWORKS="192.0.2.50/32")
+        a._own["names"] = {"srv-mon"}
+        self.assertTrue(a.allowed("/api/overview", "192.0.2.50", None, host="192.0.2.10:8088"))
+        self.assertFalse(a.allowed("/api/overview", "192.0.2.50", None, host="evil.example:8088"))
+        # a signed-in person may use any name: a rebinding page never gets the session cookie
+        token, _ = a.new_session()
+        self.assertTrue(a.allowed("/api/overview", "192.0.2.50", f"nc_session={token}", host="cockpit.lan:8088"))
+
+    def test_star_accepts_any_name(self):
+        a = load(COCKPIT_HOSTNAMES="*")
+        self.assertTrue(a.known_host("anything.example:8088"))
+
+    def test_machine_key_works_under_any_name(self):
+        a = load(COCKPIT_METRICS_KEY="m" * 40)
+        self.assertTrue(a.allowed("/metrics", "172.18.0.5", None, authorization="Bearer " + "m" * 40,
+                                  host="host.docker.internal:8088"))
+
+
 class Lockout(unittest.TestCase):
     def test_five_wrong_passwords_lock_the_address(self):
         a = load()

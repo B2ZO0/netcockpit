@@ -139,12 +139,30 @@ class Server(unittest.TestCase):
         old = self.auth.TRUSTED
         self.auth.TRUSTED = self.auth._networks("127.0.0.1/32")
         try:
-            self.assertTrue(self.raw(b"GET /api/features HTTP/1.1\r\nHost: x\r\n\r\n").startswith("HTTP/1.0 200"))
+            self.assertTrue(self.raw(b"GET /api/features HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").startswith("HTTP/1.0 200"))
             for path in ("/api/rescan", "/api/ai/summary", "/api/ai/explain"):
-                reply = self.raw(f"POST {path} HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{{}}".encode())
+                reply = self.raw(f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\n\r\n{{}}".encode())
                 self.assertTrue(reply.startswith("HTTP/1.0 401"), f"{path}: {reply[:40]}")
         finally:
             self.auth.TRUSTED = old
+
+    def test_rebinding_page_cannot_read_without_a_password(self):
+        # COCKPIT_AUTH=off: a page whose own name points at the cockpit gets a clear refusal, the IP address still works
+        with mock.patch.object(self.auth, "ENABLED", False):
+            reply = self.raw(b"GET /api/features HTTP/1.1\r\nHost: evil.example:8088\r\n\r\n")
+            self.assertTrue(reply.startswith("HTTP/1.0 421"), reply[:40])
+            reply = self.raw(b"POST /api/rescan HTTP/1.1\r\nHost: evil.example:8088\r\nOrigin: http://evil.example:8088\r\n"
+                             b"Content-Length: 2\r\n\r\n{}")
+            self.assertTrue(reply.startswith("HTTP/1.0 421"), reply[:40])
+            self.assertTrue(self.raw(b"GET / HTTP/1.1\r\nHost: evil.example\r\n\r\n").startswith("HTTP/1.0 421"))
+            self.assertTrue(self.raw(b"GET /api/features HTTP/1.1\r\nHost: 127.0.0.1:8088\r\n\r\n").startswith("HTTP/1.0 200"))
+            self.assertTrue(self.raw(b"GET /api/features HTTP/1.1\r\nHost: localhost\r\n\r\n").startswith("HTTP/1.0 200"))
+
+    def test_rebinding_on_a_trusted_network_falls_back_to_the_login(self):
+        with mock.patch.object(self.auth, "TRUSTED", self.auth._networks("127.0.0.1/32")):
+            reply = self.raw(b"GET / HTTP/1.1\r\nHost: evil.example:8088\r\n\r\n")
+            self.assertTrue(reply.startswith("HTTP/1.0 302"), reply[:40])
+            self.assertTrue(self.raw(b"GET /api/features HTTP/1.1\r\nHost: evil.example\r\n\r\n").startswith("HTTP/1.0 401"))
 
     def test_errors_do_not_reach_the_browser(self):
         secret = "http://admin:Hunter2@10.0.0.5/sdk"
@@ -152,7 +170,7 @@ class Server(unittest.TestCase):
                 mock.patch.object(self.auth, "TRUSTED", self.auth._networks("127.0.0.1/32")), \
                 self.assertLogs("cockpit", level="ERROR"):
             with socket.create_connection(("127.0.0.1", self.port), timeout=5) as s:
-                s.sendall(b"GET /api/features HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+                s.sendall(b"GET /api/features HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
                 reply = b""
                 while chunk := s.recv(4096):
                     reply += chunk

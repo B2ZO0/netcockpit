@@ -75,10 +75,17 @@ class WebSecurity(unittest.TestCase):
     def test_same_origin_post_behind_reverse_proxy_is_accepted(self):
         # The proxy forwards Host as its upstream name (nginx default) or drops the port:
         # the browser itself says the request comes from the page's own origin.
-        for host in ("cockpit-upstream:8088", "cockpit.example.org"):
-            code, _ = self.req("/api/rescan", "POST", {"Origin": "https://cockpit.example.org:8443", "Host": host,
-                                                       "Sec-Fetch-Site": "same-origin"})
-            self.assertEqual(code, 202, host)
+        # Without a password, those names must be declared (COCKPIT_HOSTNAMES): see test_http_hardening.
+        from unittest import mock
+        import auth
+        with mock.patch.object(auth, "HOSTNAMES", {"cockpit-upstream", "cockpit.example.org"}):
+            for host in ("cockpit-upstream:8088", "cockpit.example.org"):
+                code, _ = self.req("/api/rescan", "POST", {"Origin": "https://cockpit.example.org:8443", "Host": host,
+                                                           "Sec-Fetch-Site": "same-origin"})
+                self.assertEqual(code, 202, host)
+        code, _ = self.req("/api/rescan", "POST", {"Origin": "https://cockpit.example.org:8443", "Host": "cockpit-upstream:8088",
+                                                   "Sec-Fetch-Site": "same-origin"})
+        self.assertEqual(code, 421)
 
     def test_cross_site_post_behind_reverse_proxy_is_refused(self):
         for site in ("cross-site", "same-site", "none"):

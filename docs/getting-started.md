@@ -131,7 +131,7 @@ So that the TV (or the mini PC plugged into it) opens it **without a password**,
 COCKPIT_TRUSTED_NETWORKS=192.0.2.50/32
 ```
 
-List only that screen's address, never a whole network: every machine in the list sees the whole cockpit without signing in (it only looks: starting a scan or an AI analysis still asks for the password). Without that line, the TV asks for the password the first time, then stays signed in for 12 hours (`COCKPIT_SESSION_HOURS`).
+List only that screen's address, never a whole network: every machine in the list sees the whole cockpit without signing in (it only looks: starting a scan or an AI analysis still asks for the password). Without that line, the TV asks for the password the first time, then stays signed in for 12 hours (`COCKPIT_SESSION_HOURS`). Open it by the machine's IP address or name; if the TV uses another DNS name, add it to `.env` as well (`COCKPIT_HOSTNAMES=supervision.example.local`).
 
 To have the screen start on TV mode by itself, launch the browser in kiosk mode when the mini PC starts:
 

@@ -10,6 +10,10 @@ COCKPIT_METRICS_KEY        clé de Prometheus et Grafana (générée par setup.s
                            setup.sh), ils répondent aux réseaux Docker locaux comme avant.
 COCKPIT_METRICS_NETWORKS   réseaux autorisés à lire /metrics sans connexion ni clé, ex. "127.0.0.1/32" pour un
                            Prometheus installé directement sur la machine (une clé est préférable)
+COCKPIT_HOSTNAMES          autres noms sous lesquels on ouvre le cockpit sans mot de passe (écran mural, COCKPIT_AUTH=off),
+                           ex. "supervision.example.local". Les adresses IP, localhost, le nom de la machine et celui de
+                           PUBLIC_HOST (COCKPIT_PUBLIC_URL) sont toujours acceptés (voir known_host). "*" : n'importe quel
+                           nom (la démo, données fictives ; déconseillé ailleurs).
 """
 import hashlib
 import hmac
@@ -18,9 +22,11 @@ import json
 import os
 import re
 import secrets
+import socket
 import subprocess
 import threading
 import time
+from urllib.parse import urlparse
 
 COOKIE = "nc_session"
 PASSWORD = os.environ.get("COCKPIT_PASSWORD", "")
@@ -40,7 +46,37 @@ def _networks(value: str | None) -> list:
     return nets
 
 
+def host_name(value: str | None) -> str | None:
+    """Nom ou adresse d'un en-tête Host (ou d'une URL), sans le port, en minuscules : « Cockpit.LAN:8088 » -> « cockpit.lan »,
+    « [::1]:8088 » -> « ::1 ». None s'il n'y en a pas."""
+    h = (value or "").strip().lower()
+    if "://" in h:
+        h = (urlparse(h).netloc or "").rpartition("@")[2]
+    if not h:
+        return None
+    if h.startswith("["):
+        return h[1:h.index("]")] if "]" in h else h[1:]
+    name, sep, port = h.rpartition(":")
+    if sep and port.isdigit() and ":" not in name:
+        h = name
+    return h.rstrip(".") or None
+
+
+def _hostnames(*values: str | None) -> set:
+    names = set()
+    for value in values:
+        for n in (value or "").replace(";", ",").split(","):
+            h = host_name(n)
+            if h:
+                names.add(h)
+    return names
+
+
 TRUSTED = _networks(os.environ.get("COCKPIT_TRUSTED_NETWORKS"))
+# Noms sous lesquels le cockpit s'ouvre sans session, en plus des adresses IP, de localhost et du nom de la machine.
+HOSTNAMES = _hostnames(os.environ.get("COCKPIT_HOSTNAMES"), os.environ.get("COCKPIT_PUBLIC_URL"),
+                       os.environ.get("GRAFANA_PUBLIC_URL"))
+_own = {"names": None}
 METRICS_NETWORKS = _networks(os.environ.get("COCKPIT_METRICS_NETWORKS"))
 METRICS_KEY = (os.environ.get("COCKPIT_METRICS_KEY") or "").strip()
 DOCKER_IFACES = re.compile(r"^(docker\d*|br-)")
@@ -188,21 +224,60 @@ def metrics_source(ip: str) -> bool:
     return any(a in n for n in docker_networks())
 
 
+def own_names() -> set:
+    """Nom court et nom complet de cette machine (le conteneur du cockpit partage le réseau et le nom de l'hôte), lus une
+    seule fois."""
+    if _own["names"] is None:
+        names = set()
+        for read in (socket.gethostname, socket.getfqdn):
+            try:
+                h = host_name(read())
+            except OSError:
+                h = None
+            if h:
+                names.add(h)
+        _own["names"] = names
+    return _own["names"]
+
+
+def known_host(host_header: str | None) -> bool:
+    """Le navigateur appelle-t-il le cockpit par l'un de ses noms ? Une adresse IP, localhost, le nom de la machine, celui
+    de PUBLIC_HOST ou un nom de COCKPIT_HOSTNAMES.
+    Contre le « DNS rebinding » : une page web piégée fait pointer son propre nom vers l'adresse du cockpit, puis le lit
+    depuis le navigateur d'un poste du réseau. Son nom à elle arrive dans l'en-tête Host, et aucun cookie de session ne
+    l'accompagne : seul ce qui s'ouvre sans session (réseau de confiance, COCKPIT_AUTH=off) a besoin de ce contrôle.
+    Pas d'en-tête Host (vieux client HTTP/1.0) : ce n'est pas un navigateur, rien à vérifier."""
+    h = host_name(host_header)
+    if h is None:
+        return True
+    try:
+        ipaddress.ip_address(h)
+        return True
+    except ValueError:
+        pass
+    return "*" in HOSTNAMES or h == "localhost" or h.endswith(".localhost") or h in HOSTNAMES or h in own_names()
+
+
 def allowed(path: str, ip: str, cookie_header: str | None, forwarded: bool = False,
-            authorization: str | None = None, write: bool = False) -> bool:
+            authorization: str | None = None, write: bool = False, host: str | None = None) -> bool:
     """forwarded : la requête porte un en-tête de reverse proxy (X-Forwarded-For…). Prometheus et Grafana n'en
     envoient pas ; une personne passée par un proxy doit se connecter comme les autres.
     authorization : en-tête Authorization ; la clé de Prometheus et Grafana n'ouvre que /metrics et le graphe, d'où
     qu'elle vienne (elle prouve qui demande, contrairement à une adresse).
     write : la requête agit (POST : relancer le scan, analyse IA qui coûte un appel payant). Un réseau de confiance sert
     à regarder (l'écran mural) : agir demande une session, comme voir le jeton des agents.
+    host : en-tête Host. Sans session, le cockpit ne s'ouvre que sous l'un de ses noms (voir known_host).
     Un réseau de confiance vaut pour l'adresse de la machine qui se connecte (l'écran mural) : derrière un reverse proxy,
     cette adresse est celle du proxy, partagée par tous ceux qui passent par lui, donc elle ne dispense de rien."""
     if not write and path in MACHINE_PATHS and (metrics_key_ok(authorization) or (not forwarded and metrics_source(ip))):
         return True
     if misconfigured():
         return is_public(path) and path not in ("/api/login",)
-    if not active() or is_public(path) or (not write and trusted(ip) and not forwarded):
+    if is_public(path):
+        return True
+    if not active():
+        return known_host(host)
+    if not write and trusted(ip) and not forwarded and known_host(host):
         return True
     return valid(cookie_value(cookie_header))
 

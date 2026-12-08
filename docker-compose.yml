@@ -25,6 +25,8 @@ services:
       COCKPIT_SECRET: ${COCKPIT_SECRET:-}
       COCKPIT_AUTH: ${COCKPIT_AUTH:-on}
       COCKPIT_TRUSTED_NETWORKS: ${COCKPIT_TRUSTED_NETWORKS:-}
+      COCKPIT_HOSTNAMES: ${COCKPIT_HOSTNAMES:-}       # other names it opens under without a password (see .env)
+      COCKPIT_PUBLIC_URL: ${COCKPIT_PUBLIC_URL:-}     # written by setup.sh from PUBLIC_HOST
       COCKPIT_SESSION_HOURS: ${COCKPIT_SESSION_HOURS:-12}
       COCKPIT_METRICS_NETWORKS: ${COCKPIT_METRICS_NETWORKS:-}
       COCKPIT_METRICS_KEY: ${COCKPIT_METRICS_KEY:-}   # Prometheus and Grafana read /metrics and the node graph with it

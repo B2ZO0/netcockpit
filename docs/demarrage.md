@@ -131,7 +131,7 @@ Pour que la télé (ou le mini-PC branché dessus) l'ouvre **sans mot de passe**
 COCKPIT_TRUSTED_NETWORKS=192.0.2.50/32
 ```
 
-Mets seulement l'adresse de cet écran, jamais tout un réseau : chaque machine de la liste voit tout le cockpit sans se connecter (elle regarde seulement : lancer un scan ou une analyse IA demande toujours le mot de passe). Sans cette ligne, la télé demande le mot de passe au premier affichage, puis reste connectée 12 heures (`COCKPIT_SESSION_HOURS`).
+Mets seulement l'adresse de cet écran, jamais tout un réseau : chaque machine de la liste voit tout le cockpit sans se connecter (elle regarde seulement : lancer un scan ou une analyse IA demande toujours le mot de passe). Sans cette ligne, la télé demande le mot de passe au premier affichage, puis reste connectée 12 heures (`COCKPIT_SESSION_HOURS`). Ouvre-le par l'adresse IP ou le nom de la machine ; si la télé utilise un autre nom DNS, ajoute-le aussi au `.env` (`COCKPIT_HOSTNAMES=supervision.example.local`).
 
 Pour que l'écran démarre tout seul sur le mode télé, lance le navigateur en mode kiosque au démarrage du mini-PC :
 

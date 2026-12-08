@@ -667,6 +667,18 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 
 
 FORWARD_HEADERS = ("X-Forwarded-For", "Forwarded", "X-Real-IP", "X-Forwarded-Proto", "X-Forwarded-Host")
+# Le nom demandé n'est pas l'un de ceux du cockpit (voir auth.known_host). Le nom reçu n'est jamais recopié dans la page.
+UNKNOWN_HOST = ("NetCockpit only answers under its own names without a password: open it by its IP address, "
+                "or add this name to COCKPIT_HOSTNAMES in .env, then run ./setup.sh")
+UNKNOWN_HOST_PAGE = ("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>NetCockpit</title></head>"
+                     "<body style=\"font-family:sans-serif;max-width:640px;margin:60px auto;line-height:1.5\">"
+                     "<h1>NetCockpit</h1>"
+                     "<p>NetCockpit ne s'ouvre sans mot de passe que sous ses propres noms : ouvre-le par son adresse IP, "
+                     "ou ajoute ce nom à <code>COCKPIT_HOSTNAMES</code> dans <code>.env</code>, puis relance "
+                     "<code>./setup.sh</code>.</p>"
+                     "<p>NetCockpit only opens without a password under its own names: open it by its IP address, "
+                     "or add this name to <code>COCKPIT_HOSTNAMES</code> in <code>.env</code>, then run "
+                     "<code>./setup.sh</code>.</p></body></html>")
 MAX_BODY = 1_000_000
 
 
@@ -705,10 +717,19 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, {"error": "bad path"})
             return False
         forwarded = any(self.headers.get(h) for h in FORWARD_HEADERS)
+        host = self.headers.get("Host")
         if auth.allowed(path, self.client_address[0], self.headers.get("Cookie"), forwarded,
-                        self.headers.get("Authorization"), write=write):
+                        self.headers.get("Authorization"), write=write, host=host):
             return True
-        if path.startswith("/api/") or path == "/metrics":
+        api = path.startswith("/api/") or path == "/metrics"
+        if not auth.active() and not auth.misconfigured() and not auth.known_host(host):
+            # Sans mot de passe, il n'y a pas de page de connexion où se rabattre : on dit quoi faire.
+            if api:
+                self._send(421, {"error": UNKNOWN_HOST})
+            else:
+                self._send(421, UNKNOWN_HOST_PAGE, "text/html; charset=utf-8")
+            return False
+        if api:
             self._send(401, {"error": "login required"})
         else:
             self._send(302, b"", "text/plain", {"Location": "/login"})
