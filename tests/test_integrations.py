@@ -92,6 +92,33 @@ class ZabbixPassword(unittest.TestCase):
         self.assertNotIn("user.login", calls)
 
 
+class ZabbixSnmpCommunity(unittest.TestCase):
+    def run_configure(self, existing):
+        import zabbix
+        z = zabbix.Zabbix("http://127.0.0.1:9/api_jsonrpc.php", "pw")
+        calls = []
+
+        def call(method, params=None):
+            calls.append((method, params))
+            if method == "usermacro.get":
+                return existing
+            if method.endswith(".get"):
+                return []
+            return {k: ["1"] for k in ("groupids", "druleids", "usrgrpids", "hostids", "actionids", "userids")}
+        z.call = call
+        with mock.patch.multiple(zabbix.C, VCENTER_URL="", VCENTER_PASSWORD="", ZABBIX_GRAFANA_PASSWORD=""), \
+                self.assertLogs("cockpit", level="INFO"):
+            z.configure({"snmp": {"community": "s3cr3t-community"}, "sites": [{"subnets": ["192.0.2.0/24"]}]})
+        return [p for m, p in calls if m.startswith("usermacro.") and m != "usermacro.get"]
+
+    def test_community_is_a_secret_macro(self):
+        # Zabbix uses it to poll devices but no longer shows it, nor gives it back through its API
+        (created,) = self.run_configure([])
+        self.assertEqual((created["macro"], created["value"], created["type"]), ("{$SNMP_COMMUNITY}", "s3cr3t-community", 1))
+        (updated,) = self.run_configure([{"globalmacroid": "12"}])
+        self.assertEqual((updated["globalmacroid"], updated["type"]), ("12", 1))
+
+
 class Addresses(unittest.TestCase):
     def test_one_malformed_address_does_not_break_the_inventory(self):
         import model

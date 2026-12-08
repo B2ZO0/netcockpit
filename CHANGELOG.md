@@ -9,6 +9,7 @@
 - Security: at most 30 AI analyses per 10 minutes for the whole cockpit, so a repeated click or a script cannot run up the provider's bill. Answers already given stay available from the cache, which now also forgets expired answers instead of growing for months.
 - Security: an unexpected server error no longer sends its message to the browser (it could hold an internal address or a source's URL); the message stays in the cockpit log.
 - Security: the list of addresses that typed a wrong password forgets old entries and stays bounded, even with attempts from a very large number of addresses.
+- Security: the SNMP community is now a secret macro in Zabbix: Zabbix still uses it to poll the devices, but no longer shows it in its interface or gives it back through its API, the read-only account of Grafana included.
 - Security: what opens without a password (a trusted network, or `COCKPIT_AUTH=off`) now only does under the cockpit's own names: its IP address, `localhost`, the machine's name and `PUBLIC_HOST`. Another name gets the sign-in page, or with `COCKPIT_AUTH=off` a page that says what to do. This stops a web page from pointing its own name at the cockpit's address to read it from a browser of the network (DNS rebinding). If the wall screen, or a reverse proxy without a password, uses another name, add it to `COCKPIT_HOSTNAMES` in `.env`. With the password, any name works as before.
 
 ## 1.2.1

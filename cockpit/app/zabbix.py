@@ -93,10 +93,12 @@ class Zabbix:
         community = cfg["snmp"]["community"] or "public"
         r = self.call("usermacro.get", {"output": ["globalmacroid"], "globalmacro": True,
                                         "filter": {"macro": "{$SNMP_COMMUNITY}"}})
+        # type 1 = macro secrète : Zabbix s'en sert pour interroger les équipements, mais ne l'affiche plus dans son
+        # interface et ne la rend plus par son API (le compte en lecture de Grafana compris)
         if r:
-            self.call("usermacro.updateglobal", {"globalmacroid": r[0]["globalmacroid"], "value": community})
+            self.call("usermacro.updateglobal", {"globalmacroid": r[0]["globalmacroid"], "value": community, "type": 1})
         else:
-            self.call("usermacro.createglobal", {"macro": "{$SNMP_COMMUNITY}", "value": community})
+            self.call("usermacro.createglobal", {"macro": "{$SNMP_COMMUNITY}", "value": community, "type": 1})
 
         g_vmware = self._group("VMware")
         g_net = self._group("Équipements réseau")
