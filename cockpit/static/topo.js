@@ -51,6 +51,8 @@ const Topo = (() => {
       { selector: 'edge[kind="lan"]', style: { "line-style": "dashed", "line-dash-pattern": [4, 4], "line-color": C.line2 } },
       { selector: 'edge[kind="vm"]', style: { width: 1.2, "line-color": C.line2 } },
       { selector: 'edge[kind="extra"]', style: { "line-style": "dotted", "line-color": C.violet, "curve-style": "bezier" } },
+      { selector: "edge.flow", style: { "line-style": "dashed", "line-dash-pattern": [16, 6] } },
+      { selector: 'edge[kind="route"].flow', style: { "line-dash-pattern": [18, 5] } },
       { selector: 'edge[status="down"]', style: { "line-color": C.down, "line-style": "dashed", width: 2.6 } },
       { selector: "edge.lbl", style: { "text-opacity": 1 } },
       { selector: ".faded", style: { opacity: 0.12 } },
@@ -63,8 +65,36 @@ const Topo = (() => {
       if (!c) return;
       c.style(styles(c === mini).concat(c === mini ? [{ selector: "edge", style: { "taxi-direction": "rightward", "taxi-turn": 40 } }] : []));
       c.nodes().forEach((n) => { const d = n.data("_n"); if (d) n.data({ color: nodeColor(d), icon: nodeIcon(d) }); });
+      flow(c);
     });
   });
+
+  // ------------------------------------------------------------ le trafic qui circule sur les liens (style Nouveau, effets activés)
+  // Plus le lien est chargé (débit du port de switch lu en SNMP), plus ça file. Sans mesure : vitesse calme selon le type de lien.
+  const FLOW_KINDS = new Set(["route", "site", "switch", "extra"]);
+  const flows = new Map();
+  const flowOn = () => typeof Look !== "undefined" && Look.fx() && document.documentElement.dataset.style === "new";
+  function speed(e) {
+    const b = e.data("bps");
+    if (b > 0) return 12 + Math.min(100, Math.max(0, Math.log10(b) - 3) * 17);   // 1 kb/s : 12 px/s … 1 Gb/s : 114 px/s
+    return e.data("kind") === "route" ? 34 : 20;
+  }
+  function flow(c) {
+    if (!c || c.destroyed()) return;
+    const on = flowOn();
+    c.batch(() => c.edges().forEach((e) => e.toggleClass("flow", on && e.data("status") !== "down" && (FLOW_KINDS.has(e.data("kind")) || e.data("bps") > 0))));
+    if (!on || flows.has(c)) return;
+    const t0 = performance.now(); let last = 0;
+    const tick = (now) => {
+      if (c.destroyed() || !flowOn()) { flows.delete(c); return; }
+      flows.set(c, requestAnimationFrame(tick));
+      if (now - last < 40 || document.hidden) return;
+      last = now;
+      const sec = (now - t0) / 1000;
+      c.batch(() => c.edges(".flow").forEach((e) => e.style("line-dash-offset", -((sec * speed(e)) % 2200))));
+    };
+    flows.set(c, requestAnimationFrame(tick));
+  }
 
   function build(container) {
     container.innerHTML = `
@@ -76,7 +106,7 @@ const Topo = (() => {
           <label><input type="checkbox" id="o-ips"> ${t("tp.ips")}</label>
           <label><input type="checkbox" id="o-problems"> ${t("tp.problems")}</label>
         </div>
-        <div class="floating"><button class="sm" id="o-fit">${t("tp.fit")}</button><button class="sm" id="o-png">${t("tp.png")}</button><button class="sm" id="o-drawio" title="${esc(t("tp.drawioHint"))}">${t("tp.drawio")}</button></div>
+        <div class="floating"><button class="sm" id="o-fit">${t("tp.fit")}</button><button class="sm" id="o-png">${t("tp.png")}</button><button class="sm" id="o-drawio" title="${esc(t("tp.drawioHint"))}">${t("tp.drawio")}</button><button class="sm" id="o-3d" aria-pressed="false" title="${esc(t("tp.3dHint"))}">${t("tp.3d")}</button></div>
         <div class="floating topo-stats" id="topo-stats"></div>
       </div>
       <div class="floating topo-legend">
@@ -102,6 +132,13 @@ const Topo = (() => {
       a.download = `topology-${new Date().toISOString().slice(0, 10)}.drawio`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
+    const tilt = (on) => {
+      const el = $("#topo"); if (!el) return;
+      el.classList.toggle("tilt", on); $("#o-3d").setAttribute("aria-pressed", String(on)); $("#o-3d").classList.toggle("on", on);
+      if (cy) { cy.userPanningEnabled(!on); cy.userZoomingEnabled(!on); cy.autoungrabify(on); }
+    };
+    $("#o-3d").addEventListener("click", (e) => { e.stopPropagation(); tilt(!$("#topo").classList.contains("tilt")); });
+    $("#topo").addEventListener("click", () => { if ($("#topo").classList.contains("tilt")) tilt(false); }, true);
     cy = cytoscape({ container: $("#topo"), wheelSensitivity: 0.25, minZoom: 0.05, maxZoom: 2.5, boxSelectionEnabled: false, style: styles(false) });
     cy.on("tap", "node", (e) => {
       const n = e.target;
@@ -229,7 +266,8 @@ const Topo = (() => {
       nodes.forEach((n) => {
         if (n.parent && ids.has(n.parent)) {
           const eid = `e:${n.parent}>${n.id}`;
-          const ed = { id: eid, source: n.parent, target: n.id, child: n.id, kind: n.link_kind || "lan", label: n.link || "",
+          const ed = { id: eid, source: n.parent, target: n.id, child: n.id, kind: n.link_kind || "lan", bps: n.link_bps || 0,
+            label: [n.link, n.link_bps != null ? fmt.bps(n.link_bps) : ""].filter(Boolean).join(" · "),
             status: ["down", "critical"].includes(n.status) && n.role !== "group" ? "down" : "up" };
           const e = c.getElementById(eid); if (e.empty()) c.add({ group: "edges", data: ed }); else e.data(ed);
         }
@@ -250,6 +288,7 @@ const Topo = (() => {
     const relayout = newSig !== sig; sig = newSig;
     const pos = relayout ? layout(nodes) : null;
     sync(cy, nodes, data.extra_edges, pos);
+    flow(cy);
     if (relayout) {
       cy.fit(undefined, 50);
       if (cy.zoom() < 0.62) {          // trop large : on garde une taille lisible, en haut de l'arbre
@@ -307,6 +346,7 @@ const Topo = (() => {
     miniSig = s;
     sync(mini, nodes, [], pos);
     mini.resize(); mini.fit(undefined, 16);
+    flow(mini);
   }
   function dropMini() { if (mini) { mini.destroy(); mini = null; } }
 
