@@ -18,8 +18,9 @@
 
   // ================================================================ VUE D'ENSEMBLE
   let graphCache = { t: 0, site: null, d: null };
+  const cardIn = (k, cls) => `data-card="${k}" class="${cls}${typeof Look !== "undefined" && Look.hidden(k) ? " off" : ""}"`;
   App.register("overview", {
-    async render(el) {
+    async render(el, first) {
       const [d, su] = await Promise.all([api("api/overview"), api("api/setup").catch(() => null)]);
       const left = su ? App.setupBadge(su) : 0;
       App.setFeatures(d.features); App.setAlertCount(d.alerts_count);
@@ -96,21 +97,23 @@
       const notice = todo || setupLine ? `<div class="notice todo">${todo ? `${todo} <a href="${App.guideUrl()}" target="_blank" rel="noopener">${t("ov.guide")} ↗</a>` : ""}${todo && setupLine ? "<br>" : ""}${setupLine}</div>` : "";
       el.innerHTML = `${verdict}${notice}
         <div class="hero">
-          <div class="panel"><h2>${t("ov.route")}<span class="hint">${t("ov.routeHint")}</span></h2><div class="route">${route}</div></div>
-          <div class="panel"><h2>${t("ov.mini")}<span class="right"><a href="#/topology">${t("ov.openTopo")}</a></span></h2><div class="mini-wrap"><div id="mini"></div></div></div>
+          <div ${cardIn("route", "panel")}><h2>${t("ov.route")}<span class="hint">${t("ov.routeHint")}</span></h2><div class="route">${route}</div></div>
+          <div ${cardIn("mini", "panel")}><h2>${t("ov.mini")}<span class="right"><a href="#/topology">${t("ov.openTopo")}</a></span></h2><div class="mini-wrap"><div id="mini"></div></div></div>
         </div>
-        <div class="gauges">${gauges}</div>
+        <div ${cardIn("gauges", "gauges")}>${gauges}</div>
         <div class="grid g-main mt">
           <div class="stack">
-            <div class="panel"><h2>${t("ov.problemsTitle")}<span class="right"><a href="#/alerts">${t("ov.seeAll")}</a></span></h2>${alerts}</div>
-            <div class="panel"><h2>${t("ov.busiest")}<span class="right"><a href="#/inventory">${t("ov.inventory")}</a></span></h2>${srvHtml}</div>
+            <div ${cardIn("problems", "panel")}><h2>${t("ov.problemsTitle")}<span class="right"><a href="#/alerts">${t("ov.seeAll")}</a></span></h2>${alerts}</div>
+            <div ${cardIn("busiest", "panel")}><h2>${t("ov.busiest")}<span class="right"><a href="#/inventory">${t("ov.inventory")}</a></span></h2>${srvHtml}</div>
           </div>
           <div class="stack">
-            <div class="panel"><h2>${esc(App.words().many)}</h2>${sites}</div>
-            <div class="panel"><h2>${t("ov.new")}</h2>${news}</div>
-            <div class="panel"><h2>${t("ov.web")}</h2>${svc}</div>
+            <div ${cardIn("sites", "panel")}><h2>${esc(App.words().many)}</h2>${sites}</div>
+            <div ${cardIn("new", "panel")}><h2>${t("ov.new")}</h2>${news}</div>
+            <div ${cardIn("web", "panel")}><h2>${t("ov.web")}</h2>${svc}</div>
           </div>
         </div>`;
+      $$(".stack", el).forEach((st) => st.classList.toggle("off", ![...st.children].some((c) => !c.classList.contains("off"))));
+      if (first && typeof Look !== "undefined") Look.enter(el);
       bindNodes(el);
       $$("[data-go]", el).forEach((c) => c.addEventListener("click", () => { location.hash = c.dataset.go; }));
       $$(".site", el).forEach((c) => c.addEventListener("click", () => { App.state.site = c.dataset.site; App.store.set("site", c.dataset.site); location.hash = "#/topology"; }));

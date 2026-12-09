@@ -37,6 +37,10 @@ const App = (() => {
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4.5c2.5-1.6 5-1.6 7.5 0s5 1.6 7 0v8.5c-2 1.6-4.5 1.6-7 0s-5-1.6-7.5 0"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+    palette: '<path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4.5 4H16a2 2 0 0 0-1.4 3.4A1.5 1.5 0 0 1 12 22z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15.5" cy="7.5" r="1.2"/>',
+    cube: '<path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/>',
+    hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
+    trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
   };
   const ROLE_ICON = { server: "server", dc: "key", vm: "vm", esxi: "layers", hypervisor: "layers", switch: "switch", network: "switch",
     firewall: "shield", router: "router", gateway: "router", internet: "globe", isp: "cloud", nas: "database", printer: "printer",
@@ -201,7 +205,7 @@ const App = (() => {
   function chrome() {
     $$("#nav a").forEach((a) => { a.dataset.tip = title(a.dataset.view); a.setAttribute("aria-label", title(a.dataset.view)); });
     const day = document.documentElement.dataset.theme === "day";
-    const tips = { "btn-sources": t("rail.sources"), "btn-rescan": t("rail.rescan"), "btn-theme": t(day ? "rail.toNight" : "rail.toDay"), "btn-lang": t("rail.toLang"), "btn-logout": t("rail.logout"), "btn-tv": t("nav.tv") };
+    const tips = { "btn-sources": t("rail.sources"), "btn-rescan": t("rail.rescan"), "btn-theme": t(day ? "rail.toNight" : "rail.toDay"), "btn-lang": t("rail.toLang"), "btn-logout": t("rail.logout"), "btn-tv": t("nav.tv"), "btn-look": t("rail.look") };
     Object.entries(tips).forEach(([id, txt]) => { const b = $(`#${id}`); b.dataset.tip = txt; b.setAttribute("aria-label", txt); });
     $("#btn-theme").innerHTML = icon(day ? "moon" : "sun");
     $("#btn-lang").textContent = I18n.lang === "fr" ? "EN" : "FR";
@@ -366,8 +370,10 @@ const App = (() => {
   const onRestyle = (fn) => listeners.push(fn);
   function setTheme(th) {
     document.documentElement.dataset.theme = th; store.set("theme", th);
-    readColors(); listeners.forEach((fn) => fn()); chrome(); refresh(false);
+    restyle();
   }
+  // après un changement de thème, de style ou de couleur : relire les couleurs et redessiner
+  function restyle() { readColors(); listeners.forEach((fn) => fn()); chrome(); refresh(false); }
 
   function init() {
     hydrateIcons();
@@ -403,11 +409,12 @@ const App = (() => {
     $("#btn-logout").addEventListener("click", () => { fetch("api/logout", { method: "POST" }).finally(() => { location.href = "login"; }); });
     fetch("api/auth", { cache: "no-store" }).then((r) => r.json()).then((a) => { if (a.required) $("#btn-logout").classList.remove("hidden"); }).catch(() => {});
     api("api/features").then((f) => setFeatures(f)).catch(() => {});
+    if (typeof Look !== "undefined") Look.init();
     route();
     state.timer = setInterval(() => { if (!document.hidden) { refresh(false); api("api/features").then((f) => setFeatures(f)).catch(() => {}); } }, 20000);
   }
 
   return { words, allSites, guideUrl, ICONS, COLORS, LABELS, icon, roleIcon, roleLabel, nm, iconUri, svg, esc, $, $$, fmt, bar, meter, lamp, segBar, spark, areaChart, md,
     statusBadge, sevBadge, pctColor, api, post, register, state, store, setFeatures, setAlertCount, openNode, closeDrawer, hydrateIcons,
-    aiBox, onRestyle, toast, init };
+    aiBox, onRestyle, toast, init, restyle, setTheme };
 })();
