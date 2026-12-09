@@ -220,6 +220,14 @@ AM = [
   {"labels": {"alertname": "NouvelEquipementSurLeReseau", "severity": "info", "ip": "10.20.0.153", "vendor": "Yealink"}, "annotations": {"summary": "New device on the network: 10.20.0.153 (Yealink)"}, "startsAt": ago(25), "fingerprint": "a5"},
   {"labels": {"alertname": "Watchdog", "severity": "none"}, "annotations": {}, "startsAt": ago(600), "fingerprint": "w"},
 ]
+if os.environ.get("DEMO_LANG") == "fr":   # as NetCockpit's own French rules word them (prometheus/rules)
+    FR_TEXT = {"AgentMuet": {"summary": "PRINTSRV01 n'envoie plus de données", "description": "Serveur éteint, planté, ou agent Alloy arrêté."},
+               "EquipementInjoignable": {"summary": "PRINTSRV01 (vm) ne répond plus"},
+               "DisquePleinWindows": {"summary": "Disque D: plein à 93 % sur FILESRV01"},
+               "CertificatExpireBientot": {"summary": "Certificat de Intranet expire dans 9 jours"},
+               "NouvelEquipementSurLeReseau": {"summary": "Nouvel équipement détecté : 10.20.0.153 (Yealink)"}}
+    for _a in AM:
+        _a["annotations"] = FR_TEXT.get(_a["labels"]["alertname"], _a["annotations"])
 ZPROB = [{"triggerid": "1", "description": "Datastore DS-SSD-02: Free space is low (less than 15%)", "priority": "3", "lastchange": str(int(NOW - 7200)),
           "hosts": [{"host": "vcenter", "name": "vCenter"}], "lastEvent": {"eventid": "901", "acknowledged": "0", "clock": str(int(NOW - 7200))}},
          {"triggerid": "2", "description": "esx02.example.local: Hypervisor memory utilization is high (over 85%)", "priority": "2", "lastchange": str(int(NOW - 3600)),
