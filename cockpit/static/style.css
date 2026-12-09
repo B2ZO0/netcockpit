@@ -701,3 +701,6 @@ button.ack-chip:hover { background: color-mix(in srgb, var(--violet) 26%, transp
 .fp-arrow { color: var(--dim); }
 .fp-meta { font-size: 12px; margin-top: 6px; }
 .fp-meta:empty { display: none; }
+
+.top-look { display: none; }
+@media (max-width: 760px) { .top-look { display: grid; width: 40px; height: 40px; } }

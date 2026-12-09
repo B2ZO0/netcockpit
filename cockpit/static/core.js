@@ -205,7 +205,7 @@ const App = (() => {
   function chrome() {
     $$("#nav a").forEach((a) => { a.dataset.tip = title(a.dataset.view); a.setAttribute("aria-label", title(a.dataset.view)); });
     const day = document.documentElement.dataset.theme === "day";
-    const tips = { "btn-sources": t("rail.sources"), "btn-rescan": t("rail.rescan"), "btn-theme": t(day ? "rail.toNight" : "rail.toDay"), "btn-lang": t("rail.toLang"), "btn-logout": t("rail.logout"), "btn-tv": t("nav.tv"), "btn-look": t("rail.look") };
+    const tips = { "btn-sources": t("rail.sources"), "btn-rescan": t("rail.rescan"), "btn-theme": t(day ? "rail.toNight" : "rail.toDay"), "btn-lang": t("rail.toLang"), "btn-logout": t("rail.logout"), "btn-tv": t("nav.tv"), "btn-look": t("rail.look"), "btn-look-top": t("rail.look") };
     Object.entries(tips).forEach(([id, txt]) => { const b = $(`#${id}`); b.dataset.tip = txt; b.setAttribute("aria-label", txt); });
     $("#btn-theme").innerHTML = icon(day ? "moon" : "sun");
     $("#btn-lang").textContent = I18n.lang === "fr" ? "EN" : "FR";

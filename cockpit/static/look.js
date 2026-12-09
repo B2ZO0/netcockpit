@@ -42,17 +42,17 @@ const Look = (() => {
 
   // ------------------------------------------------------------ panneau
   const seg = (name, opts, cur) => `<div class="lk-seg" role="radiogroup">${opts.map(([val, lab]) =>
-    `<button type="button" role="radio" aria-checked="${val === cur}" data-${name}="${esc(val)}" class="${val === cur ? "on" : ""}">${lab}</button>`).join("")}</div>`;
+    `<button type="button" role="radio" aria-checked="${val === cur}" data-lk-${name}="${esc(val)}" class="${val === cur ? "on" : ""}">${lab}</button>`).join("")}</div>`;
   const toggle = (id, on, lab, sub) => `<div class="lk-row"><div><b>${lab}</b><div class="muted">${sub}</div></div>
     <button type="button" class="lk-switch ${on ? "on" : ""}" id="${id}" role="switch" aria-checked="${on}" aria-label="${esc(lab)}"><span></span></button></div>`;
 
   function panel() {
     const v = get(), th = themeMode();
     const styles = [["new", "lk.new", "lk.newSub"], ["classic", "lk.classic", "lk.classicSub"]].map(([k, a, b]) =>
-      `<button type="button" class="lk-style lk-${k} ${v.style === k ? "on" : ""}" data-style="${k}" aria-pressed="${v.style === k}"><span class="lk-prev"><span></span></span><b>${t(a)}</b><small>${t(b)}</small></button>`).join("");
+      `<button type="button" class="lk-style lk-${k} ${v.style === k ? "on" : ""}" data-lk-style="${k}" aria-pressed="${v.style === k}"><span class="lk-prev"><span></span></span><b>${t(a)}</b><small>${t(b)}</small></button>`).join("");
     const swatches = Object.keys(ACCENTS).map((k) => {
       const c = ACCENTS[k][document.documentElement.dataset.theme === "day" ? 1 : 0];
-      return `<button type="button" class="lk-sw ${v.accent === k ? "on" : ""}" data-accent="${k}" style="--sw:${c}" aria-label="${esc(t(`lk.c.${k}`))}" aria-pressed="${v.accent === k}" title="${esc(t(`lk.c.${k}`))}"></button>`;
+      return `<button type="button" class="lk-sw ${v.accent === k ? "on" : ""}" data-lk-accent="${k}" style="--sw:${c}" aria-label="${esc(t(`lk.c.${k}`))}" aria-pressed="${v.accent === k}" title="${esc(t(`lk.c.${k}`))}"></button>`;
     }).join("");
     const cards = CARDS.map((k) => `<label class="lk-card"><input type="checkbox" data-card="${k}" ${v.hidden.includes(k) ? "" : "checked"}><span>${esc(t(CARD_LABEL[k]))}</span></label>`).join("");
     return `<h2>${t("lk.title")}</h2><p class="muted" style="margin:0 0 18px">${t("lk.sub")}</p>
@@ -61,7 +61,8 @@ const Look = (() => {
       <div class="lk-sec lk-two">
         <div><h3>${t("lk.accent")}</h3><div class="lk-sws">${swatches}</div></div>
         <div><h3>${t("lk.theme")}</h3>${seg("theme", [["night", t("lk.th.night")], ["day", t("lk.th.day")], ["auto", t("lk.th.auto")]], th)}
-          <h3 style="margin-top:14px">${t("lk.density")}</h3>${seg("density", [["comfy", t("lk.d.comfy")], ["compact", t("lk.d.compact")]], v.density)}</div>
+          <h3 style="margin-top:14px">${t("lk.density")}</h3>${seg("density", [["comfy", t("lk.d.comfy")], ["compact", t("lk.d.compact")]], v.density)}
+          <h3 style="margin-top:14px">${t("lk.lang")}</h3>${seg("lang", [["fr", "Français"], ["en", "English"]], I18n.lang)}</div>
       </div>
       <div class="lk-sec"><h3>${t("lk.org")}</h3><div class="lk-org">
         <div class="lk-logo">${v.logo ? `<img src="${esc(v.logo)}" alt="">` : `<span class="muted">${t("lk.orgLogo")}</span>`}</div>
@@ -77,14 +78,15 @@ const Look = (() => {
 
   function wire(box) {
     const redraw = () => { box.innerHTML = panel(); wire(box); };
-    $$("[data-style]", box).forEach((b) => b.addEventListener("click", () => { set({ style: b.dataset.style, fx: b.dataset.style === "new" }); redraw(); }));
-    $$("[data-accent]", box).forEach((b) => b.addEventListener("click", () => { set({ accent: b.dataset.accent }); redraw(); }));
-    $$("[data-density]", box).forEach((b) => b.addEventListener("click", () => { set({ density: b.dataset.density }); redraw(); }));
-    $$("[data-theme]", box).forEach((b) => b.addEventListener("click", () => {
-      store.set("theme", b.dataset.theme);
-      document.documentElement.dataset.theme = b.dataset.theme === "auto" ? systemTheme() : b.dataset.theme;
+    $$("[data-lk-style]", box).forEach((b) => b.addEventListener("click", () => { set({ style: b.dataset.lkStyle, fx: b.dataset.lkStyle === "new" }); redraw(); }));
+    $$("[data-lk-accent]", box).forEach((b) => b.addEventListener("click", () => { set({ accent: b.dataset.lkAccent }); redraw(); }));
+    $$("[data-lk-density]", box).forEach((b) => b.addEventListener("click", () => { set({ density: b.dataset.lkDensity }); redraw(); }));
+    $$("[data-lk-theme]", box).forEach((b) => b.addEventListener("click", () => {
+      store.set("theme", b.dataset.lkTheme);
+      document.documentElement.dataset.theme = b.dataset.lkTheme === "auto" ? systemTheme() : b.dataset.lkTheme;
       apply(); redraw();
     }));
+    $$("[data-lk-lang]", box).forEach((b) => b.addEventListener("click", () => { I18n.set(b.dataset.lkLang); App.restyle(); window.dispatchEvent(new HashChangeEvent("hashchange")); redraw(); }));
     $("#lk-fx", box).addEventListener("click", () => { set({ fx: !get().fx }); redraw(); });
     $("#lk-tvfx", box).addEventListener("click", () => { set({ tvfx: !get().tvfx }); redraw(); });
     $("#lk-org", box).addEventListener("change", (e) => set({ org: e.target.value.trim() }));
@@ -134,8 +136,7 @@ const Look = (() => {
   }
 
   function init() {
-    const b = $("#btn-look");
-    if (b) b.addEventListener("click", open);
+    ["#btn-look", "#btn-look-top"].forEach((id) => { const b = $(id); if (b) b.addEventListener("click", open); });
     if (window.matchMedia) matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
       if (themeMode() === "auto") { document.documentElement.dataset.theme = systemTheme(); apply(); }
     });
