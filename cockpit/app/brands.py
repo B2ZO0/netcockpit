@@ -44,7 +44,7 @@ DESCR = [
     (r"HP (?:LaserJet|Color LaserJet|OfficeJet|PageWide|ETHERNET MULTI-ENVIRONMENT)|JETDIRECT", "HP", None),
     (r"Konica|bizhub", "Konica Minolta", None), (r"AXIS", "Axis", None), (r"Hikvision|HIKVISION", "Hikvision", None),
     (r"Yealink", "Yealink", None), (r"Grandstream", "Grandstream", None), (r"Polycom|Poly\b", "Poly", None),
-    (r"Windows", "Microsoft", "Windows"), (r"Linux", None, "Linux"), (r"FreeBSD", None, "FreeBSD"),
+    (r"Windows", None, "Windows"), (r"Linux", None, "Linux"), (r"FreeBSD", None, "FreeBSD"),
 ]
 DESCR = [(re.compile(rx), b, s) for rx, b, s in DESCR]
 
