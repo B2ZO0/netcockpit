@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.2.2
 
+The morning briefing on your alert channels, the network map as a draw.io diagram (beta), a TV mode that fills the screen, and several security fixes.
+
+- **Network map as a draw.io diagram (beta)**: a "draw.io" button on the Topology screen downloads what is on screen (filters, groups and building included) as an editable `.drawio` file for draw.io / diagrams.net. Names stay plain text in the file. SVG export comes later.
+- Morning briefing: the list of what is still wrong is titled "Open problems", since it also holds warnings, not only devices that are down.
 - Morning briefing: every weekday at 8:00, one short message on the channels the alerts already use (Telegram, Discord, e-mail): what is still down, what went down and came back since the previous briefing (with time and duration; Monday covers the weekend), the new devices, the disks of servers with an agent that will be full within 7 days and the website certificates that expire within 7 days. Empty sections are left out. The Setup screen previews it and sends it on request. `MORNING_BRIEFING` (time, `off` to stop it), `MORNING_BRIEFING_DAYS` and `NOTIFY_LANG` (fr or en) in `.env`; `./setup.sh --update` adds them with these defaults. The message goes through Alertmanager: the cockpit still knows no notification secret.
 - The cockpit image installs the time zone database, so the briefing goes out at its time in the `TZ` of `.env`.
 - TV mode: the lists of problems show as many as the screen holds, then "+ N more"; the servers page fills the screen (the cards that fit, stretched to its height, the others counted); with up to three sites, each one shows what it holds (workstations, servers, phones…) when it fits.

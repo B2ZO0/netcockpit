@@ -116,7 +116,7 @@ T = {
     "fr": {
         "title": "☕ Brief du matin · {date}",
         "ok": "✅ Rien en panne en ce moment.",
-        "down": ("🔴 En panne en ce moment ({n})", "🔴 En panne en ce moment ({n})"),
+        "down": ("🚨 Problème en cours ({n})", "🚨 Problèmes en cours ({n})"),
         "back": ("↩️ Tombé puis revenu depuis {since} ({n})", "↩️ Tombés puis revenus depuis {since} ({n})"),
         "new": ("🆕 Nouvel équipement sur le réseau ({n})", "🆕 Nouveaux équipements sur le réseau ({n})"),
         "disk": ("💾 Disque plein d'ici 7 jours ({n})", "💾 Disques pleins d'ici 7 jours ({n})"),
@@ -138,7 +138,7 @@ T = {
     "en": {
         "title": "☕ Morning briefing · {date}",
         "ok": "✅ Nothing down right now.",
-        "down": ("🔴 Down right now ({n})", "🔴 Down right now ({n})"),
+        "down": ("🚨 Open problem ({n})", "🚨 Open problems ({n})"),
         "back": ("↩️ Went down and came back since {since} ({n})", "↩️ Went down and came back since {since} ({n})"),
         "new": ("🆕 New device on the network ({n})", "🆕 New devices on the network ({n})"),
         "disk": ("💾 Disk full within 7 days ({n})", "💾 Disks full within 7 days ({n})"),

@@ -83,7 +83,7 @@ Ouvre ensuite **http://localhost:8088**. Sans Docker : `pip install pyyaml reque
 | Domaine | Ce que tu obtiens |
 |---|---|
 | **Découverte** | Balayage nmap ping/ARP et empreinte des ports, noms NetBIOS, DNS inverse sur ton AD, détection automatique des contrôleurs de domaine, traceroute vers Internet, détection des nouveaux appareils |
-| **Topologie** | Arbre hiérarchique avec regroupement, filtre par site, mode « problèmes seulement », export PNG, état en direct toutes les 15 s, mini-carte sur la vue d'ensemble |
+| **Topologie** | Arbre hiérarchique avec regroupement, filtre par site, mode « problèmes seulement », export PNG et draw.io (bêta, schéma modifiable), état en direct toutes les 15 s, mini-carte sur la vue d'ensemble |
 | **Switchs** | CDP/LLDP via les ESXi (API vCenter) et les serveurs Linux (lldpd) ; carte complète en SNMP : voisins LLDP/CDP, tables MAC, ARP, état, vitesse et trafic des ports |
 | **VMware** | Hôtes, VM, datastores, alarmes, statistiques (vCenter ou ESXi seul), plus la supervision VMware native de Zabbix |
 | **Serveurs** | Agent Grafana Alloy (Linux et Windows) : CPU, RAM, disques, services, systemd, journaux Windows, journald ; installation en une ligne, servie par le cockpit |

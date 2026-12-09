@@ -76,7 +76,7 @@ const Topo = (() => {
           <label><input type="checkbox" id="o-ips"> ${t("tp.ips")}</label>
           <label><input type="checkbox" id="o-problems"> ${t("tp.problems")}</label>
         </div>
-        <div class="floating"><button class="sm" id="o-fit">${t("tp.fit")}</button><button class="sm" id="o-png">${t("tp.png")}</button></div>
+        <div class="floating"><button class="sm" id="o-fit">${t("tp.fit")}</button><button class="sm" id="o-png">${t("tp.png")}</button><button class="sm" id="o-drawio" title="${esc(t("tp.drawioHint"))}">${t("tp.drawio")}</button></div>
         <div class="floating topo-stats" id="topo-stats"></div>
       </div>
       <div class="floating topo-legend">
@@ -92,6 +92,15 @@ const Topo = (() => {
     $("#o-png").addEventListener("click", () => {
       const a = document.createElement("a"); a.href = cy.png({ full: true, scale: 2, bg: COLORS.bg });
       a.download = `topology-${new Date().toISOString().slice(0, 10)}.png`; a.click();
+    });
+    $("#o-drawio").addEventListener("click", () => {
+      // ce qui est à l'écran (filtres et groupes compris), positions comprises
+      const nodes = cy.nodes().map((n) => ({ id: n.id(), label: n.data("label"), role: n.data("role"), color: n.data("color"), x: n.position("x"), y: n.position("y") }));
+      const edges = cy.edges().map((e) => ({ source: e.data("source"), target: e.data("target"), label: e.data("label"), kind: e.data("kind") }));
+      const blob = new Blob([DrawIO.build(nodes, edges, `NetCockpit ${App.state.site ? I18n.name(App.state.site) : ""}`.trim())], { type: "application/xml" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+      a.download = `topology-${new Date().toISOString().slice(0, 10)}.drawio`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
     cy = cytoscape({ container: $("#topo"), wheelSensitivity: 0.25, minZoom: 0.05, maxZoom: 2.5, boxSelectionEnabled: false, style: styles(false) });
     cy.on("tap", "node", (e) => {

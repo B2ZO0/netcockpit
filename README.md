@@ -83,7 +83,7 @@ Open **http://localhost:8088**. Without Docker: `pip install pyyaml requests && 
 | Area | What you get |
 |---|---|
 | **Discovery** | nmap ping/ARP sweep and port fingerprinting, NetBIOS names, reverse DNS against your AD, domain controller auto-detection, traceroute to the Internet, new-device detection |
-| **Topology** | Hierarchical tree with grouping, per-site filter, "problems only" mode, PNG export, live status every 15 s, mini map on the overview |
+| **Topology** | Hierarchical tree with grouping, per-site filter, "problems only" mode, PNG and draw.io export (beta, editable diagram), live status every 15 s, mini map on the overview |
 | **Switches** | CDP/LLDP from ESXi (vCenter API) and Linux servers (lldpd); full map from SNMP: LLDP/CDP neighbours, MAC tables, ARP, port status, speed, traffic |
 | **VMware** | Hosts, VMs, datastores, alarms, quick stats (vCenter or standalone ESXi), plus Zabbix native VMware monitoring |
 | **Servers** | Grafana Alloy agent (Linux & Windows): CPU, RAM, disks, services, systemd, Windows Event Log, journald; one-line install served by the cockpit |

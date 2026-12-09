@@ -135,7 +135,7 @@ const I18n = (() => {
       "svc.dns": "Serveurs DNS", "svc.none": "Aucun", "svc.inet": "Cibles Internet",
 
       "tp.group": "Regrouper les postes", "tp.vms": "VM", "tp.ips": "IP", "tp.problems": "Problèmes seulement", "tp.fit": "Recentrer",
-      "tp.png": "Image PNG", "tp.legSeen": "lien observé (LLDP, CDP, SNMP)", "tp.legLan": "rattachement au réseau",
+      "tp.png": "Image PNG", "tp.drawio": "draw.io (bêta)", "tp.drawioHint": "Schéma modifiable dans draw.io (diagrams.net), avec ce qui est affiché", "tp.legSeen": "lien observé (LLDP, CDP, SNMP)", "tp.legLan": "rattachement au réseau",
       "tp.hint": "Clic : fiche. Clic sur un groupe : déplier.", "tp.devices": "équipements", "tp.ok": "OK", "tp.down": "en panne",
       "tp.alerts": "alertes", "tp.absent": "absents ou éteints", "tp.site": "Site : {s}", "tp.legAbsent": "Absent ou éteint",
       "grp.down": "{n} en panne", "grp.warn": "{n} alerte", "grp.absent_one": "{n} absent", "grp.absent_other": "{n} absents",
@@ -281,7 +281,7 @@ const I18n = (() => {
       "svc.dns": "DNS servers", "svc.none": "None", "svc.inet": "Internet targets",
 
       "tp.group": "Group workstations", "tp.vms": "VMs", "tp.ips": "IPs", "tp.problems": "Problems only", "tp.fit": "Fit",
-      "tp.png": "PNG image", "tp.legSeen": "observed link (LLDP, CDP, SNMP)", "tp.legLan": "attached to network",
+      "tp.png": "PNG image", "tp.drawio": "draw.io (beta)", "tp.drawioHint": "Editable diagram for draw.io (diagrams.net), with what is on screen", "tp.legSeen": "observed link (LLDP, CDP, SNMP)", "tp.legLan": "attached to network",
       "tp.hint": "Click: details. Click a group: expand.", "tp.devices": "devices", "tp.ok": "OK", "tp.down": "down",
       "tp.alerts": "warnings", "tp.absent": "absent or off", "tp.site": "Site: {s}", "tp.legAbsent": "Absent or off",
       "grp.down": "{n} down", "grp.warn": "{n} warning", "grp.absent_one": "{n} absent", "grp.absent_other": "{n} absent",

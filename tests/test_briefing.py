@@ -213,7 +213,7 @@ class Content(BriefingCase):
                       ({"instance": "https://old.example.local", "name": "Old"}, -1)]
         title, body = self.brief().build(NOW, "fr")
         self.assertEqual(title, "☕ Brief du matin · mercredi 9 décembre")
-        self.assertIn("🔴 En panne en ce moment (1)\n🔴 PRINTSRV01 — n'envoie plus de données · depuis 05:00", body)
+        self.assertIn("🚨 Problème en cours (1)\n🔴 PRINTSRV01 — n'envoie plus de données · depuis 05:00", body)
         self.assertIn("Tombés puis revenus depuis hier 08:00 (2)", body)
         self.assertIn("• Accès Internet coupé · 02:00 → 02:12 (12 min)", body)
         self.assertIn("• SW-A-FLOOR1 — injoignable · 2 fois, 17 min en tout", body)
