@@ -46,6 +46,22 @@ class Sessions(unittest.TestCase):
         for bad in (None, "", "abc", "12345", ".", "x.y"):
             self.assertFalse(a.valid(bad))
 
+    def test_two_sign_ins_in_the_same_second_are_two_sessions(self):
+        a = load()
+        t1, _ = a.new_session()
+        t2, _ = a.new_session()
+        self.assertNotEqual(t1, t2)
+        a.revoke(t1)
+        self.assertFalse(a.valid(t1))
+        self.assertTrue(a.valid(t2))          # se déconnecter d'un côté ne déconnecte plus l'autre
+        exp, nonce, mac = t2.split(".")
+        self.assertFalse(a.valid(f"{exp}.{'0' * 16}.{mac}"))    # nombre aléatoire changé à la main
+        self.assertFalse(a.valid(f"{exp}.XYZ.{mac}"))
+
+    def test_sessions_from_before_the_update_still_work(self):
+        a = load()
+        self.assertTrue(a.valid(a._sign(int(time.time()) + 3600)))
+
     def test_expired_token_is_rejected(self):
         a = load()
         self.assertFalse(a.valid(a._sign(int(time.time()) - 1)))

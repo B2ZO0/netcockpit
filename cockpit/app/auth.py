@@ -113,26 +113,34 @@ def misconfigured() -> bool:
 _KEY = hashlib.scrypt(PASSWORD.encode(), salt=SECRET, n=2 ** 14, r=8, p=1, dklen=32)
 
 
-def _sign(expiry: int) -> str:
-    mac = hmac.new(_KEY, f"{expiry}".encode(), hashlib.sha256).hexdigest()
-    return f"{expiry}.{mac}"
+def _sign(expiry: int, nonce: str | None = None) -> str:
+    """Jeton de session : échéance, nombre aléatoire propre à cette connexion, signature des deux.
+    Sans le nombre aléatoire (ancien format), deux connexions dans la même seconde recevaient le même
+    jeton : se déconnecter d'un côté déconnectait aussi l'autre. L'ancien format reste accepté jusqu'à son échéance."""
+    body = f"{expiry}" if nonce is None else f"{expiry}.{nonce}"
+    mac = hmac.new(_KEY, body.encode(), hashlib.sha256).hexdigest()
+    return f"{body}.{mac}"
 
 
 def new_session() -> tuple[str, int]:
     expiry = int(time.time() + HOURS * 3600)
-    return _sign(expiry), int(HOURS * 3600)
+    return _sign(expiry, secrets.token_hex(8)), int(HOURS * 3600)
 
 
 def valid(token: str | None) -> bool:
-    if not token or not token.isascii() or "." not in token:
+    if not token or not token.isascii() or "." not in token or len(token) > 200:
         return False
-    exp, _, _mac = token.partition(".")
-    if not re.fullmatch(r"[0-9]{1,12}", exp) or int(exp) < time.time():
+    parts = token.split(".")
+    exp = parts[0]
+    if len(parts) not in (2, 3) or not re.fullmatch(r"[0-9]{1,12}", exp) or int(exp) < time.time():
+        return False
+    nonce = parts[1] if len(parts) == 3 else None
+    if nonce is not None and not re.fullmatch(r"[0-9a-f]{16}", nonce):
         return False
     with _lock:
         if token in _revoked:
             return False
-    return hmac.compare_digest(_sign(int(exp)), token)
+    return hmac.compare_digest(_sign(int(exp), nonce), token)
 
 
 def revoke(token: str | None) -> None:

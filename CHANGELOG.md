@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Two sign-ins in the same second no longer share one session: signing out on one browser no longer signs out the other. Sessions opened before the update keep working until they expire.
+
 ## 1.2.2
 
 The morning briefing on your alert channels, the network map as a draw.io diagram (beta), a TV mode that fills the screen, and several security fixes.
