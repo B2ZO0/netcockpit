@@ -328,6 +328,25 @@ def services():
     return {"http": http, "dns": dns, "internet": inet}
 
 
+def plugged(mdl, n, p):
+    """Où est branché un équipement : la face avant de son switch (son port en évidence) et le chemin jusqu'à Internet."""
+    if not p or n.get("link_kind") != "switch" or not n.get("link"):
+        return None
+    ports = mdl.switch_ports.get(p["id"]) or {}
+    me = ports.get(n["link"]) or {}
+    t = traffic().get((p.get("ip"), n["link"])) if ports else None
+    state = lambda k, q: "here" if k == n["link"] else "used" if q.get("devices") or q.get("vms") else "up" if q.get("up") else "free"
+    path, q, seen = [], p, set()
+    while q and q["id"] not in seen and len(path) < 6:
+        seen.add(q["id"])
+        if q["role"] not in ("subnet", "site"):    # le chemin physique : switchs, pare-feu, opérateur, Internet
+            path.append({"id": q["id"], "name": q["name"], "role": q["role"]})
+        q = mdl.nodes.get(q.get("parent") or "")
+    return {"switch": p["id"], "name": p["name"], "ip": p.get("ip"), "port": n["link"], "speed_mbps": me.get("speed_mbps") or None,
+            "bps": round((t.get("in") or 0) + (t.get("out") or 0)) if t else None,
+            "ports": [{"name": k, "state": state(k, ports[k])} for k in sorted(ports, key=M.port_sort_key)][:96], "path": path}
+
+
 def node_detail(nid):
     mdl, live = current()
     n = mdl.nodes.get(nid)
@@ -337,6 +356,7 @@ def node_detail(nid):
     d.update({k: n.get(k) for k in ("vm", "esxi", "present", "agent_os")})
     p = mdl.nodes.get(n.get("parent") or "")
     d["parent_name"] = p["name"] if p else None
+    d["plugged"] = plugged(mdl, n, p)
     d["children"] = [{"id": c["id"], "name": c["name"], "status": c["status"], "role_label": c["role_label"], "ip": c.get("ip"),
                       "link": c.get("link")} for c in mdl.nodes.values() if c.get("parent") == nid][:200]
     ip = n.get("ip")
