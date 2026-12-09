@@ -6,6 +6,7 @@ from datetime import datetime
 
 import config as C
 import snmp as S
+import brands
 from scanner import ROLE_LABELS, VENDOR_ROLES, classify, is_private
 
 RETAIN_SECONDS = 7 * 86400
@@ -354,6 +355,7 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
         for d in snmp_devices:
             sid = ensure_switch(d["name"], d["ip"], d.get("descr"), "SNMP")
             m.nodes[sid]["snmp"] = True
+            m.nodes[sid]["sys_oid"] = d.get("oid")
             for p in d["ports"]:
                 add_port(sid, p["name"], None, "SNMP", {"alias": p.get("alias"), "up": p.get("up"),
                                                         "speed_mbps": p.get("speed_mbps"), "mac_count": len(p.get("macs") or [])})
@@ -424,6 +426,7 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
     for n in m.nodes.values():
         n["role_label"] = ROLE_LABELS.get(n["role"], n["role"])
         n["category"] = CATEGORY.get(n["role"], "other")
+        n["brand"] = brands.label(brands.identify(n.get("vendor"), (n.get("details") or {}).get("modèle") or n.get("os"), n.get("sys_oid"))) or None
         if n["role"] in IMPORTANT and n["role"] != "vm":
             n["alert"] = n["alert"] or n["role"] in ("firewall", "router", "gateway", "esxi", "dc", "switch")
         if n["role"] in ("subnet", "site") or not n.get("site"):
@@ -542,7 +545,7 @@ def public_node(n, light=False):
     out["alerts"] = [{"name": a["name"], "severity": a["severity"], "summary": a.get("summary"), "source": a.get("source")}
                      for a in n["alerts"]]
     if not light:
-        out.update({k: n.get(k) for k in ("mac", "vendor", "dns", "netbios", "os", "ports", "sources", "first_seen",
+        out.update({k: n.get(k) for k in ("mac", "vendor", "brand", "dns", "netbios", "os", "ports", "sources", "first_seen",
                                           "last_seen", "metrics", "details")})
     return out
 
@@ -585,7 +588,7 @@ def inventory(m):
         if p and n.get("link_kind") == "switch":
             sw, port = p["name"], n.get("link")
         rows.append({"id": n["id"], "status": n["status"], "name": n["name"], "dns": n.get("dns"), "netbios": n.get("netbios"),
-                     "ip": n.get("ip"), "mac": n.get("mac"), "vendor": n.get("vendor"), "type": n["role_label"], "role": n["role"],
+                     "ip": n.get("ip"), "mac": n.get("mac"), "vendor": n.get("vendor"), "brand": n.get("brand"), "type": n["role_label"], "role": n["role"],
                      "category": n["category"], "site": n.get("site"), "subnet": n.get("subnet"), "switch": sw, "port": port,
                      "os": n.get("os"), "sources": ", ".join(n["sources"]), "first_seen": n.get("first_seen"),
                      "last_seen": n.get("last_seen"), "latency_ms": n.get("latency_ms"), "new": bool(n.get("new")),

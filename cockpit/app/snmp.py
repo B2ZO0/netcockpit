@@ -10,6 +10,7 @@ log = logging.getLogger("cockpit.snmp")
 OID = {
     "sysName": ".1.3.6.1.2.1.1.5.0",
     "sysDescr": ".1.3.6.1.2.1.1.1.0",
+    "sysObjectID": ".1.3.6.1.2.1.1.2.0",
     "ifName": ".1.3.6.1.2.1.31.1.1.1.1",
     "ifAlias": ".1.3.6.1.2.1.31.1.1.1.18",
     "ifHighSpeed": ".1.3.6.1.2.1.31.1.1.1.15",
@@ -91,6 +92,7 @@ def poll_device(ip, community):
     if name is None:
         return None
     descr = get(ip, community, OID["sysDescr"]) or ""
+    oid = get(ip, community, OID["sysObjectID"]) or ""
     if_name = walk(ip, community, OID["ifName"])
     if_alias = walk(ip, community, OID["ifAlias"])
     if_speed = walk(ip, community, OID["ifHighSpeed"])
@@ -170,7 +172,7 @@ def poll_device(ip, community):
             if m:
                 arp[".".join(parts[-4:])] = m
 
-    return {"ip": ip, "name": name, "descr": descr.splitlines()[0][:160] if descr else "",
+    return {"ip": ip, "name": name, "descr": descr.splitlines()[0][:160] if descr else "", "oid": str(oid)[:120],
             "ports": list(ports.values()), "arp": arp}
 
 

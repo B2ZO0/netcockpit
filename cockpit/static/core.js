@@ -287,6 +287,7 @@ const App = (() => {
     add("d.dns", esc(n.details && n.details.fqdn || n.dns));
     add("d.netbios", esc(n.netbios));
     add("d.mac", n.mac ? `<span class="mono">${esc(n.mac)}</span>` : null);
+    add("d.brand", esc(n.brand));
     add("d.vendor", esc(n.vendor));
     add("d.type", esc(roleLabel(n)));
     add("d.os", esc(n.os));
@@ -357,7 +358,7 @@ const App = (() => {
     if (!q) { box.classList.add("hidden"); return; }
     if (Date.now() - searchCache.t > 30000) { try { const r = await api("api/inventory?site="); searchCache = { t: Date.now(), rows: r.rows }; } catch (e) { return; } }
     const ql = q.toLowerCase();
-    const hits = searchCache.rows.filter((r) => [r.name, r.ip, r.mac, r.dns, r.netbios, r.vendor, r.os].some((v) => v && String(v).toLowerCase().includes(ql))).slice(0, 12);
+    const hits = searchCache.rows.filter((r) => [r.name, r.ip, r.mac, r.dns, r.netbios, r.vendor, r.brand, r.os].some((v) => v && String(v).toLowerCase().includes(ql))).slice(0, 12);
     searchSel = 0;
     box.innerHTML = hits.length ? hits.map((r, i) => `<div data-node="${esc(r.id)}" class="${i === 0 ? "sel" : ""}">${lamp(r.status)}<b>${esc(nm(r.name))}</b><span class="muted mono">${esc(r.ip || "")}</span><span class="muted" style="margin-left:auto">${esc(I18n.role(r.role, r.type))}</span></div>`).join("")
       : `<div class="muted" style="cursor:default">${t("search.none")}</div>`;
