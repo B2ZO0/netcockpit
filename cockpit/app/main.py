@@ -368,6 +368,22 @@ def traffic():
     return data
 
 
+def link_traffic(g, mdl):
+    """Débit (entrée + sortie, en bit/s) du port de switch de chaque lien, pour faire circuler le trafic sur la carte."""
+    try:
+        tr = traffic()
+    except Exception:  # Prometheus absent : la carte reste sans débit
+        return g
+    if not tr:
+        return g
+    for n in g["nodes"]:
+        par = mdl.nodes.get(n.get("parent")) if n.get("link_kind") == "switch" and n.get("link") else None
+        t = tr.get((par.get("ip"), n["link"])) if par else None
+        if t:
+            n["link_bps"] = round((t.get("in") or 0) + (t.get("out") or 0))
+    return g
+
+
 def nodegraph(hide_minor=True, site=None):
     mdl, _ = current()
     g = M.graph_view(mdl, site)
@@ -764,7 +780,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, overview(site))
             if p == "/api/graph":
                 mdl, _ = current()
-                return self._send(200, dict(M.graph_view(mdl, site), features=features(), stats=M.stats(mdl, site)))
+                return self._send(200, dict(link_traffic(M.graph_view(mdl, site), mdl), features=features(), stats=M.stats(mdl, site)))
             if p == "/api/inventory":
                 mdl, _ = current()
                 return self._send(200, {"rows": M.inventory(mdl), "features": features()})
