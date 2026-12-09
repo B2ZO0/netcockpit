@@ -99,7 +99,7 @@ const I18n = (() => {
       "ov.new": "Nouveaux appareils sur 24 h", "ov.noNew": "Aucun nouvel appareil depuis 24 h.",
       "ov.web": "Services web", "ov.noWeb": "Ajoute tes sites web dans config/cockpit.yml (http_checks).", "ov.cert": "certificat {n} j",
 
-      "d.ip": "Adresse IP", "d.dns": "Nom DNS", "d.netbios": "Nom NetBIOS", "d.mac": "Adresse MAC", "d.vendor": "Constructeur",
+      "d.ip": "Adresse IP", "d.dns": "Nom DNS", "d.netbios": "Nom NetBIOS", "d.mac": "Adresse MAC", "d.brand": "Marque et système", "d.vendor": "Constructeur",
       "d.type": "Type", "d.os": "Système", "d.site": "Site", "d.subnet": "Réseau", "d.plugged": "Branché sur", "d.attached": "Rattaché à",
       "d.port": "port", "d.esxiHost": "Hyperviseur", "d.ports": "Ports ouverts", "d.latency": "Latence", "d.avail": "Disponibilité sur 24 h",
       "d.sources": "Découvert par", "d.first": "Première détection", "d.last": "Dernière détection", "d.otherIps": "Autres IP",
@@ -254,7 +254,7 @@ const I18n = (() => {
       "ov.new": "New devices in the last 24 h", "ov.noNew": "No new device in the last 24 h.",
       "ov.web": "Web services", "ov.noWeb": "Add your websites to config/cockpit.yml (http_checks).", "ov.cert": "certificate {n} d",
 
-      "d.ip": "IP address", "d.dns": "DNS name", "d.netbios": "NetBIOS name", "d.mac": "MAC address", "d.vendor": "Vendor",
+      "d.ip": "IP address", "d.dns": "DNS name", "d.netbios": "NetBIOS name", "d.mac": "MAC address", "d.brand": "Brand and system", "d.vendor": "Vendor",
       "d.type": "Type", "d.os": "Operating system", "d.site": "Site", "d.subnet": "Network", "d.plugged": "Plugged into", "d.attached": "Attached to",
       "d.port": "port", "d.esxiHost": "Hypervisor", "d.ports": "Open ports", "d.latency": "Latency", "d.avail": "Availability over 24 h",
       "d.sources": "Discovered by", "d.first": "First seen", "d.last": "Last seen", "d.otherIps": "Other IPs",
