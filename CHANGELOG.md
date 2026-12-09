@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Morning briefing: every weekday at 8:00, one short message on the channels the alerts already use (Telegram, Discord, e-mail): what is still down, what went down and came back since the previous briefing (with time and duration; Monday covers the weekend), the new devices, the disks of servers with an agent that will be full within 7 days and the website certificates that expire within 7 days. Empty sections are left out. The Setup screen previews it and sends it on request. `MORNING_BRIEFING` (time, `off` to stop it), `MORNING_BRIEFING_DAYS` and `NOTIFY_LANG` (fr or en) in `.env`; `./setup.sh --update` adds them with these defaults. The message goes through Alertmanager: the cockpit still knows no notification secret.
+- The cockpit image installs the time zone database, so the briefing goes out at its time in the `TZ` of `.env`.
 - TV mode: the lists of problems show as many as the screen holds, then "+ N more"; the servers page fills the screen (the cards that fit, stretched to its height, the others counted); with up to three sites, each one shows what it holds (workstations, servers, phones…) when it fits.
 - Overview: the live topology spreads over the whole width of its frame instead of staying small in the middle.
 - Real singular and plural everywhere instead of "(s)": "1 critique, 2 critiques", "1 alert, 3 alerts"; in French, 0 and 1 take the singular.

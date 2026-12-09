@@ -52,6 +52,9 @@ After any change: `./setup.sh`.
 | `DISCORD_WEBHOOK_URL` | Channel settings → Integrations → Webhooks. |
 | `ALERT_EMAIL_TO`, `SMTP_*` | Email notifications. |
 | `NOTIFY_INFO` | Send "info" alerts (new device, reboot…). |
+| `MORNING_BRIEFING` | Time of the [morning briefing](getting-started.md#the-morning-briefing), in the `TZ` time zone (`08:00` by default, `off` for none). |
+| `MORNING_BRIEFING_DAYS` | Days it is sent: 1 = Monday … 7 = Sunday (`1-5` by default, `1-7` every day). |
+| `NOTIFY_LANG` | Language of the morning briefing: `fr` (default) or `en`. |
 
 ### Another Prometheus reads the cockpit
 

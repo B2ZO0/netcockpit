@@ -212,11 +212,11 @@ MET["FILESRV01"]["disk"] = 93.4; MET["RDS01"]["cpu"] = 87.2; MET["SQL01"]["mem"]
 NOW = time.time()
 ago = lambda minutes: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - minutes * 60))
 AM = [
-  {"labels": {"alertname": "AgentSilent", "severity": "critical", "instance": "PRINTSRV01", "os": "windows"}, "annotations": {"summary": "PRINTSRV01 stopped sending data", "description": "Server off, crashed, or the Alloy agent is stopped."}, "startsAt": ago(38), "fingerprint": "a1"},
-  {"labels": {"alertname": "DeviceUnreachable", "severity": "warning", "node": "ip:10.10.0.24", "name": "PRINTSRV01", "role": "vm"}, "annotations": {"summary": "PRINTSRV01 (vm) does not answer ping"}, "startsAt": ago(37), "fingerprint": "a2"},
-  {"labels": {"alertname": "WindowsDiskFull", "severity": "warning", "instance": "FILESRV01", "volume": "D:"}, "annotations": {"summary": "Disk D: is 93% full on FILESRV01"}, "startsAt": ago(190), "fingerprint": "a3"},
-  {"labels": {"alertname": "CertificateExpiresSoon", "severity": "warning", "instance": "https://intranet.example.local", "name": "Intranet"}, "annotations": {"summary": "Intranet certificate expires in 9 days"}, "startsAt": ago(1500), "fingerprint": "a4"},
-  {"labels": {"alertname": "NewDeviceOnNetwork", "severity": "info", "ip": "10.20.0.153", "vendor": "Yealink"}, "annotations": {"summary": "New device on the network: 10.20.0.153 (Yealink)"}, "startsAt": ago(25), "fingerprint": "a5"},
+  {"labels": {"alertname": "AgentMuet", "severity": "critical", "instance": "PRINTSRV01", "os": "windows"}, "annotations": {"summary": "PRINTSRV01 stopped sending data", "description": "Server off, crashed, or the Alloy agent is stopped."}, "startsAt": ago(38), "fingerprint": "a1"},
+  {"labels": {"alertname": "EquipementInjoignable", "severity": "warning", "node": "ip:10.10.0.24", "name": "PRINTSRV01", "role": "vm"}, "annotations": {"summary": "PRINTSRV01 (vm) does not answer ping"}, "startsAt": ago(37), "fingerprint": "a2"},
+  {"labels": {"alertname": "DisquePleinWindows", "severity": "warning", "instance": "FILESRV01", "volume": "D:"}, "annotations": {"summary": "Disk D: is 93% full on FILESRV01"}, "startsAt": ago(190), "fingerprint": "a3"},
+  {"labels": {"alertname": "CertificatExpireBientot", "severity": "warning", "instance": "https://intranet.example.local", "name": "Intranet"}, "annotations": {"summary": "Intranet certificate expires in 9 days"}, "startsAt": ago(1500), "fingerprint": "a4"},
+  {"labels": {"alertname": "NouvelEquipementSurLeReseau", "severity": "info", "ip": "10.20.0.153", "vendor": "Yealink"}, "annotations": {"summary": "New device on the network: 10.20.0.153 (Yealink)"}, "startsAt": ago(25), "fingerprint": "a5"},
   {"labels": {"alertname": "Watchdog", "severity": "none"}, "annotations": {}, "startsAt": ago(600), "fingerprint": "w"},
 ]
 ZPROB = [{"triggerid": "1", "description": "Datastore DS-SSD-02: Free space is low (less than 15%)", "priority": "3", "lastchange": str(int(NOW - 7200)),
@@ -239,6 +239,9 @@ def series(base, amp, start, end, step):
     return out
 
 def prom_query(q):
+    # morning briefing: a disk that fills up this week (the certificate of the intranet expires in 9 days: not this week)
+    if "deriv(" in q: return vec([({"instance": "BACKUP01", "volume": "E:"}, 4.6)])
+    if q.startswith("(probe_ssl_earliest_cert_expiry"): return vec([])
     icmp_ips = [t["targets"][0] for t in targets("icmp")]
     tcp_t = [t["targets"][0] for t in targets("tcp")]
     def up_ip(ip): return 0 if ip in ABSENT or ip in DOWN else 1
@@ -290,6 +293,11 @@ def prom_query(q):
     return vec([])
 
 def prom_range(q, start, end, step):
+    if q.startswith("ALERTS{"):   # morning briefing: what went down overnight and came back
+        def ep(labels, *spans):
+            return (dict(labels, alertstate="firing"), [[t, "1"] for a, b in spans for t in range(int(NOW - a * 60), int(NOW - b * 60) + 1, int(step))])
+        return mat([ep({"alertname": "InternetCoupe", "severity": "critical"}, (372, 361)),
+                    ep({"alertname": "EquipementInjoignable", "name": "SW-SITE-B", "severity": "warning"}, (610, 604), (250, 241))])
     if "role=\"internet\"" in q: return mat([({}, series(9, 3, start, end, step))])
     if "probe_icmp_duration" in q: return mat([({}, series(0.8, 0.4, start, end, step))])
     if "node_cpu" in q: return mat([({"instance": i}, series(MET[i]["cpu"], 12, start, end, step)) for i, *_ in AGENTS])
@@ -310,6 +318,8 @@ class Fake(BaseHTTPRequestHandler):
         if u.path == "/api/v1/query": return self._j(prom_query(qs.get("query", "")))
         if u.path == "/api/v1/query_range": return self._j(prom_range(qs["query"], float(qs["start"]), float(qs["end"]), float(qs["step"])))
         if u.path == "/api/v2/alerts": return self._j(AM)
+        if u.path == "/api/v2/status":   # notification channels, as Alertmanager shows them (secrets masked)
+            return self._j({"config": {"original": "receivers:\n- name: notifications\n  telegram_configs:\n  - bot_token: <secret>\n    chat_id: -1001234567890\n"}})
         if u.path == "/loki/api/v1/query_range":
             vals = [[str(int((NOW - k * 600) * 1e9)), LOGS[k % len(LOGS)]] for k in range(12)]
             return self._j({"data": {"result": [{"stream": {"host": "x", "level": "error", "source": "Service Control Manager"}, "values": vals}]}})
@@ -319,6 +329,8 @@ class Fake(BaseHTTPRequestHandler):
     def do_POST(self):
         u = urlparse(self.path)
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        if u.path == "/api/v2/alerts":   # the morning briefing, handed to "Alertmanager": nothing leaves the demo
+            CALLS.append(("alertmanager", body)); return self._j({})
         if u.path == "/v1/chat/completions":
             en = "English" in json.dumps(body.get("messages", []))
             txt = ("### Diagnosis\nPRINTSRV01 no longer answers ping **and** its agent went silent at the same time, while vCenter still sees it powered on: "

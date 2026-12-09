@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends nmap traceroute iproute2 ca-certificates snmp \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nmap traceroute iproute2 ca-certificates snmp tzdata \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

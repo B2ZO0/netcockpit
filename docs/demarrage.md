@@ -235,6 +235,30 @@ Le serveur apparaît dans « Serveurs avec agent » en une minute. Si l'installa
 
 Discord ou email : renseigne `DISCORD_WEBHOOK_URL` ou `ALERT_EMAIL_TO` et `SMTP_*` dans `.env`, puis `./setup.sh`.
 
+### Le brief du matin
+
+Dès qu'un canal est configuré, NetCockpit envoie chaque matin de semaine à **8 h** un message court sur ce même canal :
+
+- ce qui est **encore en panne** ;
+- ce qui est **tombé puis revenu** depuis le brief précédent, avec l'heure et la durée (le brief du lundi couvre le week-end) ;
+- les **nouveaux équipements** vus par le scan ;
+- les **disques** des serveurs avec agent qui seront pleins d'ici 7 jours, au rythme où ils se remplissent ;
+- les **certificats** des sites surveillés (`http_checks`) qui expirent d'ici 7 jours.
+
+Une rubrique vide n'apparaît pas ; une nuit calme tient en deux lignes.
+
+Pour le voir ou l'envoyer tout de suite : écran **Mise en route** → **Brief du matin** → *Voir le brief maintenant* ou *L'envoyer maintenant*.
+
+Pour changer l'heure, les jours ou la langue, modifie ces lignes dans `.env`, puis `./setup.sh` :
+
+```bash
+MORNING_BRIEFING=07:45        # off = pas de brief
+MORNING_BRIEFING_DAYS=1-5     # 1 = lundi … 7 = dimanche ; 1-7 = tous les jours
+NOTIFY_LANG=fr                # ou en
+```
+
+L'heure est celle du fuseau `TZ` de `.env`. Si le cockpit était arrêté à l'heure prévue, le brief part à son redémarrage, jusqu'à 2 h après ; au-delà, il attend le lendemain. Le message passe par Alertmanager, comme les alertes : le cockpit n'a besoin d'aucun jeton Telegram ni mot de passe SMTP.
+
 ## 10. Voir les ports des switchs (SNMP, Ubiquiti UniFi)
 
 Sans rien faire, le cockpit reconnaît les switchs vus par les ESXi (CDP/LLDP) et par les serveurs Linux équipés de l'agent. Pour la **carte complète port par port** (qui est branché où, trafic, erreurs), il faut un accès **SNMP en lecture seule** :

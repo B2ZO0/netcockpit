@@ -15,3 +15,18 @@
 {{ end }}{{ end }}
 
 {{ define "email.subject" }}[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ len .Alerts.Firing }}{{ end }}] {{ (index .Alerts 0).Annotations.summary }}{{ end }}
+
+{{/* Brief du matin (cockpit/app/briefing.py) : le titre et le texte arrivent tout prêts dans les annotations */}}
+{{ define "briefing.title" }}{{ (index .Alerts 0).Annotations.summary }}{{ end }}
+
+{{ define "briefing.text" }}{{ (index .Alerts 0).Annotations.description }}{{ end }}
+
+{{ define "briefing.telegram" }}<b>{{ (index .Alerts 0).Annotations.summary | html }}</b>
+
+{{ (index .Alerts 0).Annotations.description | html }}{{ end }}
+
+{{/* courriel : Alertmanager échappe lui-même le HTML (html/template) */}}
+{{ define "briefing.html" }}<!DOCTYPE html><html><body style="font-family:sans-serif;font-size:14px;line-height:1.5">
+<h2 style="font-size:17px;margin:0 0 12px">{{ (index .Alerts 0).Annotations.summary }}</h2>
+<div style="white-space:pre-wrap">{{ (index .Alerts 0).Annotations.description }}</div>
+</body></html>{{ end }}

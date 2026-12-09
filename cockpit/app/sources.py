@@ -34,10 +34,10 @@ def prom_map(q, key="instance", strip_port=False):
     return out
 
 
-def prom_range(q, hours=24, step=None):
-    end = time.time()
-    start = end - hours * 3600
-    step = step or max(60, int(hours * 3600 / 120))
+def prom_range(q, hours=24, step=None, start=None, end=None):
+    end = end or time.time()
+    start = start or end - hours * 3600
+    step = step or max(60, int((end - start) / 120))
     try:
         r = _http.get(f"{C.PROM_URL}/api/v1/query_range",
                       params={"query": q, "start": start, "end": end, "step": step}, timeout=10)
@@ -62,6 +62,17 @@ def alertmanager_alerts():
     except Exception as e:
         log.debug("Alertmanager : %s", e)
         return None
+
+
+def alertmanager_post(alerts):
+    """Remet des alertes à Alertmanager (le brief du matin), qui les envoie sur les canaux configurés. True si acceptées."""
+    try:
+        r = _http.post(f"{C.ALERTMANAGER_URL}/api/v2/alerts", json=alerts, timeout=8)
+        r.raise_for_status()
+        return True
+    except Exception as e:
+        log.warning("Alertmanager (envoi) : %s", e)
+        return False
 
 
 _channels = {"t": 0, "v": None}

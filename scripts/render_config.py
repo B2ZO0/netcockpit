@@ -64,6 +64,7 @@ def build(env):
         }]
         channels.append("Email")
 
+    briefing = briefing_receiver(receiver)
     notify_info = env.get("NOTIFY_INFO", "true").lower() == "true"
     config = {
         "global": global_cfg,
@@ -75,6 +76,9 @@ def build(env):
             "group_interval": "5m",
             "repeat_interval": "4h",
             "routes": [
+                # Le brief du matin (cockpit/app/briefing.py) : un groupe par envoi, envoyé tout de suite, jamais répété
+                {"matchers": [f'alertname="{BRIEFING}"'], "receiver": "briefing" if briefing else "null",
+                 "group_by": ["alertname", "briefing"], "group_wait": "0s", "group_interval": "5m", "repeat_interval": "24h"},
                 {"matchers": ['severity="none"'], "receiver": "null"},
                 {"matchers": ['severity="info"'], "receiver": "notifications" if notify_info else "null",
                  "repeat_interval": "24h"},
@@ -92,9 +96,27 @@ def build(env):
             {"source_matchers": ['severity="critical"'], "target_matchers": ['severity="warning"'],
              "equal": ["alertname", "node", "instance"]},
         ],
-        "receivers": [{"name": "null"}, receiver],
+        "receivers": [{"name": "null"}, receiver] + ([briefing] if briefing else []),
     }
     return config, channels
+
+
+BRIEFING = "BriefDuMatin"
+
+
+def briefing_receiver(receiver):
+    """Mêmes canaux que les alertes, avec les modèles du brief (alertmanager/templates/notif.tmpl) et sans « résolu »."""
+    out = {"name": "briefing"}
+    for c in receiver.get("telegram_configs", []):
+        out.setdefault("telegram_configs", []).append(dict(c, message='{{ template "briefing.telegram" . }}', send_resolved=False))
+    for c in receiver.get("discord_configs", []):
+        out.setdefault("discord_configs", []).append(dict(c, title='{{ template "briefing.title" . }}',
+                                                          message='{{ template "briefing.text" . }}', send_resolved=False))
+    for c in receiver.get("email_configs", []):
+        out.setdefault("email_configs", []).append(dict(c, headers={"Subject": '{{ template "briefing.title" . }}'},
+                                                        html='{{ template "briefing.html" . }}',
+                                                        text='{{ template "briefing.text" . }}', send_resolved=False))
+    return out if len(out) > 1 else None
 
 
 TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{16,128}")

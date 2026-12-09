@@ -466,9 +466,9 @@
   // ================================================================ MISE EN ROUTE
   const ANCHORS = {
     fr: { sites: "5-ajouter-un-bâtiment-ou-changer-dadressage", vmware: "6-connecter-vmware-vcenter-ou-esxi-seul", zabbix: "7-zabbix",
-      agents: "8-installer-les-agents-sur-les-serveurs", notif: "9-recevoir-les-alertes-sur-telegram", snmp: "10-voir-les-ports-des-switchs-snmp-ubiquiti-unifi", trouble: "12-dépannage" },
+      agents: "8-installer-les-agents-sur-les-serveurs", notif: "9-recevoir-les-alertes-sur-telegram", brief: "le-brief-du-matin", snmp: "10-voir-les-ports-des-switchs-snmp-ubiquiti-unifi", trouble: "12-dépannage" },
     en: { sites: "5-add-a-building-or-change-addressing", vmware: "6-connect-vmware-vcenter-or-standalone-esxi", zabbix: "7-zabbix",
-      agents: "8-install-the-server-agents", notif: "9-get-alerts-on-telegram", snmp: "10-see-switch-ports-snmp-ubiquiti-unifi", trouble: "12-troubleshooting" },
+      agents: "8-install-the-server-agents", notif: "9-get-alerts-on-telegram", brief: "the-morning-briefing", snmp: "10-see-switch-ports-snmp-ubiquiti-unifi", trouble: "12-troubleshooting" },
   };
   // jeton des agents, demandé par la personne connectée (bouton) : gardé en mémoire de cette page seulement
   let shownToken = "";
@@ -515,6 +515,20 @@
     add({ key: "notif", essential: true, title: t("su.no.t"), state: ch.length ? "done" : "todo",
       sum: ch.length ? t("su.no.ok", { list: ch.map((c) => c[0].toUpperCase() + c.slice(1)).join(", ") }) : t("su.no.none"),
       how: `<p>${t("su.no.how")}</p>${conf}` });
+    // brief du matin : seulement quand un canal existe, il part par les mêmes
+    const br = d.briefing || {};
+    if (ch.length && d.briefing) {
+      const days = br.days || [];
+      const dayName = (n) => new Date(2024, 0, n).toLocaleDateString(I18n.locale, { weekday: "long" });   // 1 janvier 2024 : un lundi
+      const dtxt = days.length === 7 ? t("su.br.every") : days.join() === "1,2,3,4,5" ? t("su.br.week") : days.map(dayName).join(", ");
+      const range = days.length > 1 && days[days.length - 1] - days[0] === days.length - 1 ? `${days[0]}-${days[days.length - 1]}` : days.join(",") || "1-5";
+      add({ key: "brief", optional: true, title: t("su.br.t"), state: !br.enabled ? "off" : br.error ? "warn" : "done",
+        sum: !br.enabled ? t("su.br.off") : [t("su.br.on", { days: dtxt, time: br.time }), br.sent ? t("su.br.last", { t: fmt.dt(br.sent) }) : "",
+          br.error ? t("su.br.err") : ""].filter(Boolean).join(" "),
+        how: `<p>${t("su.br.how")}</p>${cmd(`MORNING_BRIEFING=${br.time || "off"}\nMORNING_BRIEFING_DAYS=${range}\nNOTIFY_LANG=${br.lang || "fr"}`)}
+          <p class="br-act"><button class="ai" type="button" id="br-preview">${esc(t("su.br.preview"))}</button>
+          <button class="ai" type="button" id="br-send">${esc(t("su.br.send"))}</button></p><pre class="cmd br-out hidden" id="br-out"></pre>` });
+    }
     const zb = d.zabbix || {};
     add({ key: "zabbix", essential: !!zb.enabled, optional: !zb.enabled, title: t("su.zb.t"),
       state: !zb.enabled ? "off" : zb.up ? "done" : "warn",
@@ -578,6 +592,20 @@
           const r = await api("api/agent-token");
           if (r && /^[A-Za-z0-9_-]{16,128}$/.test(r.token || "")) { shownToken = r.token; await setupView.render(el); }
         } catch (e) { sb.disabled = false; sb.textContent = e.message; }
+      });
+      const pv = el.querySelector("#br-preview"), out = el.querySelector("#br-out");
+      if (pv) pv.addEventListener("click", async () => {
+        pv.disabled = true;
+        try { const r = await api("api/briefing"); out.textContent = `${r.title}\n\n${r.body}`; out.classList.remove("hidden"); }
+        catch (e) { out.textContent = t("su.br.fail", { e: e.message }); out.classList.remove("hidden"); }
+        pv.disabled = false;
+      });
+      const bs = el.querySelector("#br-send");
+      if (bs) bs.addEventListener("click", async () => {
+        bs.disabled = true;
+        try { await App.post("api/briefing/send"); bs.textContent = t("su.br.sent"); }
+        catch (e) { bs.textContent = e.status === 429 ? t("su.br.wait") : t("su.br.fail", { e: e.message }); }
+        setTimeout(() => { bs.disabled = false; bs.textContent = t("su.br.send"); }, 4000);
       });
       App.hydrateIcons(el);
     },

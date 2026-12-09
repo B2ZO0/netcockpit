@@ -57,6 +57,9 @@ services:
       AI_BASE_URL: ${AI_BASE_URL:-}
       COCKPIT_INSTALL_DIR: ${COCKPIT_INSTALL_DIR:-}
       AGENT_AUTH: ${AGENT_AUTH:-required}
+      MORNING_BRIEFING: ${MORNING_BRIEFING:-08:00}            # morning briefing on the alert channels; off to stop it
+      MORNING_BRIEFING_DAYS: ${MORNING_BRIEFING_DAYS:-1-5}    # 1 = Monday … 7 = Sunday
+      NOTIFY_LANG: ${NOTIFY_LANG:-fr}
       AGENT_TOKEN: ${AGENT_TOKEN:-}         # shown only to a signed-in user who asks for it (Setup screen), to fill in the agent command
     volumes:
       - ./config/cockpit.yml:/config/cockpit.yml:ro

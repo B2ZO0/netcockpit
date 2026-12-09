@@ -27,6 +27,7 @@
     if (i < 0 || u.origin !== location.origin || u.pathname.endsWith(".csv")) return realFetch(input, opts);
     const name = u.pathname.slice(i + 5);
     if (name === "rescan") return json({ ok: true }, 202);
+    if (name === "briefing/send") return json({ ok: true });   // nothing is sent from the online demo
     let lang = "", bodyId = "";
     if (opts && opts.body) { try { const b = JSON.parse(opts.body); lang = b.lang || ""; bodyId = b.id || ""; } catch (e) { /* ignore */ } }
     const site = name.startsWith("ai/") ? "" : (u.searchParams.get("site") || "");

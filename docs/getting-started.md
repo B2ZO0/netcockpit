@@ -235,6 +235,30 @@ The server shows up in "Servers with agent" within a minute. If the installer en
 
 Discord or email: set `DISCORD_WEBHOOK_URL` or `ALERT_EMAIL_TO` and `SMTP_*` in `.env`, then `./setup.sh`.
 
+### The morning briefing
+
+As soon as a channel is set, NetCockpit sends one short message on that channel every weekday at **8:00**:
+
+- what is **still down**;
+- what **went down and came back** since the previous briefing, with time and duration (Monday's briefing covers the weekend);
+- the **new devices** found by the scan;
+- the **disks** of servers with an agent that will be full within 7 days, at the rate they fill up;
+- the **certificates** of the watched websites (`http_checks`) that expire within 7 days.
+
+An empty section is left out; a quiet night fits in two lines.
+
+To see it or send it right away: **Setup** screen → **Morning briefing** → *Preview it now* or *Send it now*.
+
+To change the time, the days or the language, edit these lines in `.env`, then run `./setup.sh`:
+
+```bash
+MORNING_BRIEFING=07:45        # off = no briefing
+MORNING_BRIEFING_DAYS=1-5     # 1 = Monday … 7 = Sunday; 1-7 = every day
+NOTIFY_LANG=en                # or fr
+```
+
+The time is in the `TZ` time zone of `.env`. If the cockpit was stopped at that time, the briefing goes out when it starts again, up to 2 hours late; after that, it waits for the next day. The message goes through Alertmanager like the alerts: the cockpit needs no Telegram token or SMTP password.
+
 ## 10. See switch ports (SNMP, Ubiquiti UniFi)
 
 Out of the box, the cockpit recognises switches seen by ESXi hosts (CDP/LLDP) and by Linux servers running the agent. For the **full port-by-port map** (what is plugged where, traffic, errors), it needs **read-only SNMP**:

@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 import ai
 import auth
+import briefing
 import config as C
 import model as M
 import scanner
@@ -103,7 +104,7 @@ def collect_alerts():
               for r in (SRC.prom('ALERTS{alertstate="firing"}') or [])]
     for a in am:
         lab = a.get("labels", {})
-        if lab.get("alertname") in ("Watchdog", "ZabbixProbleme") or lab.get("severity") == "none":
+        if lab.get("alertname") in ("Watchdog", "ZabbixProbleme", briefing.ALERTNAME) or lab.get("severity") == "none":
             continue
         ann = a.get("annotations", {})
         out.append({"id": a.get("fingerprint") or lab.get("alertname"), "source": "Prometheus", "name": lab.get("alertname"),
@@ -121,6 +122,16 @@ def collect_alerts():
 
 
 _cache = {"t": 0}
+
+
+def briefing_inputs():
+    """Ce que lit le brief du matin : les alertes en cours et les appareils du scan (copie, le scan peut tourner)."""
+    with LOCK:
+        devices = {ip: dict(d) for ip, d in SCAN["devices"].items()}
+    return collect_alerts(), devices
+
+
+BRIEF = briefing.Briefing(briefing_inputs, briefing.load_schedule())
 
 
 def current(force=False):
@@ -234,6 +245,7 @@ def setup_status():
                    "silent": sorted(a["instance"] for a in live["agents"] if not a["alive"])[:10],
                    "token": C.AGENT_AUTH, "token_view": agent_token_viewable()},
         "notifications": SRC.alertmanager_channels(),
+        "briefing": BRIEF.status(),
         "zabbix": {"enabled": bool(ZBX), "up": bool(ZBX and ZBX.state["up"]), "error": ZBX and ZBX.state["error"]},
         "snmp": {"configured": bool(CFG["snmp"]["community"]), "devices": len(CFG["snmp"]["devices"]),
                  "errors": len(SNMP_STATE.get("errors") or {}) if isinstance(SNMP_STATE, dict) else 0},
@@ -780,6 +792,9 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/agent-token":
                 code, body = agent_token_answer(self.headers.get("Cookie"))
                 return self._send(code, body, headers={"Cache-Control": "no-store"})
+            if p == "/api/briefing":
+                title, body = BRIEF.build()
+                return self._send(200, {"title": title, "body": body}, headers={"Cache-Control": "no-store"})
             if p == "/api/features":
                 return self._send(200, features())
             if p == "/api/nodegraph":
@@ -858,6 +873,11 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/rescan":
                 RESCAN.set()
                 return self._send(202, {"ok": True})
+            if url.path == "/api/briefing/send":
+                ok = BRIEF.send_now()
+                if ok is None:
+                    return self._send(429, {"error": "one briefing per minute"})
+                return self._send(200, {"ok": True}) if ok else self._send(502, {"error": "Alertmanager did not take the briefing"})
             if url.path == "/api/ai/explain":
                 if not isinstance(body.get("id", ""), str):
                     return self._send(400, {"error": "id must be text"})
@@ -894,6 +914,9 @@ def main():
         threading.Thread(target=vcenter_loop, daemon=True, name="vcenter").start()
     if ZBX:
         threading.Thread(target=zabbix_loop, daemon=True, name="zabbix").start()
+    if BRIEF.schedule:
+        log.info("brief du matin : %s, jours %s", BRIEF.schedule.label(), ",".join(map(str, sorted(BRIEF.schedule.days))))
+        threading.Thread(target=BRIEF.loop, daemon=True, name="briefing").start()
     ThreadingHTTPServer(("0.0.0.0", C.PORT), Handler).serve_forever()  # nosec B104 - runs in its container, published by docker-compose
 
 

@@ -17,6 +17,10 @@ Rules live in `prometheus/rules/*.yml` (metrics) and `loki/rules/fake/*.yml` (lo
 - Grouping by alert, device and instance; repeat every 4 h; "info" alerts once a day (or never, with `NOTIFY_INFO=false`).
 - Inhibitions: a critical firewall/router down mutes "device down", latency and silent-agent alerts behind it; an ESXi disconnected mutes its VMs; critical mutes the same warning.
 
+## Morning briefing
+
+Every weekday at 8:00 (`MORNING_BRIEFING`, `MORNING_BRIEFING_DAYS`, `NOTIFY_LANG` in `.env`), the cockpit hands Alertmanager one `BriefDuMatin` alert that carries the whole message: still down, down and back since the previous briefing (from Prometheus' `ALERTS` history), new devices, disks full within 7 days, certificates expiring within 7 days. Alertmanager sends it on its own route, with the `briefing.*` templates of `alertmanager/templates/notif.tmpl`, never as "resolved". The cockpit never shows it as an alert. See [Getting started](getting-started.md#the-morning-briefing).
+
 ## Silences
 
 Alertmanager only listens on the monitoring host (nobody on the network can silence alerts). Open its UI through an SSH tunnel, then *New silence*:
