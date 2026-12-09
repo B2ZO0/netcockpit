@@ -318,12 +318,20 @@ const App = (() => {
       `<div ${p.devices[0] ? `data-node="${esc(p.devices[0].id)}"` : ""}><b class="mono" style="min-width:64px">${esc(p.name)}</b>${p.devices.map((d) => `${lamp(d.status)}${esc(d.name)}`).join(", ")}${p.vms ? `<span class="muted">+${p.vms} VM</span>` : ""}</div>`).join("")}</div></div>` : "";
     const logs = n.logs && n.logs.length ? `<div class="d-sec"><h4>${t("d.logs")}${n.errors_24h != null ? `, ${t("d.errors", { n: Math.round(n.errors_24h) })}` : ""}</h4><div class="logs">${n.logs.slice(0, 25).map((l) =>
       `<div class="lv-${esc(l.level || "")}"><span>${new Date(l.ts * 1000).toLocaleTimeString(I18n.locale)}</span><span>${esc(l.line)}</span></div>`).join("")}</div></div>` : "";
+    // où est-il branché : la face avant du switch, son port qui clignote, puis le chemin jusqu'à Internet
+    const pl = n.plugged;
+    const plug = pl ? `<div class="d-sec"><h4>${t("d.where")}</h4>
+      <div class="faceplate" data-node="${esc(pl.switch)}"><div class="fp-head"><b>${esc(nm(pl.name))}</b><span class="mono muted">${esc(pl.ip || "")}${pl.ports.length ? ` · ${t("d.nPorts", { n: pl.ports.length })}` : ""}</span></div>
+        ${pl.ports.length ? `<div class="fp-ports">${pl.ports.map((p) => `<span class="fp-port ${esc(p.state)}" title="${esc(p.name)}">${esc(String(p.name).split("/").pop().replace(/^[^0-9]*/, "") || p.name)}</span>`).join("")}</div>` : ""}</div>
+      <div class="fp-path"><span class="fp-hop">${esc(nm(n.name))}</span>${pl.path.map((h, i) => `<span class="fp-arrow">→</span><span class="fp-hop ${i === 0 ? "on" : ""}" data-node="${esc(h.id)}">${esc(nm(h.name))}${i === 0 ? ` · ${t("d.port")} ${esc(pl.port)}` : ""}</span>`).join("")}</div>
+      <div class="muted fp-meta">${[pl.speed_mbps ? (pl.speed_mbps >= 1000 ? `${pl.speed_mbps / 1000} Gb/s` : `${pl.speed_mbps} Mb/s`) : "", pl.bps != null ? t("d.nowBps", { v: fmt.bps(pl.bps) }) : ""].filter(Boolean).join(" · ")}</div></div>` : "";
     const ai = state.features && state.features.ai ? `<button class="ai" id="d-ai">${svg("sparkle")}${t("d.ai")}</button>` : "";
     $("#drawer-body").innerHTML = `
       <div class="d-head"><div class="tile-ic" style="--c:var(--${esc(n.status)})">${roleIcon(n.role)}</div>
         <div><h3>${esc(nm(n.name))}</h3><div class="muted">${esc(roleLabel(n))}${n.ip ? `, <span class="mono">${esc(n.ip)}</span>` : ""}</div><div style="margin-top:6px;display:flex;gap:6px">${statusBadge(n.status)}${n.new ? `<span class="badge b-info">${t("d.new")}</span>` : ""}</div></div></div>
       ${alerts ? `<div class="alist">${alerts}</div>` : ""}
       ${ai ? `<div class="d-actions">${ai}</div><div id="d-ai-out"></div>` : ""}
+      ${plug}
       <div class="d-sec"><h4>${t("d.identity")}</h4><div class="kv">${rows.join("")}</div></div>
       ${res}${sw}${children}${logs}
       ${n.links && n.links.length ? `<div class="d-sec"><h4>${t("d.open")}</h4><div class="d-actions">${n.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("")}</div></div>` : ""}`;
