@@ -17,7 +17,7 @@
   }
   const muteBtn = (a, act) => (act && a.id && !a.muted ? `<button type="button" class="mute-btn" data-mute="${esc(a.id)}" aria-label="${esc(t("mute.title"))}" title="${esc(t("mute.title"))}">${icon("bellOff")}</button>` : "");
   function alertItem(a, withDesc, act = true) {
-    return `<div class="aitem" ${a.node ? `data-node="${esc(a.node)}"` : ""}><span class="sev" style="background:${sevVar(a.severity)}"></span>
+    return `<div class="aitem" ${a.node ? `data-node="${esc(a.node)}"` : ""} ${a.id ? `data-aid="${esc(a.id)}"` : ""}><span class="sev" style="background:${sevVar(a.severity)}"></span>
       <div><b>${esc(a.summary || a.name)}</b><div class="meta">${sevBadge(a.severity)}${a.node_name ? `<span>${esc(a.node_name)}${a.node_ip ? ` <span class="mono">${esc(a.node_ip)}</span>` : ""}</span>` : ""}
       ${a.site ? `<span>${esc(a.site)}</span>` : ""}<span class="badge b-src">${esc(a.source)}</span></div>
       ${withDesc && a.description ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(a.description)}</div>` : ""}</div>
