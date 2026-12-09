@@ -677,6 +677,15 @@ button.ack-chip:hover { background: color-mix(in srgb, var(--violet) 26%, transp
 .up-when { font-weight: 700; white-space: nowrap; color: var(--violet); }
 .up-when.warn { color: var(--warning); } .up-when.bad { color: var(--down); }
 .up-item small { font-size: 12px; }
+.up-spark { --c: var(--violet); width: 100%; height: 44px; display: block; overflow: visible; }
+.up-item:has(.up-when.bad) .up-spark { --c: var(--down); }
+.up-item:has(.up-when.warn) .up-spark { --c: var(--warning); }
+.up-spark .full { stroke: var(--down); stroke-width: 1; stroke-dasharray: 3 4; opacity: .45; vector-effect: non-scaling-stroke; }
+.up-spark .area { fill: color-mix(in srgb, var(--c) 10%, transparent); }
+.up-spark .past { fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.up-spark .next { stroke: var(--c); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.up-spark .cone { fill: color-mix(in srgb, var(--c) 16%, transparent); }
+.up-spark .now { stroke: var(--c); stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 @media (max-width: 760px) {
   [data-style="new"] .verdict { padding: 18px; border-radius: 18px; }
   [data-style="new"] .verdict h2 { font-size: 23px; }

@@ -16,6 +16,7 @@ import ai
 import auth
 import briefing
 import config as C
+import forecast
 import model as M
 import scanner
 import snmp as S
@@ -184,23 +185,22 @@ def site_alerts(mdl, live, site=None, with_muted=False):
     return (pick(shown), pick(hidden)) if with_muted else pick(shown)
 
 
+FORECAST = forecast.Forecasts(SRC, SRC.FS_LIN, SRC.FS_WIN)   # disques : une date seulement quand elle est sûre
+briefing.FORECAST = FORECAST
+
+
 def upcoming(mdl, site=None, http=None, vc=None):
-    """Ce qui va arriver à la vitesse actuelle : disques qui se remplissent, certificats qui expirent, stockage qui sature."""
+    """Ce qui va arriver : disques qui se remplissent pour de bon (forecast.py), certificats qui expirent, stockage qui sature."""
     out = []
     by_agent = {n.get("agent"): n for n in mdl.nodes.values() if n.get("agent")}
-    vol = lambda m: m.get("volume") or m.get("mountpoint") or ""
-    used = {(r["metric"].get("instance"), vol(r["metric"])): float(r["value"][1]) for r in (SRC.prom(SRC.DISK_USED) or [])}
-    for r in SRC.prom(SRC.DISK_FILL) or []:
-        inst, v = r["metric"].get("instance"), vol(r["metric"])
-        n = by_agent.get(inst)
+    for f in FORECAST.get():
+        n = by_agent.get(f["instance"])
         if site and (not n or n.get("site") != site):
             continue
-        try:
-            days = float(r["value"][1])
-        except (TypeError, ValueError):
-            continue
-        out.append({"kind": "disk", "node": n["id"] if n else None, "name": (n["name"] if n else inst), "what": v,
-                    "days": round(days, 1), "pct": round(used.get((inst, v)), 1) if used.get((inst, v)) is not None else None})
+        out.append({"kind": "disk", "node": n["id"] if n else None, "name": (n["name"] if n else f["instance"]), "what": f["volume"],
+                    "days": round(f["lo"], 2), "days_hi": round(f["hi"], 2), "basis": f["basis"], "since": f["days"],
+                    "per_day": round(f["per_day"]), "per_hour": round(f.get("per_hour") or 0) or None,
+                    "pct": f["pct"], "spark": f["spark"]})
     for h in http or []:
         if h.get("cert_days") is not None and h["cert_days"] <= 30:
             out.append({"kind": "cert", "node": None, "name": h["name"], "what": h.get("url"), "days": h["cert_days"], "pct": None})
@@ -1014,6 +1014,7 @@ def main():
     except Exception:
         log.exception("écriture initiale des cibles")
     threading.Thread(target=scan_loop, daemon=True, name="scan").start()
+    FORECAST.get()                                   # first disk forecast in the background
     if VC or PVE:
         threading.Thread(target=vcenter_loop, daemon=True, name="vcenter").start()
     if ZBX:
