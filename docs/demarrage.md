@@ -99,15 +99,32 @@ Ouvre `http://<IP de la VM>:8088`. Le premier scan prend **2 à 5 minutes**.
 
 | Écran | Ce que tu y trouves |
 |---|---|
-| Vue d'ensemble | Une phrase qui dit si tout va bien, la route vers Internet, une mini-topologie, les problèmes en cours, tes bâtiments. |
-| Topologie | L'arbre complet : Internet → firewall → bâtiments → réseaux → switchs → serveurs → VM. « Problèmes seulement » pour un écran mural. |
+| Vue d'ensemble | Une phrase qui dit si tout va bien, la route vers Internet, une mini-topologie, les problèmes en cours, ce qui va arriver (disques qui se remplissent, certificats qui expirent), tes bâtiments. |
+| Topologie | L'arbre complet : Internet → firewall → bâtiments → réseaux → switchs → serveurs → VM, avec le trafic qui circule sur les liens. « Problèmes seulement » et « Vue 3D » pour un écran mural. |
 | VMware | Chaque ESXi, ses VM, les datastores, les alarmes. |
 | Switchs | Qui est branché sur quel port (via les ESXi, les serveurs Linux ou le SNMP). |
 | Inventaire | Tous les équipements, filtrables, exportables en CSV. |
 | Alertes | Tout ce qui ne va pas, quelle que soit la source (Prometheus, logs, Zabbix). |
 | Mode télé | Pour l'écran au mur du service : tout sur un écran, en gros, sans menu (voir ci-dessous). |
 
-En bas de la barre de gauche : la **pastille des sources** (vert = connecté, rouge = erreur, avec la raison), le bouton pour relancer un scan, le thème jour/nuit et la langue.
+En bas de la barre de gauche : la **pastille des sources** (vert = connecté, rouge = erreur, avec la raison), le bouton pour relancer un scan, **Personnaliser**, le thème jour/nuit et la langue.
+
+**« Je m'en occupe »** : chaque alerte a ce bouton. Ton prénom s'affiche alors à côté pour tes collègues (« Pris par Léa · 08:12 »), pour ne pas être deux sur la même panne. Clique sur ton prénom pour la rendre. Il disparaît tout seul une heure après la fin de l'alerte.
+
+**Ça va arriver** (vue d'ensemble) : les disques des serveurs avec agent qui seront pleins dans moins de 60 jours au rythme des dernières 24 heures, les certificats des sites web qui expirent dans moins de 30 jours, et le stockage de virtualisation au-dessus de 80 %.
+
+**Marque et système** : la fiche de chaque équipement donne sa marque et, quand le SNMP le dit, son système (« Cisco · IOS », « Fortinet · FortiOS », « Synology · DSM »). C'est déduit du fabricant de la carte réseau et du SNMP : rien de plus n'est interrogé. La recherche trouve aussi par marque.
+
+### Personnaliser (style Nouveau ou Classique)
+
+Le bouton palette de la barre de gauche ouvre **Personnaliser**. Tout est gardé dans ton navigateur : chaque collègue garde ses réglages, rien à régler sur le serveur.
+
+- **Style** : *Nouveau* (profondeur, lueur, trafic qui circule sur la carte, marque NetCockpit animée) ou *Classique* (l'apparence de la 1.2, à l'identique).
+- **Effets visuels** : coupés = plus de mouvement ni de lueur. Coupés tout seuls si l'ordinateur demande moins d'animations. Un deuxième interrupteur les coupe seulement sur l'écran télé, pour un écran mural branché sur un petit PC.
+- **Couleur d'accent** (violet, bleu, turquoise, rose, graphite), **thème** (sombre, clair, automatique) et **densité** (aérée ou compacte).
+- **Ton organisation** : un nom et un logo (200 Ko maximum) en haut de l'écran.
+- **Ton prénom**, pour « Je m'en occupe ».
+- **Cartes de la vue d'ensemble** : masque celles dont tu ne te sers pas.
 
 Si un encadré orange indique « Réseaux vus mais pas encore déclarés », le cockpit a croisé des équipements dans un réseau qui n'appartient à aucun bâtiment. Ajoute ce réseau avec l'étape suivante, ou ignore-le si ce n'est pas un bâtiment.
 

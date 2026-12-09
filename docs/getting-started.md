@@ -99,15 +99,32 @@ Open `http://<host IP>:8088`. The first scan takes **2 to 5 minutes**.
 
 | Screen | What you find there |
 |---|---|
-| Overview | One sentence saying whether all is well, the route to the Internet, a mini topology, open problems, your buildings. |
-| Topology | The full tree: Internet → firewall → buildings → networks → switches → servers → VMs. "Problems only" for a wall screen. |
+| Overview | One sentence saying whether all is well, the route to the Internet, a mini topology, open problems, what is coming up (disks filling up, certificates expiring), your buildings. |
+| Topology | The full tree: Internet → firewall → buildings → networks → switches → servers → VMs, with the traffic moving along the links. "Problems only" and "3D view" for a wall screen. |
 | VMware | Every ESXi host, its VMs, datastores, alarms. |
 | Switches | What is plugged into which port (through ESXi hosts, Linux servers or SNMP). |
 | Inventory | Every device, filterable, CSV export. |
 | Alerts | Everything that is wrong, whatever the source (Prometheus, logs, Zabbix). |
 | TV mode | For the screen on the wall of the IT office: everything on one screen, large, no menu (see below). |
 
-At the bottom of the left rail: the **sources light** (green = connected, red = error, with the reason), the rescan button, the day/night theme and the language.
+At the bottom of the left rail: the **sources light** (green = connected, red = error, with the reason), the rescan button, **Customize**, the day/night theme and the language.
+
+**"I'm on it"**: each alert has this button. Your first name then shows next to it for your colleagues ("Taken by Léa · 08:12"), so two people do not work on the same outage. Click your name to give it back. It disappears by itself an hour after the alert ends.
+
+**Coming up** (overview): the disks of servers with an agent that will be full within 60 days at the pace of the last 24 hours, the website certificates that expire within 30 days, and the virtualization storage above 80 %.
+
+**Brand and system**: each device sheet shows its brand and, when SNMP says it, its system ("Cisco · IOS", "Fortinet · FortiOS", "Synology · DSM"). It comes from the network card maker and from SNMP; nothing more is queried. You can search by brand.
+
+### Customize (New or Classic style)
+
+The palette button in the left rail opens **Customize**. Everything is saved in your browser: each colleague keeps their own settings, nothing to set on the server.
+
+- **Style**: *New* (depth, glow, the traffic moving on the map, the live NetCockpit mark) or *Classic* (the 1.2 look, exactly as it was).
+- **Visual effects**: off = no motion, no glow. Off by themselves when the computer asks for less motion. A second switch turns them off on the TV screen only, for a wall screen on a small PC.
+- **Accent color** (violet, blue, teal, rose, graphite), **theme** (dark, light, automatic) and **density** (roomy or compact).
+- **Your organization**: a name and a logo (200 KB at most) at the top of the screen.
+- **Your first name**, for "I'm on it".
+- **Overview cards**: hide the ones you do not use.
 
 If an orange box says "Networks seen but not declared yet", the cockpit met devices in a network that belongs to no building. Add it with the next step, or ignore it if it is not a building.
 

@@ -2,7 +2,15 @@
 
 ## Unreleased
 
+1.3, the redesign: a New style (the 1.2 look stays one click away as Classic), the traffic moving on the map, "I'm on it" on every alert, what is coming up, and the brand of each device.
+
 - Two sign-ins in the same second no longer share one session: signing out on one browser no longer signs out the other. Sessions opened before the update keep working until they expire.
+- **New style**: depth, glow and motion on every screen; the overview opens with one large card that says whether all is well, blocks that rise one after the other and numbers that count up on the first display; a light packet runs along each hop of the route to the Internet; the live dot and the green "OK" become NetCockpit's own violet mark (red and orange stay for problems). **Classic** keeps the 1.2 look exactly.
+- **Customize** (palette button in the left rail, saved in the browser): style, visual effects (also off by themselves when the computer asks for less motion, and separately on the TV screen), accent color (violet, blue, teal, rose, graphite), dark, light or automatic theme, roomy or compact, the name and logo of your organization at the top of the screen, and which overview cards to show.
+- **Traffic on the map**: the links of the topology and of the overview's mini map carry moving traffic, faster when the switch port is busier (SNMP); the switch port links show their throughput when zoomed in. **3D view**: the map tilted in perspective, for a wall screen.
+- **"I'm on it"** on each alert (overview and Alerts screen): your first name shows next to it for the whole team ("Taken by Léa · 08:12"); click it to give the alert back. Kept in `data/acks.json`, forgotten an hour after the alert ends. Read-only on the wall screen of a trusted network.
+- **Coming up** (overview): disks of servers with an agent that will be full within 60 days at the pace of the last 24 hours, website certificates that expire within 30 days, virtualization storage above 80 %.
+- **Brand and system** of each device on its sheet and in the inventory, searchable: from SNMP (sysDescr and the maker's number, sysObjectID) and the network card maker. Cisco, HPE Aruba, Fortinet, Palo Alto, Stormshield, Sophos, MikroTik, Ubiquiti, Juniper, Netgear, TP-Link, Synology, QNAP, printers, cameras, UPS and more.
 
 ## 1.2.2
 
