@@ -90,6 +90,46 @@
 
   // ================================================================ VUE D'ENSEMBLE
   let graphCache = { t: 0, site: null, d: null };
+  // « Ça va arriver » : one line per thing that will happen, with how sure it is
+  function upWhen(u) {
+    if (u.days == null) return fmt.pct(u.pct);
+    if (u.kind === "cert") return t("up.expIn", { n: Math.max(0, Math.round(u.days)) });
+    if (u.days < 1) return t("up.fullInH", { n: Math.max(1, Math.round(u.days * 24)) });
+    const a = Math.floor(u.days), b = Math.round(u.days_hi || u.days);
+    return b - u.days >= 1 ? t("up.fullRange", { a, b }) : t("up.fullIn", { n: Math.max(1, a) });
+  }
+  function upSub(u) {
+    if (u.kind === "cert") return esc(u.what || "");
+    if (u.kind === "datastore") return t("up.dsSub");
+    const rate = u.basis === "runaway" ? t("up.perHour", { v: fmt.bytes(u.per_hour) }) : t("up.perDay", { v: fmt.bytes(u.per_day) });
+    const why = t("up.why." + (u.basis || "trend"), { n: u.since });
+    return [why, rate, u.pct != null ? t("up.used", { pct: fmt.pct(u.pct) }) : ""].filter(Boolean).join(" · ");
+  }
+  // fullest moment of each day, then where it goes: dashed up to full, between the soonest and the latest date
+  function upSpark(u) {
+    const s = u.spark || [];
+    if (s.length < 2 || u.days == null) return "";
+    const W = 300, H = 40, n = s.length - 1, ahead = Math.min(Math.max(u.days_hi || u.days, u.days), 30);
+    const span = n + Math.max(ahead, 1), lo = Math.max(0, Math.min(...s) - 4);
+    const X = (d) => ((d / span) * W).toFixed(1), Y = (v) => (H - 3 - ((Math.min(v, 100) - lo) / (100 - lo)) * (H - 6)).toFixed(1);
+    const pts = s.map((v, i) => `${X(i)},${Y(v)}`).join(" ");
+    const soon = n + Math.min(u.days, 30);
+    return `<svg class="up-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <line class="full" x1="0" y1="${Y(100)}" x2="${W}" y2="${Y(100)}"/>
+      <polygon class="area" points="0,${H} ${pts} ${X(n)},${H}"/>
+      <polygon class="cone" points="${X(n)},${Y(s[n])} ${X(soon)},${Y(100)} ${X(n + ahead)},${Y(100)}"/>
+      <polyline class="past" points="${pts}"/>
+      <line class="next" x1="${X(n)}" y1="${Y(s[n])}" x2="${X(soon)}" y2="${Y(100)}"/>
+      <line class="now" x1="${X(n)}" y1="${Y(s[n])}" x2="${X(n)}" y2="${Y(s[n])}"/></svg>`;
+  }
+  function upItem(u) {
+    const name = u.kind === "disk" ? t("up.disk", { name: esc(u.name), what: esc(u.what || "") }) : u.kind === "cert" ? t("up.cert", { name: esc(u.name) }) : t("up.ds", { name: esc(u.name) });
+    const soon = u.days != null ? (u.days <= 7 ? "bad" : u.days <= 15 ? "warn" : "") : u.pct >= 90 ? "bad" : "warn";
+    return `<div class="up-item ${u.node ? "click" : ""}${u.kind === "disk" ? " is-disk" : ""}" ${u.node ? `data-node="${esc(u.node)}"` : ""}>
+      <div class="up-top"><b>${name}</b><span class="up-when ${soon}">${upWhen(u)}</span></div>
+      ${u.kind === "disk" ? upSpark(u) : u.pct != null ? bar(u.pct, 80, 90) : ""}<small class="muted">${upSub(u)}</small></div>`;
+  }
+
   const cardIn = (k, cls) => `data-card="${k}" class="${cls}${typeof Look !== "undefined" && Look.hidden(k) ? " off" : ""}"`;
   App.register("overview", {
     async render(el, first) {
@@ -155,14 +195,7 @@
         : `<div class="notice">${t("ov.noAgent")}</div>`;
       const mutedLine = d.muted_count ? `<div class="muted-line">${icon("bellOff")}${t("mute.list", { n: d.muted_count })} <a href="#/alerts">${t("mute.see")}</a></div>` : "";
       const alerts = (d.alerts.length ? `<div class="alist">${d.alerts.slice(0, 7).map((a) => alertItem(a)).join("")}</div>` : calm(t("ov.noProblem"))) + mutedLine;
-      const upc = (d.upcoming || []).length ? `<div class="up-list">${d.upcoming.map((u) => {
-        const name = u.kind === "disk" ? t("up.disk", { name: esc(u.name), what: esc(u.what || "") }) : u.kind === "cert" ? t("up.cert", { name: esc(u.name) }) : t("up.ds", { name: esc(u.name) });
-        const when = u.days != null ? t(u.kind === "cert" ? "up.expIn" : "up.fullIn", { n: Math.max(0, Math.round(u.days)) }) : fmt.pct(u.pct);
-        const sub = u.kind === "disk" ? (u.pct != null ? t("up.diskSub", { pct: fmt.pct(u.pct) }) : t("up.pace")) : u.kind === "cert" ? esc(u.what || "") : t("up.dsSub");
-        const soon = u.days != null ? (u.days <= 7 ? "bad" : u.days <= 15 ? "warn" : "") : u.pct >= 90 ? "bad" : "warn";
-        return `<div class="up-item ${u.node ? "click" : ""}" ${u.node ? `data-node="${esc(u.node)}"` : ""}><div class="up-top"><b>${name}</b><span class="up-when ${soon}">${when}</span></div>
-          ${u.pct != null ? bar(u.pct, 80, 90) : ""}<small class="muted">${sub}</small></div>`;
-      }).join("")}</div>` : `<div class="muted">${t("up.none")}</div>`;
+      const upc = (d.upcoming || []).length ? `<div class="up-list">${d.upcoming.map(upItem).join("")}</div>` : `<div class="muted">${t("up.none")}</div>`;
       const news = d.new_devices.length ? `<div class="alist">${d.new_devices.slice(0, 6).map((n) => `<div class="aitem" data-node="${esc(n.id)}"><span class="sev" style="background:var(--info)"></span><div><b>${esc(n.name)}</b><div class="meta"><span class="mono">${esc(n.ip)}</span><span>${esc(roleLabel(n))}</span><span>${esc(n.site || "")}</span></div></div><span></span></div>`).join("")}</div>`
         : `<div class="muted">${t("ov.noNew")}</div>`;
       const svc = d.services.length ? d.services.map((x) => `<div class="meter" style="grid-template-columns:1fr auto auto"><span>${lamp(x.up === 1 ? "up" : x.up === 0 ? "down" : "unknown")} ${esc(x.name)}</span>

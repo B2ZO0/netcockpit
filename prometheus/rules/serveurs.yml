@@ -28,10 +28,21 @@ groups:
         annotations:
           summary: "Disque {{ $labels.mountpoint }} plein à {{ $value | printf \"%.0f\" }} % sur {{ $labels.instance }}"
 
+      # Plein dans moins de 24 h au rythme des 6 dernières heures, et pas une tâche qui revient chaque nuit :
+      #  - plus plein qu'à n'importe quel moment des 2 jours d'avant (une sauvegarde de nuit retombe au même niveau) ;
+      #  - et il a pris plus de deux fois plus que sur les mêmes 6 heures hier (une tâche de chaque nuit prend autant),
+      #    ou la tendance des 24 dernières heures le voit plein aussi (un disque qui se remplit régulièrement).
+      # Simulé sur des sauvegardes de nuit : 0 fausse alerte, contre une presque chaque nuit avec la prévision seule.
       - alert: DisqueSeraPleinSous24h
         expr: |
           predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs|fuse.*"}[6h], 24 * 3600) < 0
           and node_filesystem_avail_bytes / node_filesystem_size_bytes < 0.3
+          and (node_filesystem_avail_bytes - min_over_time(node_filesystem_avail_bytes[2d] offset 1d)) < 0
+          and (
+                (node_filesystem_avail_bytes offset 6h - node_filesystem_avail_bytes)
+                  > 2 * clamp_min(node_filesystem_avail_bytes offset 30h - node_filesystem_avail_bytes offset 1d, 0)
+              or predict_linear(node_filesystem_avail_bytes[1d], 24 * 3600) < 0
+          )
         for: 30m
         labels:
           severity: warning

@@ -209,6 +209,7 @@ MET = {a[0]: {"cpu": round(random.uniform(4, 60), 1), "mem": round(random.unifor
 for m in MET.values(): m["net_in"] = round(random.uniform(0.2, 40) * 1e6); m["net_out"] = round(random.uniform(0.1, 15) * 1e6)
 MET["FILESRV01"]["net_out"] = 312e6; MET["BACKUP01"]["net_in"] = 284e6
 MET["FILESRV01"]["disk"] = 93.4; MET["RDS01"]["cpu"] = 87.2; MET["SQL01"]["mem"] = 91.5
+MET["BACKUP01"]["disk"] = 79.2; MET["SQL01"]["disk"] = 69.0; MET["APPSRV01"]["disk"] = 67.0
 NOW = time.time()
 ago = lambda minutes: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - minutes * 60))
 AM = [
@@ -238,13 +239,36 @@ def series(base, amp, start, end, step):
         out.append([t, str(round(max(0, base + amp * math.sin(t / 3600) + random.uniform(-amp / 3, amp / 3)), 3))]); t += step
     return out
 
+# « Ça va arriver » : 14 days of free space, hourly, the way real disks behave.
+# Only three of them really fill up; the others look scary on a straight line and must get no date.
+TB = 1e12
+def _vol(i, ip, o): return ["C:", "D:"] if o == "windows" else ["/", "/var"]
+DISK_SIZE = {("FILESRV01", "D:"): 4 * TB, ("BACKUP01", "D:"): 8 * TB, ("SQL01", "D:"): 1 * TB}
+def used_at(inst, vol, t):
+    """% used at time t (seconds)."""
+    d = (NOW - t) / 86400                      # days before now
+    hod = time.localtime(t).tm_hour
+    r = random.Random(f"{inst}{vol}{int(t // 3600)}")
+    jitter = r.uniform(-0.12, 0.12)
+    if (inst, vol) == ("FILESRV01", "D:"):     # file share: a little fuller every day, a bit faster lately
+        return MET[inst]["disk"] - (1.3 * d if d < 3 else 3.9 + 1.05 * (d - 3)) + jitter
+    if (inst, vol) == ("BACKUP01", "D:"):      # nightly backup from 01:00 to 04:00, the old copy deleted after; grows 0.9 %/day
+        base = 79.2 - 0.9 * d
+        return base + (7.5 * (hod - 0) / 3 if 1 <= hod < 4 else 0) + jitter
+    if (inst, vol) == ("SQL01", "D:"):         # flat for 10 days, then a new job writes 3.5 % a day
+        return 55.0 + (3.5 * (4 - d) if d < 4 else 0) + jitter
+    if (inst, vol) == ("web01", "/var"):       # logs: 2 % a day, rotated every Sunday night
+        return 48.0 + 2.0 * ((t / 86400 + 3) % 7) + jitter
+    if (inst, vol) == ("APPSRV01", "D:"):      # someone copied 150 GB three days ago
+        return 52.0 + (15.0 if d < 3 else 0) + jitter
+    if vol in ("C:", "/"):
+        return 61.2 + jitter
+    return MET.get(inst, {}).get("disk", 40.0) + r.uniform(-0.8, 0.8)
+
 def prom_query(q):
-    # morning briefing: a disk that fills up this week (the certificate of the intranet expires in 9 days: not this week)
-    if "deriv(" in q and "[2d]" in q: return vec([({"instance": "BACKUP01", "volume": "E:"}, 4.6)])
-    if "deriv(" in q:     # « Ça va arriver » : jours avant qu'un disque soit plein, à la vitesse des dernières 24 h
-        return vec([({"instance": "BACKUP01", "volume": "E:"}, 4.6), ({"instance": "FILESRV01", "volume": "D:"}, 8.6), ({"instance": "SQL01", "volume": "E:"}, 41.0)][:2])
-    if "windows_logical_disk_size_bytes{volume" in q and "max by" not in q:
-        return vec([({"instance": "BACKUP01", "volume": "E:"}, 88.1), ({"instance": "FILESRV01", "volume": "D:"}, 93.4)])
+    if "node_filesystem_size_bytes{" in q and "windows_logical_disk_size_bytes{" in q:
+        return vec([({"instance": i, ("volume" if o == "windows" else "mountpoint"): v}, DISK_SIZE.get((i, v), 500e9))
+                    for i, ip, o in AGENTS for v in _vol(i, ip, o)])
     if q.startswith("(probe_ssl_earliest_cert_expiry") and "instance=" not in q: return vec([])
     icmp_ips = [t["targets"][0] for t in targets("icmp")]
     tcp_t = [t["targets"][0] for t in targets("tcp")]
@@ -297,6 +321,14 @@ def prom_query(q):
     return vec([])
 
 def prom_range(q, start, end, step):
+    if "node_filesystem_avail_bytes{" in q and "windows_logical_disk_free_bytes{" in q:
+        rows = []
+        for i, ip, o in AGENTS:
+            for v in _vol(i, ip, o):
+                size = DISK_SIZE.get((i, v), 500e9)
+                pts = [[t, str(round(size * (1 - min(used_at(i, v, t), 100) / 100)))] for t in range(int(start), int(end) + 1, int(step))]
+                rows.append(({"instance": i, ("volume" if o == "windows" else "mountpoint"): v}, pts))
+        return mat(rows)
     if q.startswith("ALERTS{"):   # morning briefing: what went down overnight and came back
         def ep(labels, *spans):
             return (dict(labels, alertstate="firing"), [[t, "1"] for a, b in spans for t in range(int(NOW - a * 60), int(NOW - b * 60) + 1, int(step))])

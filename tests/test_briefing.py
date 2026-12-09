@@ -71,7 +71,7 @@ class Fake(BaseHTTPRequestHandler):
         if u.path == "/api/v1/query_range":
             return self._j({"status": "success", "data": {"resultType": "matrix", "result": Fake.alerts_series}})
         if u.path == "/api/v1/query":
-            rows = Fake.disks if "deriv(" in q["query"] else Fake.certs if "cert_expiry" in q["query"] else []
+            rows = Fake.certs if "cert_expiry" in q["query"] else []
             return self._j({"status": "success", "data": {"resultType": "vector",
                                                           "result": [{"metric": m, "value": [NOW, str(v)]} for m, v in rows]}})
         if u.path == "/api/v2/status":
@@ -84,6 +84,13 @@ class Fake(BaseHTTPRequestHandler):
             Fake.posted.append(body)
             return self._j({})
         self._j({}, 404)
+
+
+class FakeForecast:
+    """The disk forecast (forecast.py) as the briefing sees it: Fake.disks = [(labels, days) or (labels, days, hi)]."""
+    def get(self, wait=False):
+        return [{"instance": m.get("instance"), "volume": m.get("volume") or m.get("mountpoint"),
+                 "lo": d[0], "hi": d[-1]} for m, *d in Fake.disks]
 
 
 def series(labels, start, end, step=60):
@@ -99,11 +106,13 @@ class BriefingCase(unittest.TestCase):
         url = f"http://127.0.0.1:{cls.srv.server_address[1]}"
         cls.saved = (C.PROM_URL, C.ALERTMANAGER_URL)
         C.PROM_URL = C.ALERTMANAGER_URL = url
+        B.FORECAST = FakeForecast()
 
     @classmethod
     def tearDownClass(cls):
         cls.srv.shutdown()
         C.PROM_URL, C.ALERTMANAGER_URL = cls.saved
+        B.FORECAST = None
 
     def setUp(self):
         Fake.alerts_series, Fake.disks, Fake.certs, Fake.posted, Fake.queries = [], [], [], [], []
@@ -239,6 +248,12 @@ class Content(BriefingCase):
         self.assertIn("💾 Disk full within 7 days (1)\n• web01 / · full in less than a day", body)
         for word in ("came back", "New device", "Certificate", "Nothing else"):
             self.assertNotIn(word, body)
+
+    def test_a_disk_date_is_a_range_when_unsure_and_later_ones_wait(self):
+        Fake.disks = [({"instance": "FILESRV01", "volume": "D:"}, 3.2, 5.4), ({"instance": "SQL01", "volume": "E:"}, 12, 15)]
+        _, body = self.brief().build(NOW, "fr")
+        self.assertIn("💾 Disque plein d'ici 7 jours (1)\n• FILESRV01 D: · plein dans 3 à 5 jours", body)
+        self.assertNotIn("SQL01", body)
 
     def test_long_lists_stay_short(self):
         self.devices = {f"10.10.1.{i}": {"vendor": "Dell Inc.", "new_since": NOW - 60 * i} for i in range(1, 40)}

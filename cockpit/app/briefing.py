@@ -21,8 +21,7 @@ LATE = 2 * 3600                  # cockpit arrêté à l'heure du brief : il par
 MAX_ITEMS = 6                    # par rubrique, puis « + N autres »
 MAX_CHARS = 3500                 # Telegram et Discord : 4096 caractères au plus
 SOON_DAYS = 7
-FS = 'fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs|fuse.*"'
-WIN = 'volume!~"HarddiskVolume.*"'
+FORECAST = None        # forecast.Forecasts, set by main
 # Labels qui désignent ce qui est touché : une alerte en cours (Alertmanager) et sa série ALERTS (Prometheus) se reconnaissent par eux
 ID_LABELS = ("alertname", "name", "vm", "host", "entity", "datastore", "instance", "node", "job", "mountpoint", "volume", "ifName", "alarm")
 
@@ -126,6 +125,7 @@ T = {
         "since": "depuis {t}",
         "times": "{n} fois, {d} en tout",
         "disk_in": ("plein dans moins d'un jour", "plein dans environ {n} jour", "plein dans environ {n} jours"),
+        "disk_range": "plein dans {a} à {b} jours",
         "cert_in": ("a expiré", "expire aujourd'hui", "expire dans {n} jour", "expire dans {n} jours"),
         "yesterday": "hier", "today": "aujourd'hui",
         "open": "Le détail : {url}",
@@ -148,6 +148,7 @@ T = {
         "since": "since {t}",
         "times": "{n} times, {d} in all",
         "disk_in": ("full in less than a day", "full in about {n} day", "full in about {n} days"),
+        "disk_range": "full in {a} to {b} days",
         "cert_in": ("expired", "expires today", "expires in {n} day", "expires in {n} days"),
         "yesterday": "yesterday", "today": "today",
         "open": "Details: {url}",
@@ -288,11 +289,9 @@ def gather(alerts, devices, since, now):
            for ip, d in (devices or {}).items() if d.get("new_since") and since <= d["new_since"] <= now]
     new.sort(key=lambda x: x["t"])
 
-    lin = f"node_filesystem_avail_bytes{{{FS}}}"
-    win = f"windows_logical_disk_free_bytes{{{WIN}}}"
-    q = (f"(({lin} / -deriv({lin}[2d]) / 86400 < {SOON_DAYS} > 0) and ({lin} / node_filesystem_size_bytes{{{FS}}} < 0.3))"
-         f" or (({win} / -deriv({win}[2d]) / 86400 < {SOON_DAYS} > 0) and ({win} / windows_logical_disk_size_bytes{{{WIN}}} < 0.3))")
-    disks = sorted(({"labels": r["metric"], "days": float(r["value"][1])} for r in SRC.prom(q) or []), key=lambda x: x["days"])
+    # disks: the same forecast as « Coming up » (forecast.py), only a date that can be trusted
+    disks = [{"labels": {"instance": f["instance"], "volume": f["volume"]}, "days": f["lo"], "hi": f["hi"]}
+             for f in (FORECAST.get(wait=True) if FORECAST else []) if f["lo"] <= SOON_DAYS]
 
     q = f'(probe_ssl_earliest_cert_expiry{{job="blackbox_http"}} - time()) / 86400 < {SOON_DAYS}'
     certs = sorted(({"labels": r["metric"], "days": float(r["value"][1])} for r in SRC.prom(q) or []), key=lambda x: x["days"])
@@ -345,10 +344,14 @@ def compose(data, lg="fr", url=""):
 
     items = []
     for d in data["disks"]:
-        lab, days = d["labels"], int(d["days"])
+        lab, days, hi = d["labels"], int(d["days"]), d.get("hi") or d["days"]
         what = " ".join(x for x in (lab.get("instance"), lab.get("mountpoint") or lab.get("volume")) if x)
         forms = L["disk_in"]
-        items.append(f"• {what} · " + (forms[0] if days < 1 else (forms[1] if days == 1 else forms[2]).format(n=days)))
+        if days >= 1 and hi - d["days"] >= 1:              # not sure to the day: say so
+            txt = L["disk_range"].format(a=days, b=int(round(hi)))
+        else:
+            txt = forms[0] if days < 1 else (forms[1] if days == 1 else forms[2]).format(n=days)
+        items.append(f"• {what} · {txt}")
     section("disk", items)
 
     items = []
