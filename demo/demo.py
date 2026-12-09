@@ -240,8 +240,12 @@ def series(base, amp, start, end, step):
 
 def prom_query(q):
     # morning briefing: a disk that fills up this week (the certificate of the intranet expires in 9 days: not this week)
-    if "deriv(" in q: return vec([({"instance": "BACKUP01", "volume": "E:"}, 4.6)])
-    if q.startswith("(probe_ssl_earliest_cert_expiry"): return vec([])
+    if "deriv(" in q and "[2d]" in q: return vec([({"instance": "BACKUP01", "volume": "E:"}, 4.6)])
+    if "deriv(" in q:     # « Ça va arriver » : jours avant qu'un disque soit plein, à la vitesse des dernières 24 h
+        return vec([({"instance": "BACKUP01", "volume": "E:"}, 4.6), ({"instance": "FILESRV01", "volume": "D:"}, 8.6), ({"instance": "SQL01", "volume": "E:"}, 41.0)][:2])
+    if "windows_logical_disk_size_bytes{volume" in q and "max by" not in q:
+        return vec([({"instance": "BACKUP01", "volume": "E:"}, 88.1), ({"instance": "FILESRV01", "volume": "D:"}, 93.4)])
+    if q.startswith("(probe_ssl_earliest_cert_expiry") and "instance=" not in q: return vec([])
     icmp_ips = [t["targets"][0] for t in targets("icmp")]
     tcp_t = [t["targets"][0] for t in targets("tcp")]
     def up_ip(ip): return 0 if ip in ABSENT or ip in DOWN else 1

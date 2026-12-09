@@ -417,5 +417,5 @@ const App = (() => {
 
   return { words, allSites, guideUrl, ICONS, COLORS, LABELS, icon, roleIcon, roleLabel, nm, iconUri, svg, esc, $, $$, fmt, bar, meter, lamp, segBar, spark, areaChart, md,
     statusBadge, sevBadge, pctColor, api, post, register, state, store, setFeatures, setAlertCount, openNode, closeDrawer, hydrateIcons,
-    aiBox, onRestyle, toast, init, restyle, setTheme };
+    aiBox, onRestyle, toast, init, restyle, setTheme, refresh };
 })();

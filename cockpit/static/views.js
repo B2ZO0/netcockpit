@@ -7,13 +7,48 @@
 
   function bindNodes(root) { $$("[data-node]", root).forEach((el) => el.addEventListener("click", (e) => { e.stopPropagation(); App.openNode(el.dataset.node); })); }
 
-  function alertItem(a, withDesc) {
+  // « Je m'en occupe » : le bouton, ou qui l'a pris (on peut le rendre). Sur l'écran télé : seulement qui l'a pris.
+  function ackHtml(a, act) {
+    if (a.ack) {
+      const who = `<span class="ack-av">${esc((a.ack.by || "?").charAt(0).toUpperCase())}</span>${t("ack.by", { by: esc(a.ack.by), t: fmt.time(a.ack.at) })}`;
+      return act ? `<button type="button" class="ack-chip" data-unack="${esc(a.id)}" title="${esc(t("ack.release"))}">${who}</button>` : `<span class="ack-chip">${who}</span>`;
+    }
+    return act && a.id ? `<button type="button" class="ack-btn" data-ack="${esc(a.id)}">${icon("hand")}${t("ack.take")}</button>` : "";
+  }
+  function alertItem(a, withDesc, act = true) {
     return `<div class="aitem" ${a.node ? `data-node="${esc(a.node)}"` : ""}><span class="sev" style="background:${sevVar(a.severity)}"></span>
       <div><b>${esc(a.summary || a.name)}</b><div class="meta">${sevBadge(a.severity)}${a.node_name ? `<span>${esc(a.node_name)}${a.node_ip ? ` <span class="mono">${esc(a.node_ip)}</span>` : ""}</span>` : ""}
       ${a.site ? `<span>${esc(a.site)}</span>` : ""}<span class="badge b-src">${esc(a.source)}</span></div>
       ${withDesc && a.description ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(a.description)}</div>` : ""}</div>
-      <div class="when">${a.since ? fmt.ago(a.since) : ""}</div></div>`;
+      <div class="when">${a.since ? fmt.ago(a.since) : ""}${ackHtml(a, act)}</div></div>`;
   }
+  function askName(done) {
+    const body = $("#modal-body");
+    body.innerHTML = `<h2>${t("ack.who")}</h2><p class="muted">${t("ack.whoSub")}</p>
+      <form id="ack-form" class="ack-form"><label><span class="muted">${t("lk.me")}</span><input id="ack-name" maxlength="30" autocomplete="given-name" required></label>
+      <button type="submit" class="ai">${t("ack.take")}</button></form>`;
+    $("#modal").classList.remove("hidden"); $("#ack-name").focus();
+    $("#ack-form").addEventListener("submit", (e) => {
+      e.preventDefault(); const v = $("#ack-name").value.trim(); if (!v) return;
+      Look.set({ me: v }); $("#modal").classList.add("hidden"); done(v);
+    });
+  }
+  async function ack(id, release) {
+    const send = async (by) => {
+      try { await App.post("api/ack", release ? { id, release: true } : { id, by }); App.toast(t(release ? "ack.released" : "ack.done")); }
+      catch (e) { App.toast(t(e.status === 401 || e.status === 403 ? "ack.readonly" : "ack.failed")); }
+      App.refresh && App.refresh(false);
+    };
+    if (release) return send();
+    const me = typeof Look !== "undefined" ? Look.get().me : "";
+    if (me) send(me); else askName(send);
+  }
+  // un seul écouteur pour tous les écrans : boutons « Je m'en occupe » et « rendre »
+  document.getElementById("view").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-ack], [data-unack]"); if (!b) return;
+    e.stopPropagation(); e.preventDefault();
+    ack(b.dataset.ack || b.dataset.unack, !!b.dataset.unack);
+  }, true);
   const calm = (txt) => `<div class="calm">${icon("check")}<b>${txt}</b></div>`;
 
   // ================================================================ VUE D'ENSEMBLE
@@ -82,6 +117,14 @@
         `<tr class="row" data-node="${esc(x.id)}"><td><div class="namecell">${lamp(x.status)}<b>${esc(x.name)}</b></div></td>${cell(x.cpu, 75, 90)}${cell(x.mem, 85, 95)}${cell(x.disk, 80, 90)}</tr>`).join("")}</tbody></table>`
         : `<div class="notice">${t("ov.noAgent")}</div>`;
       const alerts = d.alerts.length ? `<div class="alist">${d.alerts.slice(0, 7).map((a) => alertItem(a)).join("")}</div>` : calm(t("ov.noProblem"));
+      const upc = (d.upcoming || []).length ? `<div class="up-list">${d.upcoming.map((u) => {
+        const name = u.kind === "disk" ? t("up.disk", { name: esc(u.name), what: esc(u.what || "") }) : u.kind === "cert" ? t("up.cert", { name: esc(u.name) }) : t("up.ds", { name: esc(u.name) });
+        const when = u.days != null ? t(u.kind === "cert" ? "up.expIn" : "up.fullIn", { n: Math.max(0, Math.round(u.days)) }) : fmt.pct(u.pct);
+        const sub = u.kind === "disk" ? (u.pct != null ? t("up.diskSub", { pct: fmt.pct(u.pct) }) : t("up.pace")) : u.kind === "cert" ? esc(u.what || "") : t("up.dsSub");
+        const soon = u.days != null ? (u.days <= 7 ? "bad" : u.days <= 15 ? "warn" : "") : u.pct >= 90 ? "bad" : "warn";
+        return `<div class="up-item ${u.node ? "click" : ""}" ${u.node ? `data-node="${esc(u.node)}"` : ""}><div class="up-top"><b>${name}</b><span class="up-when ${soon}">${when}</span></div>
+          ${u.pct != null ? bar(u.pct, 80, 90) : ""}<small class="muted">${sub}</small></div>`;
+      }).join("")}</div>` : `<div class="muted">${t("up.none")}</div>`;
       const news = d.new_devices.length ? `<div class="alist">${d.new_devices.slice(0, 6).map((n) => `<div class="aitem" data-node="${esc(n.id)}"><span class="sev" style="background:var(--info)"></span><div><b>${esc(n.name)}</b><div class="meta"><span class="mono">${esc(n.ip)}</span><span>${esc(roleLabel(n))}</span><span>${esc(n.site || "")}</span></div></div><span></span></div>`).join("")}</div>`
         : `<div class="muted">${t("ov.noNew")}</div>`;
       const svc = d.services.length ? d.services.map((x) => `<div class="meter" style="grid-template-columns:1fr auto auto"><span>${lamp(x.up === 1 ? "up" : x.up === 0 ? "down" : "unknown")} ${esc(x.name)}</span>
@@ -104,6 +147,7 @@
         <div class="grid g-main mt">
           <div class="stack">
             <div ${cardIn("problems", "panel")}><h2>${t("ov.problemsTitle")}<span class="right"><a href="#/alerts">${t("ov.seeAll")}</a></span></h2>${alerts}</div>
+            <div ${cardIn("upcoming", "panel")}><h2>${icon("trend")}${t("up.title")}<span class="hint">${t("up.hint")}</span></h2>${upc}</div>
             <div ${cardIn("busiest", "panel")}><h2>${t("ov.busiest")}<span class="right"><a href="#/inventory">${t("ov.inventory")}</a></span></h2>${srvHtml}</div>
           </div>
           <div class="stack">
@@ -145,7 +189,7 @@
   const tvBar = (v, warn, bad) => `<div class="tv-bar"><span style="width:${Math.max(0, Math.min(100, v || 0))}%;background:${v == null ? "var(--line2)" : v >= bad ? "var(--down)" : v >= warn ? "var(--warning)" : "var(--up)"}"></span></div>`;
 
   // A list of alerts as long as the screen allows: tvFit hides what does not fit and counts it in the last line.
-  const tvList = (alerts, max) => `<div class="alist tv-alerts">${alerts.slice(0, max).map((a) => alertItem(a)).join("")}</div><div class="muted tv-more" data-total="${alerts.length}">${alerts.length > 1 ? t("tv.more", { n: alerts.length }) : ""}</div>`;
+  const tvList = (alerts, max) => `<div class="alist tv-alerts">${alerts.slice(0, max).map((a) => alertItem(a, false, false)).join("")}</div><div class="muted tv-more" data-total="${alerts.length}">${alerts.length > 1 ? t("tv.more", { n: alerts.length }) : ""}</div>`;
 
   function tvFit(root) {
     root.querySelectorAll(".tv-fit").forEach((box) => {
