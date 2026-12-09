@@ -136,6 +136,13 @@ DISK = ('max by (instance) ((1 - node_filesystem_avail_bytes{fstype!~"tmpfs|over
         ' / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs|fuse.*"}) * 100)'
         ' or max by (instance) ((1 - windows_logical_disk_free_bytes{volume!~"HarddiskVolume.*"}'
         ' / windows_logical_disk_size_bytes{volume!~"HarddiskVolume.*"}) * 100)')
+# Disques qui se remplissent : jours avant d'être pleins à la vitesse des 24 dernières heures (seulement ceux qui se remplissent)
+_LIN = 'fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs|fuse.*", mountpoint!~"/boot.*|/run.*|/snap.*"'
+_WIN = 'volume!~"HarddiskVolume.*"'
+DISK_FILL = (f'(node_filesystem_avail_bytes{{{_LIN}}} / -deriv(node_filesystem_avail_bytes{{{_LIN}}}[1d]) / 86400 > 0 < 60)'
+             f' or (windows_logical_disk_free_bytes{{{_WIN}}} / -deriv(windows_logical_disk_free_bytes{{{_WIN}}}[1d]) / 86400 > 0 < 60)')
+DISK_USED = (f'((1 - node_filesystem_avail_bytes{{{_LIN}}} / node_filesystem_size_bytes{{{_LIN}}}) * 100)'
+             f' or ((1 - windows_logical_disk_free_bytes{{{_WIN}}} / windows_logical_disk_size_bytes{{{_WIN}}}) * 100)')
 UPTIME = 'max by (instance) (time() - (node_boot_time_seconds or windows_system_boot_time_timestamp_seconds))'
 # Débit réseau des serveurs avec agent, en bits par seconde (cartes physiques : sans loopback, Docker, ponts ni tunnels)
 NET_IN = ('(sum by (instance) (rate(node_network_receive_bytes_total{device!~"lo|docker.*|veth.*|br-.*|virbr.*|cni.*|flannel.*"}[5m])) * 8)'

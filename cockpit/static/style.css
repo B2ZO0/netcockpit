@@ -652,3 +652,28 @@ body.conn-lost .tv-lost { display: block; }
 #topo.tilt { transform: perspective(1500px) rotateX(48deg) rotateZ(-8deg) scale(1.12); cursor: zoom-out;
   box-shadow: 0 60px 120px -40px color-mix(in srgb, var(--violet) 45%, transparent); border-radius: 24px; }
 .floating button.on { border-color: var(--violet); color: var(--violet); }
+
+/* ---------- « Je m'en occupe » */
+.aitem .when { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.ack-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 12px; border-radius: 999px; background: transparent; border: 1px solid var(--line2); color: var(--text); white-space: nowrap; }
+.ack-btn i[data-icon] { width: 14px; height: 14px; }
+.ack-btn:hover { border-color: var(--violet); color: var(--violet); }
+.ack-chip { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px 3px 3px; font-size: 12px; border-radius: 999px; border: 0;
+  background: color-mix(in srgb, var(--violet) 16%, transparent); color: var(--text); white-space: nowrap; }
+button.ack-chip:hover { background: color-mix(in srgb, var(--violet) 26%, transparent); }
+.ack-av { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--violet); color: #fff; }
+.ack-form { display: flex; gap: 10px; align-items: flex-end; margin-top: 14px; flex-wrap: wrap; }
+.ack-form label { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 200px; }
+.ack-form input { background: var(--sunken); border: 1px solid var(--line2); color: var(--text); border-radius: 8px; padding: 9px 11px; font: inherit; }
+.tv .ack-chip { font-size: clamp(12px, .95vw, 16px); }
+
+/* ---------- « Ça va arriver » */
+.panel > h2 > i[data-icon] { width: 16px; height: 16px; color: var(--violet); align-self: center; }
+.up-list { display: flex; flex-direction: column; gap: 12px; }
+.up-item { display: flex; flex-direction: column; gap: 5px; }
+.up-item.click { cursor: pointer; }
+.up-item.click:hover b { color: var(--violet); }
+.up-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.up-when { font-weight: 700; white-space: nowrap; color: var(--violet); }
+.up-when.warn { color: var(--warning); } .up-when.bad { color: var(--down); }
+.up-item small { font-size: 12px; }

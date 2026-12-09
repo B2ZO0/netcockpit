@@ -18,6 +18,7 @@
     if (v && typeof v === "object") { const o = {}; for (const k in v) o[k] = shift(v[k], off, lo, hi); return o; }
     return v;
   }
+  const ACKS = {};
   const json = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: { "content-type": "application/json" } });
 
   window.fetch = async function (input, opts) {
@@ -28,6 +29,11 @@
     const name = u.pathname.slice(i + 5);
     if (name === "rescan") return json({ ok: true }, 202);
     if (name === "briefing/send") return json({ ok: true });   // nothing is sent from the online demo
+    if (name === "ack") {   // "I'm on it": kept in this tab only
+      let b = {}; try { b = JSON.parse((opts && opts.body) || "{}"); } catch (e) { /* ignore */ }
+      if (b.release) delete ACKS[b.id]; else if (b.id && b.by) ACKS[b.id] = { by: String(b.by).slice(0, 30), at: Math.floor(Date.now() / 1000) };
+      return json({ ok: true });
+    }
     let lang = "", bodyId = "";
     if (opts && opts.body) { try { const b = JSON.parse(opts.body); lang = b.lang || ""; bodyId = b.id || ""; } catch (e) { /* ignore */ } }
     const site = name.startsWith("ai/") ? "" : (u.searchParams.get("site") || "");
@@ -37,7 +43,9 @@
     if (!r.ok) return json({ error: "not in the online demo" }, 404);
     const snap = meta.snapshot || 0;
     const off = snap ? Date.now() / 1000 - snap : 0;
-    return json(shift(await r.json(), off, snap - 40 * 86400, snap + 2 * 86400));
+    const out = shift(await r.json(), off, snap - 40 * 86400, snap + 2 * 86400);
+    if (out && Array.isArray(out.alerts)) out.alerts = out.alerts.map((a) => (ACKS[a.id] ? Object.assign({}, a, { ack: ACKS[a.id] }) : a));
+    return json(out);
   };
 
   // banner: this is a demo, here is how to install it

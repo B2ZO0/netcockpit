@@ -135,12 +135,33 @@ class Server(unittest.TestCase):
         self.assertEqual(call("/api/logout", cookie)[0], 200)
         self.assertEqual(call("/api/rescan", cookie)[0], 401)
 
+    def test_ack_needs_an_id_and_a_name_then_can_be_given_back(self):
+        def call(path, cookie=None, body=b"{}"):
+            req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=body, method="POST",
+                                         headers={"Content-Type": "application/json", **({"Cookie": cookie} if cookie else {})})
+            try:
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.status, r.headers.get("Set-Cookie", "")
+            except urllib.error.HTTPError as e:
+                return e.code, ""
+        import tempfile
+        import acks
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(self.main, "ACKS", acks.Acks(Path(d) / "acks.json")):
+            self.assertEqual(call("/api/ack", body=json.dumps({"id": "a1", "by": "Léa"}).encode())[0], 401)
+            cookie = call("/api/login", body=json.dumps({"password": "s3cret"}).encode())[1].split(";", 1)[0]
+            self.assertEqual(call("/api/ack", cookie, json.dumps({"id": "a1", "by": ""}).encode())[0], 400)
+            self.assertEqual(call("/api/ack", cookie, json.dumps({"id": ["a1"], "by": "Léa"}).encode())[0], 400)
+            self.assertEqual(call("/api/ack", cookie, json.dumps({"id": "a1", "by": "Léa"}).encode())[0], 200)
+            self.assertEqual(self.main.ACKS.annotate([{"id": "a1"}])[0]["ack"]["by"], "Léa")
+            self.assertEqual(call("/api/ack", cookie, json.dumps({"id": "a1", "release": True}).encode())[0], 200)
+            self.assertNotIn("ack", self.main.ACKS.annotate([{"id": "a1"}])[0])
+
     def test_trusted_wall_screen_reads_but_does_not_act(self):
         old = self.auth.TRUSTED
         self.auth.TRUSTED = self.auth._networks("127.0.0.1/32")
         try:
             self.assertTrue(self.raw(b"GET /api/features HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").startswith("HTTP/1.0 200"))
-            for path in ("/api/rescan", "/api/ai/summary", "/api/ai/explain"):
+            for path in ("/api/rescan", "/api/ai/summary", "/api/ai/explain", "/api/ack"):
                 reply = self.raw(f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\n\r\n{{}}".encode())
                 self.assertTrue(reply.startswith("HTTP/1.0 401"), f"{path}: {reply[:40]}")
         finally:
