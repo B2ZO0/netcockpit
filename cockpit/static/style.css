@@ -760,3 +760,75 @@ button.ack-chip:hover { background: color-mix(in srgb, var(--violet) 26%, transp
 [data-style="new"] #drawer { animation-timing-function: cubic-bezier(.2, .9, .25, 1.12); }
 [data-style="new"] .modal-box { animation-timing-function: cubic-bezier(.2, .9, .25, 1.15); }
 @media (max-width: 760px) { [data-style="new"] .title h1 { font-size: 17px; } }
+
+/* ---------- liquide et verre (style Nouveau, effets actifs) : liquid.js */
+@property --lq-r { syntax: "<length-percentage>"; inherits: false; initial-value: 0%; }
+#lq-open { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; pointer-events: none; background: var(--bg);
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent var(--lq-r), #000 calc(var(--lq-r) + 1px)); mask: radial-gradient(circle at 50% 50%, transparent var(--lq-r), #000 calc(var(--lq-r) + 1px)); }
+#lq-open.out { animation: lq-hole .7s cubic-bezier(.6, 0, .2, 1) forwards; }
+@keyframes lq-hole { to { --lq-r: 150%; } }
+#lq-open svg { width: min(62vmin, 560px); height: auto; overflow: visible; }
+[data-style="new"] #view.enter-wait > * { opacity: 0; }
+#lq-open .lq-drop { fill: var(--violet); transform-box: fill-box; transform-origin: center; animation: lq-merge .78s cubic-bezier(.55, 0, .15, 1) both; }
+#lq-open .lq-drop:nth-child(2n) { fill: var(--magenta); }
+#lq-open .lq-core { fill: var(--violet); transform-box: fill-box; transform-origin: center; animation: lq-core 1.15s cubic-bezier(.5, 0, .2, 1) both; }
+@keyframes lq-merge { from { transform: translate(var(--dx), var(--dy)) scale(.7); } 78% { transform: translate(0, 0) scale(1.05); } to { transform: translate(0, 0) scale(.2); opacity: 0; } }
+@keyframes lq-core { 0% { transform: scale(0); } 45% { transform: scale(1.12); } 62% { transform: scale(1); } 80% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(.4); opacity: 0; } }
+#lq-open .lq-mark { stroke: var(--text); }
+#lq-open .lq-mark .lq-chev { stroke: var(--magenta); }
+#lq-open .lq-mark > * { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lq-draw .55s cubic-bezier(.4, 0, .2, 1) .62s forwards; }
+#lq-open .lq-mark .lq-chev { animation-delay: .8s; }
+@keyframes lq-draw { to { stroke-dashoffset: 0; } }
+
+.lq-ripple { position: absolute; border-radius: 50%; pointer-events: none; z-index: 0; background: radial-gradient(circle, color-mix(in srgb, var(--violet) 38%, transparent), transparent 62%);
+  transform: scale(0); opacity: .9; animation: lq-ripple .6s cubic-bezier(.2, .7, .2, 1) forwards; }
+@keyframes lq-ripple { to { transform: scale(1); opacity: 0; } }
+
+#nav { position: relative; }
+.lq-pill { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0; border-radius: 12px;
+  background: color-mix(in srgb, var(--violet) 20%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 6px 18px -8px var(--violet);
+  transition: transform .5s cubic-bezier(.3, 1.3, .45, 1), width .3s, height .3s, opacity .2s; }
+#nav a { z-index: 1; }
+[data-style="new"][data-fx="on"] #nav a.active { background: transparent; }
+[data-style="new"][data-fx="on"] #nav a.active::before { opacity: 0; }
+[data-fx="off"] .lq-pill, [data-style="classic"] .lq-pill { display: none; }
+
+[data-style="new"] #view.lq-page > * { animation: lq-in .55s cubic-bezier(.2, .75, .2, 1) both; }
+[data-style="new"] #view.lq-page > :nth-child(2) { animation-delay: .04s; } [data-style="new"] #view.lq-page > :nth-child(n+3) { animation-delay: .08s; }
+@keyframes lq-in { from { opacity: 0; transform: translateY(10px) scale(.994); filter: blur(10px) saturate(1.5); } to { opacity: 1; transform: none; filter: none; } }
+
+[data-style="new"] :is(.panel, .gauge, .tv-srv) { position: relative; isolation: isolate; }
+[data-style="new"][data-fx="on"] :is(.panel, .gauge, .tv-srv).lq-lit::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: radial-gradient(380px circle at var(--mx) var(--my), color-mix(in srgb, var(--violet) 9%, rgba(255, 255, 255, .045)), transparent 60%); }
+[data-style="new"][data-fx="on"][data-theme="day"] :is(.panel, .gauge, .tv-srv).lq-lit::before { background: radial-gradient(380px circle at var(--mx) var(--my), color-mix(in srgb, var(--violet) 7%, transparent), transparent 60%); }
+
+[data-style="new"] .verdict::before { content: ""; position: absolute; width: 60%; aspect-ratio: 1; left: -10%; top: -90%; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--magenta) 16%, transparent), transparent 65%); filter: blur(10px); animation: lq-drift 16s ease-in-out infinite alternate; }
+[data-style="new"] .verdict > * { position: relative; z-index: 1; }
+@keyframes lq-drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(55%, 30%) scale(1.15); } 100% { transform: translate(110%, 8%) scale(.95); } }
+[data-fx="off"] .verdict::before { display: none; }
+
+[data-style="new"] .aitem.lq-fall { animation: lq-fall .7s cubic-bezier(.25, 1.4, .45, 1) both; }
+@keyframes lq-fall { 0% { opacity: 0; transform: translateY(-18px) scale(.97); filter: blur(6px); } 60% { opacity: 1; filter: none; } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { #lq-open, .lq-ripple, .verdict::before { display: none; } }
+
+/* ---------- « Nouveautés de la 1.3 » : tour.js */
+.tour-hl { position: fixed; z-index: 9000; border-radius: 18px; pointer-events: none; box-shadow: 0 0 0 150vmax rgba(6, 7, 14, .62), 0 0 0 2px color-mix(in srgb, var(--violet) 70%, transparent), 0 0 30px var(--violet);
+  transition: left .5s cubic-bezier(.3, 1.2, .4, 1), top .5s cubic-bezier(.3, 1.2, .4, 1), width .5s cubic-bezier(.3, 1.2, .4, 1), height .5s cubic-bezier(.3, 1.2, .4, 1), opacity .3s; }
+.tour-hl.blank { box-shadow: 0 0 0 150vmax rgba(6, 7, 14, .62); }
+.tour { position: fixed; z-index: 9001; width: min(380px, calc(100vw - 24px)); padding: 20px 20px 16px; border-radius: 22px; color: var(--text);
+  background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(24px) saturate(1.4); border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .12); transition: left .5s cubic-bezier(.3, 1.2, .4, 1), top .5s cubic-bezier(.3, 1.2, .4, 1); }
+[data-theme="day"] .tour { border-color: rgba(20, 20, 40, .08); box-shadow: 0 30px 80px -30px rgba(40, 44, 80, .45), inset 0 1px 0 #fff; }
+.tour.in > * { animation: lq-in .45s cubic-bezier(.2, .75, .2, 1) both; }
+.tour-kicker { font-size: 11.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--violet); }
+.tour h3 { margin: 6px 0 6px; font-size: 21px; letter-spacing: -.4px; }
+.tour p { margin: 0 0 14px; color: var(--muted); line-height: 1.5; font-size: 14px; }
+.tour-foot { display: flex; align-items: center; gap: 8px; }
+.tour-dots { display: flex; gap: 5px; margin-right: auto; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--line2); transition: width .3s, background .3s; }
+.tour-dots i.on { width: 18px; background: var(--violet); }
+.tour-skip { background: transparent; border: 0; color: var(--muted); }
+.tour .tour-next { padding: 8px 16px; }
+.lk-foot { display: flex; gap: 8px; flex-wrap: wrap; }
+[data-fx="off"] .tour-hl, [data-fx="off"] .tour { transition: none; }

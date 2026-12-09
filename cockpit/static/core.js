@@ -193,15 +193,19 @@ const App = (() => {
     if (state.current && state.current.leave) state.current.leave();
     state.view = v; state.current = views[v];
     $$("#nav a").forEach((a) => { a.classList.toggle("active", a.dataset.view === v); a.toggleAttribute("aria-current", a.dataset.view === v); });
+    if (typeof Liquid !== "undefined") Liquid.movePill();
     $("#page-title").textContent = title(v);
     $("#page-sub").textContent = "";
     const el = $("#view"); el.className = views[v].full ? "full" : ""; el.innerHTML = `<div class="loading"><span class="spinner"></span>${t("loading")}</div>`;
     await refresh(true);
+    if (typeof Liquid !== "undefined") Liquid.page(el);
+    if (typeof Tour !== "undefined") Tour.maybe();
   }
 
   async function refresh(first) {
     try {
       if (state.current) await state.current.render($("#view"), first);
+      if (typeof Liquid !== "undefined") Liquid.drops($("#view"));
       $("#live-dot").classList.remove("stale"); $("#live-txt").textContent = t("top.live"); document.body.classList.remove("conn-lost");
     } catch (e) {
       console.error(e);
@@ -428,6 +432,7 @@ const App = (() => {
     fetch("api/auth", { cache: "no-store" }).then((r) => r.json()).then((a) => { if (a.required) $("#btn-logout").classList.remove("hidden"); }).catch(() => {});
     api("api/features").then((f) => setFeatures(f)).catch(() => {});
     if (typeof Look !== "undefined") Look.init();
+    if (typeof Liquid !== "undefined") Liquid.init();
     route();
     state.timer = setInterval(() => { if (!document.hidden) { refresh(false); api("api/features").then((f) => setFeatures(f)).catch(() => {}); } }, 20000);
   }

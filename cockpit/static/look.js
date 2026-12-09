@@ -73,7 +73,7 @@ const Look = (() => {
         </div></div></div>
       <div class="lk-sec"><h3>${t("lk.me")}</h3><input id="lk-me" class="lk-me" maxlength="30" value="${esc(v.me)}" autocomplete="given-name"><div class="muted" style="margin-top:4px">${t("lk.meSub")}</div></div>
       <div class="lk-sec"><h3>${t("lk.cards")}</h3><div class="lk-cards">${cards}</div></div>
-      <div class="lk-foot"><button type="button" id="lk-reset" class="sm">${t("lk.reset")}</button></div>`;
+      <div class="lk-foot"><button type="button" id="lk-tour" class="sm">${t("tour.again")}</button><button type="button" id="lk-reset" class="sm">${t("lk.reset")}</button></div>`;
   }
 
   function wire(box) {
@@ -104,6 +104,7 @@ const Look = (() => {
       rd.readAsDataURL(f);
     });
     const x = $("#lk-logo-x", box); if (x) x.addEventListener("click", () => { set({ logo: "" }); redraw(); });
+    $("#lk-tour", box).addEventListener("click", () => { $("#modal").classList.add("hidden"); if (typeof Tour !== "undefined") Tour.open(); });
     $("#lk-reset", box).addEventListener("click", () => {
       const keep = get(); store.set("look", Object.assign({}, DEF, { org: keep.org, logo: keep.logo, me: keep.me })); store.set("theme", "auto");
       document.documentElement.dataset.theme = systemTheme(); apply(); redraw();
@@ -131,8 +132,12 @@ const Look = (() => {
   }
   function enter(root) {
     if (!fx() || document.documentElement.dataset.style !== "new") return;
-    root.classList.remove("enter"); void root.offsetWidth; root.classList.add("enter"); countUp(root);
-    clearTimeout(enter.tm); enter.tm = setTimeout(() => root.classList.remove("enter"), 1300);
+    const go = () => {
+      root.classList.remove("enter"); void root.offsetWidth; root.classList.add("enter"); countUp(root);
+      clearTimeout(enter.tm); enter.tm = setTimeout(() => root.classList.remove("enter"), 1300);
+    };
+    const opening = document.getElementById("lq-open");      // the liquid opening first, then the cards rise
+    if (opening) { root.classList.add("enter-wait"); setTimeout(() => { root.classList.remove("enter-wait"); go(); }, 1050); } else go();
   }
 
   function init() {
