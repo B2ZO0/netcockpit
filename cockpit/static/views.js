@@ -15,12 +15,13 @@
     }
     return act && a.id ? `<button type="button" class="ack-btn" data-ack="${esc(a.id)}">${icon("hand")}${t("ack.take")}</button>` : "";
   }
+  const muteBtn = (a, act) => (act && a.id && !a.muted ? `<button type="button" class="mute-btn" data-mute="${esc(a.id)}" aria-label="${esc(t("mute.title"))}" title="${esc(t("mute.title"))}">${icon("bellOff")}</button>` : "");
   function alertItem(a, withDesc, act = true) {
     return `<div class="aitem" ${a.node ? `data-node="${esc(a.node)}"` : ""}><span class="sev" style="background:${sevVar(a.severity)}"></span>
       <div><b>${esc(a.summary || a.name)}</b><div class="meta">${sevBadge(a.severity)}${a.node_name ? `<span>${esc(a.node_name)}${a.node_ip ? ` <span class="mono">${esc(a.node_ip)}</span>` : ""}</span>` : ""}
       ${a.site ? `<span>${esc(a.site)}</span>` : ""}<span class="badge b-src">${esc(a.source)}</span></div>
       ${withDesc && a.description ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(a.description)}</div>` : ""}</div>
-      <div class="when">${a.since ? fmt.ago(a.since) : ""}${ackHtml(a, act)}</div></div>`;
+      <div class="when">${a.since ? fmt.ago(a.since) : ""}<span class="when-act">${a.muted ? "" : ackHtml(a, act)}${muteBtn(a, act)}</span></div></div>`;
   }
   function askName(done) {
     const body = $("#modal-body");
@@ -43,10 +44,46 @@
     const me = typeof Look !== "undefined" ? Look.get().me : "";
     if (me) send(me); else askName(send);
   }
-  // un seul écouteur pour tous les écrans : boutons « Je m'en occupe » et « rendre »
+  // « Masquer » : 1 h, 24 h, une durée au choix ou pour toujours, pour toute l'équipe ; revient si l'alerte s'aggrave
+  function muteMenu(btn, id) {
+    let m = $("#mute-menu");
+    if (!m) { m = document.createElement("div"); m.id = "mute-menu"; m.className = "mute-menu hidden"; m.setAttribute("role", "dialog"); document.body.appendChild(m); }
+    m.innerHTML = `<b>${t("mute.title")}</b>
+      <button type="button" data-for="1h">${t("mute.1h")}</button><button type="button" data-for="24h">${t("mute.24h")}</button>
+      <form class="mm-custom"><label><span>${t("mute.custom")}</span><input type="number" min="1" max="90" value="3" aria-label="${esc(t("mute.custom"))}"></label>
+        <select aria-label="${esc(t("mute.unit"))}"><option value="60">${t("mute.hours")}</option><option value="1440">${t("mute.days")}</option></select><button type="submit">${t("mute.ok")}</button></form>
+      <button type="button" data-for="never" class="mm-never">${t("mute.never")}</button><small>${t("mute.note")}</small>`;
+    const r = btn.getBoundingClientRect();
+    m.classList.remove("hidden");
+    m.style.top = `${Math.min(window.innerHeight - m.offsetHeight - 10, r.bottom + 6)}px`;
+    m.style.left = `${Math.max(10, Math.min(window.innerWidth - m.offsetWidth - 10, r.right - m.offsetWidth))}px`;
+    const go = (dur) => { m.classList.add("hidden"); mute(id, dur); };
+    $$("[data-for]", m).forEach((b) => b.addEventListener("click", () => go(b.dataset.for)));
+    $(".mm-custom", m).addEventListener("submit", (e) => {
+      e.preventDefault();
+      const n = Math.max(1, Math.min(90, parseInt($("input", m).value, 10) || 1)), unit = parseInt($("select", m).value, 10);
+      go(Math.min(n * unit, 90 * 1440));
+    });
+    const close = (e) => { if (e.type === "keydown" ? e.key === "Escape" : !m.contains(e.target)) { m.classList.add("hidden"); document.removeEventListener("mousedown", close, true); document.removeEventListener("keydown", close); } };
+    setTimeout(() => { document.addEventListener("mousedown", close, true); document.addEventListener("keydown", close); });
+    $("button", m).focus();
+  }
+  async function mute(id, dur, un) {
+    const send = async (by) => {
+      try { await App.post("api/mute", un ? { id, unmute: true } : { id, by, for: dur }); App.toast(t(un ? "mute.shown" : "mute.done")); }
+      catch (e) { App.toast(t(e.status === 401 || e.status === 403 ? "ack.readonly" : "ack.failed")); }
+      App.refresh(false);
+    };
+    if (un) return send();
+    const me = typeof Look !== "undefined" ? Look.get().me : "";
+    if (me) send(me); else askName(send);
+  }
+  // un seul écouteur pour tous les écrans : « Je m'en occupe », « rendre », « Masquer », « Réafficher »
   document.getElementById("view").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-ack], [data-unack]"); if (!b) return;
+    const b = e.target.closest("[data-ack], [data-unack], [data-mute], [data-unmute]"); if (!b) return;
     e.stopPropagation(); e.preventDefault();
+    if (b.dataset.mute) return muteMenu(b, b.dataset.mute);
+    if (b.dataset.unmute) return mute(b.dataset.unmute, null, true);
     ack(b.dataset.ack || b.dataset.unack, !!b.dataset.unack);
   }, true);
   const calm = (txt) => `<div class="calm">${icon("check")}<b>${txt}</b></div>`;
@@ -116,7 +153,8 @@
       const srvHtml = servers.length ? `<table class="t"><thead><tr><th>${t("col.server")}</th><th>CPU</th><th>RAM</th><th>${t("col.disk")}</th></tr></thead><tbody>${servers.map((x) =>
         `<tr class="row" data-node="${esc(x.id)}"><td><div class="namecell">${lamp(x.status)}<b>${esc(x.name)}</b></div></td>${cell(x.cpu, 75, 90)}${cell(x.mem, 85, 95)}${cell(x.disk, 80, 90)}</tr>`).join("")}</tbody></table>`
         : `<div class="notice">${t("ov.noAgent")}</div>`;
-      const alerts = d.alerts.length ? `<div class="alist">${d.alerts.slice(0, 7).map((a) => alertItem(a)).join("")}</div>` : calm(t("ov.noProblem"));
+      const mutedLine = d.muted_count ? `<div class="muted-line">${icon("bellOff")}${t("mute.list", { n: d.muted_count })} <a href="#/alerts">${t("mute.see")}</a></div>` : "";
+      const alerts = (d.alerts.length ? `<div class="alist">${d.alerts.slice(0, 7).map((a) => alertItem(a)).join("")}</div>` : calm(t("ov.noProblem"))) + mutedLine;
       const upc = (d.upcoming || []).length ? `<div class="up-list">${d.upcoming.map((u) => {
         const name = u.kind === "disk" ? t("up.disk", { name: esc(u.name), what: esc(u.what || "") }) : u.kind === "cert" ? t("up.cert", { name: esc(u.name) }) : t("up.ds", { name: esc(u.name) });
         const when = u.days != null ? t(u.kind === "cert" ? "up.expIn" : "up.fullIn", { n: Math.max(0, Math.round(u.days)) }) : fmt.pct(u.pct);
@@ -481,7 +519,11 @@
           ${f.ai ? `<button class="ai" id="al-ai">${App.svg("sparkle")}${t("al.ai")}</button>` : ""}</div>
         <div id="al-ai-out"></div>
         <div class="panel">${list.length ? `<div class="alist">${list.map((a) => alertItem(a, true)).join("")}</div>`
-          : calm(t(al.sev || al.src ? "al.noneFilter" : "al.none"))}</div>`;
+          : calm(t(al.sev || al.src ? "al.noneFilter" : "al.none"))}</div>
+        ${(d.muted || []).length ? `<details class="panel muted-panel mt"><summary>${icon("bellOff")}${t("mute.list", { n: d.muted.length })}</summary><div class="alist">${d.muted.map((a) =>
+          `<div class="aitem" ${a.node ? `data-node="${esc(a.node)}"` : ""}><span class="sev" style="background:${sevVar(a.severity)}"></span><div><b>${esc(a.summary || a.name)}</b>
+          <div class="meta">${sevBadge(a.severity)}<span>${a.muted.until ? t("mute.until", { by: esc(a.muted.by), t: fmt.dt(a.muted.until) }) : t("mute.forever", { by: esc(a.muted.by) })}</span></div></div>
+          <div class="when"><button type="button" class="ack-btn" data-unmute="${esc(a.id)}">${t("mute.show")}</button></div></div>`).join("")}</div></details>` : ""}`;
       $$("[data-sev]", el).forEach((b) => b.addEventListener("click", () => { al.sev = b.dataset.sev; App.state.current.render(el); }));
       $$("[data-src]", el).forEach((b) => b.addEventListener("click", () => { al.src = al.src === b.dataset.src ? "" : b.dataset.src; App.state.current.render(el); }));
       const b = $("#al-ai");

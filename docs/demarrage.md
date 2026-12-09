@@ -111,6 +111,8 @@ En bas de la barre de gauche : la **pastille des sources** (vert = connecté, ro
 
 **« Je m'en occupe »** : chaque alerte a ce bouton. Ton prénom s'affiche alors à côté pour tes collègues (« Pris par Léa · 08:12 »), pour ne pas être deux sur la même panne. Clique sur ton prénom pour la rendre. Il disparaît tout seul une heure après la fin de l'alerte.
 
+**Masquer** (bouton cloche à côté de « Je m'en occupe ») : cache une alerte pendant 1 heure, 24 heures, une durée au choix ou pour toujours, pour toute l'équipe. Elle sort de la vue d'ensemble, des compteurs, de l'écran télé et du brief du matin, et attend dans « Alertes masquées » en bas de l'écran Alertes, avec qui l'a masquée et jusqu'à quand, et « Réafficher ». Si elle s'aggrave (attention → critique), elle revient d'elle-même. Les messages Telegram et e-mail continuent d'arriver.
+
 **Ça va arriver** (vue d'ensemble) : les disques des serveurs avec agent qui seront pleins dans moins de 60 jours au rythme des dernières 24 heures, les certificats des sites web qui expirent dans moins de 30 jours, et le stockage de virtualisation au-dessus de 80 %.
 
 **Marque et système** : la fiche de chaque équipement donne sa marque et, quand le SNMP le dit, son système (« Cisco · IOS », « Fortinet · FortiOS », « Synology · DSM »). C'est déduit du fabricant de la carte réseau et du SNMP : rien de plus n'est interrogé. La recherche trouve aussi par marque.

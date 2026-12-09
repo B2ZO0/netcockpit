@@ -704,3 +704,27 @@ button.ack-chip:hover { background: color-mix(in srgb, var(--violet) 26%, transp
 
 .top-look { display: none; }
 @media (max-width: 760px) { .top-look { display: grid; width: 40px; height: 40px; } }
+
+/* ---------- « Masquer » */
+.when-act { display: flex; gap: 6px; align-items: center; }
+.mute-btn { width: 30px; height: 30px; padding: 0; border-radius: 999px; display: inline-grid; place-items: center; background: transparent; border: 1px solid var(--line2); color: var(--muted); }
+.mute-btn i[data-icon] { width: 14px; height: 14px; }
+.mute-btn:hover { color: var(--text); border-color: var(--violet); }
+.mute-menu { position: fixed; z-index: 70; width: 270px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line2); box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.mute-menu > b { font-size: 13px; margin: 0 2px 4px; }
+.mute-menu > button { text-align: left; background: var(--raised); border: 1px solid transparent; border-radius: 9px; padding: 8px 10px; }
+.mute-menu > button:hover { border-color: var(--violet); }
+.mute-menu .mm-never { color: var(--warning); }
+.mm-custom { display: flex; gap: 6px; align-items: center; background: var(--raised); border-radius: 9px; padding: 5px 6px 5px 10px; }
+.mm-custom label { display: flex; align-items: center; gap: 6px; }
+.mm-custom input { width: 54px; } .mm-custom input, .mm-custom select { background: var(--sunken); border: 1px solid var(--line2); color: var(--text); border-radius: 7px; padding: 4px 6px; font: inherit; }
+.mm-custom button { margin-left: auto; padding: 4px 10px; }
+.mute-menu small { color: var(--muted); font-size: 11.5px; margin: 2px 2px 0; line-height: 1.35; }
+.muted-line { display: flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.muted-line i[data-icon] { width: 15px; height: 15px; }
+.muted-panel summary { cursor: pointer; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.muted-panel summary i[data-icon] { width: 16px; height: 16px; }
+.muted-panel[open] summary { margin-bottom: 10px; }
+.muted-panel .aitem { opacity: .75; }
+@media (max-width: 760px) { .mute-btn { width: 40px; height: 40px; } }

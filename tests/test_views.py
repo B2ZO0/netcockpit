@@ -139,7 +139,7 @@ class OnlineDemo(unittest.TestCase):
             used |= set(re.findall(r"[\"`]api/([a-z]+)(?=[\"`?])", js.read_text(encoding="utf-8")))
         build = (root / "scripts" / "build_pages_demo.py").read_text(encoding="utf-8")
         recorded = set(re.findall(r'"([a-z]+)"', build[build.index("for name in ("):build.index("for s in sites")]))
-        handled = {"node", "ai", "rescan", "login", "logout", "ack"}   # recorded per device / answered by the shim / never in the demo
+        handled = {"node", "ai", "rescan", "login", "logout", "ack", "mute"}   # recorded per device / answered by the shim / never in the demo
         self.assertEqual(sorted(used - recorded - handled), [])
 
 
