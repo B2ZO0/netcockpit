@@ -62,3 +62,39 @@ class Acks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Mutes(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = Path(self.dir.name) / "mutes.json"
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_hidden_for_a_while_then_back(self):
+        m = A.Mutes(self.path)
+        self.assertTrue(m.mute("fp1", "Léa", 3600, "warning", now=1000))
+        shown, hidden = m.split([{"id": "fp1", "severity": "warning"}, {"id": "fp2", "severity": "info"}], now=1100)
+        self.assertEqual([a["id"] for a in shown], ["fp2"])
+        self.assertEqual(hidden[0]["muted"], {"by": "Léa", "at": 1000, "until": 4600})
+        self.assertEqual(len(A.Mutes(self.path).split([{"id": "fp1", "severity": "warning"}], now=1200)[1]), 1)   # gardé sur disque
+        shown, hidden = m.split([{"id": "fp1", "severity": "warning"}], now=4601)
+        self.assertEqual((len(shown), len(hidden)), (1, 0))
+
+    def test_forever_but_back_when_it_gets_worse(self):
+        m = A.Mutes(self.path)
+        m.mute("fp1", "Léa", None, "warning", now=1000)
+        self.assertEqual(len(m.split([{"id": "fp1", "severity": "warning"}], now=10 ** 9)[1]), 1)
+        shown, hidden = m.split([{"id": "fp1", "severity": "critical"}], now=2000)
+        self.assertEqual((len(shown), len(hidden)), (1, 0))
+
+    def test_bad_requests_and_unmute(self):
+        m = A.Mutes(self.path)
+        self.assertFalse(m.mute("fp1", "", 3600, "warning"))
+        self.assertFalse(m.mute("fp1", "Léa", 10, "warning"))              # moins d'une minute
+        self.assertFalse(m.mute("fp1", "Léa", 400 * 86400, "warning"))     # plus de 90 jours
+        self.assertFalse(m.mute("fp1", "Léa", True, "warning"))
+        self.assertTrue(m.mute("fp1", "Léa", 3600, "warning"))
+        self.assertTrue(m.unmute("fp1"))
+        self.assertFalse(m.unmute("fp1"))

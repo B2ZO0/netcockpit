@@ -78,3 +78,73 @@ class Acks:
             if changed:
                 self._save()
         return out
+
+
+SEV_RANK = {"info": 0, "warning": 1, "critical": 2}
+MUTE_MAX_SECONDS = 90 * 86400
+
+
+class Mutes:
+    """« Masquer » : une alerte cachée pendant un temps (ou pour toujours), pour toute l'équipe.
+
+    Elle sort de la vue d'ensemble, des compteurs, de l'écran télé et du brief du matin, mais reste listée
+    dans « Masquées ». Si elle s'aggrave (attention -> critique), elle réapparaît d'elle-même."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.lock = threading.Lock()
+        self.data = {}
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                for k, v in raw.items():
+                    if (isinstance(v, dict) and isinstance(v.get("by"), str) and isinstance(v.get("at"), (int, float))
+                            and (v.get("until") is None or isinstance(v.get("until"), (int, float)))):
+                        self.data[str(k)[:200]] = {"by": v["by"][:30], "at": int(v["at"]), "until": v.get("until"),
+                                                   "sev": v.get("sev") if v.get("sev") in SEV_RANK else "warning"}
+        except (OSError, ValueError):
+            pass
+
+    _save = Acks._save
+
+    def mute(self, alert_id, by, seconds, severity, now=None):
+        """seconds=None : pour toujours. Retourne False si la demande n'a pas de sens."""
+        alert_id, by = str(alert_id or "")[:200], clean_name(by)
+        if not alert_id or not by:
+            return False
+        if seconds is not None and (not isinstance(seconds, (int, float)) or isinstance(seconds, bool) or not 60 <= seconds <= MUTE_MAX_SECONDS):
+            return False
+        now = now or time.time()
+        with self.lock:
+            self.data[alert_id] = {"by": by, "at": int(now), "until": int(now + seconds) if seconds is not None else None,
+                                   "sev": severity if severity in SEV_RANK else "warning"}
+            if len(self.data) > MAX:
+                for k in sorted(self.data, key=lambda k: self.data[k]["at"])[: len(self.data) - MAX]:
+                    del self.data[k]
+            self._save()
+        return True
+
+    def unmute(self, alert_id):
+        with self.lock:
+            if self.data.pop(str(alert_id or "")[:200], None) is None:
+                return False
+            self._save()
+        return True
+
+    def split(self, alerts, now=None):
+        """(visibles, masquées). Une alerte qui s'est aggravée depuis qu'on l'a masquée redevient visible."""
+        now = now or time.time()
+        shown, hidden = [], []
+        with self.lock:
+            expired = [k for k, v in self.data.items() if v["until"] is not None and v["until"] <= now]
+            for k in expired:
+                del self.data[k]
+            if expired:
+                self._save()
+            for a in alerts:
+                m = self.data.get(a.get("id"))
+                if m and SEV_RANK.get(a.get("severity"), 1) <= SEV_RANK.get(m["sev"], 1):
+                    hidden.append(dict(a, muted={"by": m["by"], "at": m["at"], "until": m["until"]}))
+                else:
+                    shown.append(a)
+        return shown, hidden

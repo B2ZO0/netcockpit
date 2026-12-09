@@ -37,6 +37,8 @@ RESCAN = threading.Event()
 SCANNING = threading.Event()
 STATE_FILE = C.DATA_DIR / "state.json"
 ACKS = acks.Acks(C.DATA_DIR / "acks.json")
+MUTES = acks.Mutes(C.DATA_DIR / "mutes.json")
+MUTE_FOR = {"1h": 3600, "24h": 86400, "never": None}
 
 
 # ---------------------------------------------------------------- état persistant du scan
@@ -130,7 +132,7 @@ def briefing_inputs():
     """Ce que lit le brief du matin : les alertes en cours et les appareils du scan (copie, le scan peut tourner)."""
     with LOCK:
         devices = {ip: dict(d) for ip, d in SCAN["devices"].items()}
-    return collect_alerts(), devices
+    return MUTES.split(collect_alerts())[0], devices   # ce qui est masqué ne revient pas dans le brief
 
 
 BRIEF = briefing.Briefing(briefing_inputs, briefing.load_schedule())
@@ -174,10 +176,12 @@ def features():
 
 # ---------------------------------------------------------------- vues API
 
-def site_alerts(mdl, live, site=None):
-    """Alerts of one building (all of them without a filter): same list on the overview and the alerts screen."""
-    alerts = ACKS.annotate(M.alerts_view(mdl, live["alerts"]))
-    return [a for a in alerts if a.get("site") == site] if site else alerts
+def site_alerts(mdl, live, site=None, with_muted=False):
+    """Alerts of one building (all of them without a filter): same list on the overview and the alerts screen.
+    Muted alerts are left out (with_muted: returned apart, for the "Muted" list)."""
+    shown, hidden = MUTES.split(ACKS.annotate(M.alerts_view(mdl, live["alerts"])))
+    pick = (lambda xs: [a for a in xs if a.get("site") == site]) if site else (lambda xs: xs)
+    return (pick(shown), pick(hidden)) if with_muted else pick(shown)
 
 
 def upcoming(mdl, site=None, http=None, vc=None):
@@ -209,7 +213,7 @@ def upcoming(mdl, site=None, http=None, vc=None):
 
 def overview(site=None):
     mdl, live = current()
-    alerts = site_alerts(mdl, live, site)
+    alerts, muted = site_alerts(mdl, live, site, with_muted=True)
     servers = []
     for n in mdl.nodes.values():
         if n.get("agent") and (not site or n.get("site") == site):
@@ -225,7 +229,7 @@ def overview(site=None):
         "features": features(), "stats": M.stats(mdl, site), "sites": M.sites_view(mdl, CFG),
         "internet_path": M.internet_path(mdl),
         "internet_series": inet_series[0]["points"] if inet_series else [],
-        "alerts": alerts[:12], "alerts_count": {s: sum(1 for a in alerts if a["severity"] == s) for s in ("critical", "warning", "info")},
+        "alerts": alerts[:12], "muted_count": len(muted), "alerts_count": {s: sum(1 for a in alerts if a["severity"] == s) for s in ("critical", "warning", "info")},
         "servers": servers,
         "agents": ({"total": len(live["agents"]), "alive": len(live["agents_alive"])} if not site else
                    {"total": len(servers), "alive": sum(1 for x in servers if x["status"] not in ("down", "unknown"))}),
@@ -848,7 +852,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, v)
             if p == "/api/alerts":
                 mdl, live = current()
-                return self._send(200, {"alerts": site_alerts(mdl, live, site), "features": features()})
+                shown, muted = site_alerts(mdl, live, site, with_muted=True)
+                return self._send(200, {"alerts": shown, "muted": muted, "features": features()})
             if p == "/api/services":
                 return self._send(200, services())
             if p == "/api/node":
@@ -949,6 +954,28 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, {"ok": True})
                 if not ACKS.take(aid, body.get("by") if isinstance(body.get("by"), str) else ""):
                     return self._send(400, {"error": "a first name is needed"})
+                return self._send(200, {"ok": True})
+            if url.path == "/api/mute":
+                aid = body.get("id")
+                if not isinstance(aid, str) or not aid or len(aid) > 200:
+                    return self._send(400, {"error": "id must be text"})
+                if body.get("unmute"):
+                    MUTES.unmute(aid)
+                    return self._send(200, {"ok": True})
+                dur = body.get("for")
+                if isinstance(dur, str) and dur in MUTE_FOR:
+                    seconds = MUTE_FOR[dur]
+                elif isinstance(dur, int) and not isinstance(dur, bool):
+                    seconds = dur * 60          # durée au choix, en minutes
+                else:
+                    return self._send(400, {"error": "for: 1h, 24h, never or a number of minutes"})
+                mdl, live = current()
+                alert = next((a for a in live["alerts"] if a.get("id") == aid), None)
+                if not alert:
+                    return self._send(404, {"error": "this alert is over"})
+                by = body.get("by") if isinstance(body.get("by"), str) else ""
+                if not MUTES.mute(aid, by, seconds, alert.get("severity")):
+                    return self._send(400, {"error": "a first name and a duration from 1 minute to 90 days are needed"})
                 return self._send(200, {"ok": True})
             if url.path == "/api/briefing/send":
                 ok = BRIEF.send_now()

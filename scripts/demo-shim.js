@@ -18,7 +18,7 @@
     if (v && typeof v === "object") { const o = {}; for (const k in v) o[k] = shift(v[k], off, lo, hi); return o; }
     return v;
   }
-  const ACKS = {};
+  const ACKS = {}, MUTES = {};
   const json = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: { "content-type": "application/json" } });
 
   window.fetch = async function (input, opts) {
@@ -34,6 +34,12 @@
       if (b.release) delete ACKS[b.id]; else if (b.id && b.by) ACKS[b.id] = { by: String(b.by).slice(0, 30), at: Math.floor(Date.now() / 1000) };
       return json({ ok: true });
     }
+    if (name === "mute") {   // "Mute": kept in this tab only
+      let b = {}; try { b = JSON.parse((opts && opts.body) || "{}"); } catch (e) { /* ignore */ }
+      if (b.unmute) delete MUTES[b.id];
+      else if (b.id && b.by) MUTES[b.id] = { by: String(b.by).slice(0, 30), at: Math.floor(Date.now() / 1000), until: b.for === "never" ? null : Math.floor(Date.now() / 1000) + (b.for === "1h" ? 3600 : b.for === "24h" ? 86400 : (parseInt(b.for, 10) || 60) * 60) };
+      return json({ ok: true });
+    }
     let lang = "", bodyId = "";
     if (opts && opts.body) { try { const b = JSON.parse(opts.body); lang = b.lang || ""; bodyId = b.id || ""; } catch (e) { /* ignore */ } }
     const site = name.startsWith("ai/") ? "" : (u.searchParams.get("site") || "");
@@ -44,7 +50,16 @@
     const snap = meta.snapshot || 0;
     const off = snap ? Date.now() / 1000 - snap : 0;
     const out = shift(await r.json(), off, snap - 40 * 86400, snap + 2 * 86400);
-    if (out && Array.isArray(out.alerts)) out.alerts = out.alerts.map((a) => (ACKS[a.id] ? Object.assign({}, a, { ack: ACKS[a.id] }) : a));
+    if (out && Array.isArray(out.alerts)) {
+      const now = Date.now() / 1000, isMuted = (a) => MUTES[a.id] && (MUTES[a.id].until == null || MUTES[a.id].until > now);
+      const hidden = out.alerts.filter(isMuted).map((a) => Object.assign({}, a, { muted: MUTES[a.id] }));
+      out.alerts = out.alerts.filter((a) => !isMuted(a)).map((a) => (ACKS[a.id] ? Object.assign({}, a, { ack: ACKS[a.id] }) : a));
+      if (name === "alerts") out.muted = hidden;
+      if (name === "overview") {
+        out.muted_count = hidden.length;
+        if (out.alerts_count) hidden.forEach((a) => { if (out.alerts_count[a.severity] > 0) out.alerts_count[a.severity] -= 1; });
+      }
+    }
     return json(out);
   };
 
