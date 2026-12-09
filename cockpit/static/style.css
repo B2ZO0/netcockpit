@@ -682,3 +682,22 @@ button.ack-chip:hover { background: color-mix(in srgb, var(--violet) 26%, transp
   [data-style="new"] .verdict h2 { font-size: 23px; }
   .ack-btn, .ack-chip { min-height: 40px; }
 }
+
+/* ---------- fiche : où est-il branché (face avant du switch) */
+.faceplate { border-radius: 12px; padding: 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--raised) 85%, #fff 6%), var(--sunken)); border: 1px solid var(--line2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); cursor: pointer; }
+.fp-head { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; margin-bottom: 9px; }
+.fp-ports { display: grid; grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); gap: 4px; }
+.fp-port { height: 22px; border-radius: 4px; display: grid; place-items: center; font: 9.5px/1 ui-monospace, Consolas, monospace; color: var(--dim);
+  background: var(--sunken); border: 1px solid var(--line); overflow: hidden; }
+.fp-port.up { border-color: color-mix(in srgb, var(--violet) 35%, transparent); }
+.fp-port.used { color: var(--text); background: color-mix(in srgb, var(--violet) 18%, var(--surface)); border-color: color-mix(in srgb, var(--violet) 55%, transparent); }
+.fp-port.here { color: #fff; font-weight: 700; background: var(--violet); border-color: var(--violet); animation: fp-here 1.6s ease-out infinite; }
+@keyframes fp-here { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--violet) 70%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+.fp-path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; }
+.fp-hop { padding: 4px 9px; border-radius: 8px; background: var(--raised); }
+.fp-hop[data-node] { cursor: pointer; } .fp-hop[data-node]:hover { color: var(--violet); }
+.fp-hop.on { background: color-mix(in srgb, var(--violet) 20%, transparent); font-weight: 700; }
+.fp-arrow { color: var(--dim); }
+.fp-meta { font-size: 12px; margin-top: 6px; }
+.fp-meta:empty { display: none; }
