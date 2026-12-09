@@ -111,6 +111,8 @@ At the bottom of the left rail: the **sources light** (green = connected, red = 
 
 **"I'm on it"**: each alert has this button. Your first name then shows next to it for your colleagues ("Taken by Léa · 08:12"), so two people do not work on the same outage. Click your name to give it back. It disappears by itself an hour after the alert ends.
 
+**Mute** (bell button next to "I'm on it"): hide an alert for 1 hour, 24 hours, a time you choose or for good, for the whole team. It leaves the overview, the counters, the TV screen and the morning briefing, and waits in "Muted alerts" at the bottom of the Alerts screen, with who muted it and until when, and "Show again". If it gets worse (warning to critical), it comes back by itself. Telegram and e-mail notifications still go out.
+
 **Coming up** (overview): the disks of servers with an agent that will be full within 60 days at the pace of the last 24 hours, the website certificates that expire within 30 days, and the virtualization storage above 80 %.
 
 **Brand and system**: each device sheet shows its brand and, when SNMP says it, its system ("Cisco · IOS", "Fortinet · FortiOS", "Synology · DSM"). It comes from the network card maker and from SNMP; nothing more is queried. You can search by brand.
