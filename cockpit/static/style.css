@@ -677,3 +677,8 @@ button.ack-chip:hover { background: color-mix(in srgb, var(--violet) 26%, transp
 .up-when { font-weight: 700; white-space: nowrap; color: var(--violet); }
 .up-when.warn { color: var(--warning); } .up-when.bad { color: var(--down); }
 .up-item small { font-size: 12px; }
+@media (max-width: 760px) {
+  [data-style="new"] .verdict { padding: 18px; border-radius: 18px; }
+  [data-style="new"] .verdict h2 { font-size: 23px; }
+  .ack-btn, .ack-chip { min-height: 40px; }
+}
