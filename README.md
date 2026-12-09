@@ -14,6 +14,7 @@
 [![Stars](https://img.shields.io/github/stars/B2ZO0/netcockpit?style=flat&color=d16bff)](https://github.com/B2ZO0/netcockpit/stargazers)
 ![Docker Compose](https://img.shields.io/badge/deploy-docker%20compose-2496ED?logo=docker&logoColor=white)
 ![UI: English | Français](https://img.shields.io/badge/UI-English%20%7C%20Fran%C3%A7ais-4cc9f0)
+[![Mentioned in Awesome Proxmox VE](https://awesome.re/mentioned-badge.svg)](https://github.com/Corsinvest/awesome-proxmox-ve#monitoring)
 
 **English** · [Français](README.fr.md) · [**Live demo**](https://b2zo0.github.io/netcockpit/) · [🎬 Video (4 min, in French)](https://youtu.be/G1qtRnapp1k) · [📺 TV mode (2 min)](https://youtu.be/iTcVKcgcrV8) · [Run the demo](#-try-it-in-one-minute) · [Step-by-step guide](docs/getting-started.md) · [How it works](docs/how-it-works.md) · [Docs](docs/)
 
