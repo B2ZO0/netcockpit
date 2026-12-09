@@ -113,7 +113,18 @@ En bas de la barre de gauche : la **pastille des sources** (vert = connecté, ro
 
 **Masquer** (bouton cloche à côté de « Je m'en occupe ») : cache une alerte pendant 1 heure, 24 heures, une durée au choix ou pour toujours, pour toute l'équipe. Elle sort de la vue d'ensemble, des compteurs, de l'écran télé et du brief du matin, et attend dans « Alertes masquées » en bas de l'écran Alertes, avec qui l'a masquée et jusqu'à quand, et « Réafficher ». Si elle s'aggrave (attention → critique), elle revient d'elle-même. Les messages Telegram et e-mail continuent d'arriver.
 
-**Ça va arriver** (vue d'ensemble) : les disques des serveurs avec agent qui seront pleins dans moins de 60 jours au rythme des dernières 24 heures, les certificats des sites web qui expirent dans moins de 30 jours, et le stockage de virtualisation au-dessus de 80 %.
+**Ça va arriver** (vue d'ensemble) : les disques des serveurs avec agent qui seront vraiment pleins dans moins de 30 jours, les certificats des sites web qui expirent dans moins de 30 jours, et le stockage de virtualisation au-dessus de 80 %.
+
+Une date n'est donnée que si on peut s'y fier. Une simple droite tirée sur la courbe d'un disque crie au loup chaque nuit pendant la sauvegarde, et le lendemain d'une grosse copie. NetCockpit regarde donc le moment le plus plein de chaque jour sur les 14 derniers jours, et ne donne une date que si :
+
+- il a au moins 3 jours d'historique ;
+- au moins 2 jours sur 3 finissent plus pleins que la veille (une vraie tendance, pas une copie ponctuelle) ;
+- la hausse dépasse nettement ce que le disque bouge d'habitude d'un jour à l'autre ;
+- les 3 derniers jours montent encore (la tâche qui le remplissait n'est pas finie).
+
+Un disque vidé de temps en temps (rotation des logs, purge, sauvegardes gardées quelques jours) n'a une date que si chaque cycle finit plus haut que le précédent. Un disque qui ne s'est mis à monter que récemment compte dès que ses 3 derniers jours ont fini plus pleins. Un disque qui s'emballe (un log qui tourne en boucle) s'affiche en heures, dès qu'il est plus plein qu'à n'importe quel moment des jours d'avant et qu'il monte encore. La date est une fourchette quand le rythme des derniers jours diffère de la tendance longue, avec la raison en dessous et la courbe de chaque jour.
+
+Testé sur des disques simulés, 600 de chaque sorte : aucune date pour les disques stables, les sauvegardes de nuit, les rotations de logs ou les copies ponctuelles ; la bonne date pour les disques qui se remplissent. Même soin pour l'alerte Prometheus **disque plein sous 24 h** : elle ne se déclenche plus pendant les sauvegardes de nuit.
 
 **Marque et système** : la fiche de chaque équipement donne sa marque et, quand le SNMP le dit, son système (« Cisco · IOS », « Fortinet · FortiOS », « Synology · DSM »). C'est déduit du fabricant de la carte réseau et du SNMP : rien de plus n'est interrogé. La recherche trouve aussi par marque.
 

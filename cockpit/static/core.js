@@ -82,6 +82,14 @@ const App = (() => {
   const fmt = {
     pct: (v) => (v == null ? "—" : I18n.lang === "fr" ? `${Math.round(v)} %` : `${Math.round(v)}%`),
     ms: (v) => (v == null ? "—" : v < 10 ? `${v.toFixed(1)} ms` : `${Math.round(v)} ms`),
+    bytes(v) {
+      if (v == null) return "—";
+      const fr = I18n.lang === "fr", u = fr ? ["o", "Ko", "Mo", "Go", "To", "Po"] : ["B", "KB", "MB", "GB", "TB", "PB"];
+      let i = 0;
+      while (Math.abs(v) >= 1000 && i < u.length - 1) { v /= 1000; i++; }
+      const n = Math.abs(v) < 10 && i ? v.toFixed(1) : String(Math.round(v));
+      return `${fr ? n.replace(".", ",") : n} ${u[i]}`;
+    },
     ago(ts) {
       if (!ts) return "—";
       const s = Math.max(0, Date.now() / 1000 - ts);

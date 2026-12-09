@@ -113,7 +113,18 @@ At the bottom of the left rail: the **sources light** (green = connected, red = 
 
 **Mute** (bell button next to "I'm on it"): hide an alert for 1 hour, 24 hours, a time you choose or for good, for the whole team. It leaves the overview, the counters, the TV screen and the morning briefing, and waits in "Muted alerts" at the bottom of the Alerts screen, with who muted it and until when, and "Show again". If it gets worse (warning to critical), it comes back by itself. Telegram and e-mail notifications still go out.
 
-**Coming up** (overview): the disks of servers with an agent that will be full within 60 days at the pace of the last 24 hours, the website certificates that expire within 30 days, and the virtualization storage above 80 %.
+**Coming up** (overview): the disks of servers with an agent that will really be full within 30 days, the website certificates that expire within 30 days, and the virtualization storage above 80 %.
+
+A date is only given when it can be trusted. A straight line through the curve of a disk cries wolf every night during the backup, and the day after someone copies a big file. So NetCockpit looks at the fullest moment of each day over the last 14 days, and gives a date only when:
+
+- it has at least 3 days of history;
+- at least 2 days out of 3 end fuller than the day before (steady growth, not a one-off copy);
+- the growth is well above how much the disk usually moves from one day to the next;
+- the last 3 days still grow (the job that filled it is not over).
+
+A disk emptied now and then (log rotation, a purge, backups kept a few days) only gets a date when each cycle ends fuller than the one before. A disk that only started filling lately counts once each of its last 3 days ended fuller. A disk that runs away (a log stuck in a loop) shows in hours, as soon as it is fuller than at any moment of the days before and still climbing. The date is a range when the pace of the last days differs from the long trend, with the reason under it and the curve of each day.
+
+Tested on simulated disks, 600 of each kind: no date for flat disks, nightly backups, weekly log rotations or one-off copies; the right date for steady growth. The same care went into the Prometheus alert **disk full within 24 h**: it no longer fires during nightly backups.
 
 **Brand and system**: each device sheet shows its brand and, when SNMP says it, its system ("Cisco · IOS", "Fortinet · FortiOS", "Synology · DSM"). It comes from the network card maker and from SNMP; nothing more is queried. You can search by brand.
 
