@@ -5,8 +5,8 @@
 const Look = (() => {
   const { $, $$, esc, icon, store } = App;
   const ACCENTS = { violet: ["#8a6cff", "#6a4cf0"], blue: ["#4f8cff", "#2563eb"], teal: ["#2fbfa0", "#0f8a73"], rose: ["#e0569b", "#c2306f"], graphite: ["#9aa0b4", "#4b5064"] };
-  const CARDS = ["route", "mini", "gauges", "problems", "busiest", "sites", "new", "web"];
-  const CARD_LABEL = { route: "ov.route", mini: "ov.mini", gauges: "lk.card.gauges", problems: "ov.problemsTitle", busiest: "ov.busiest", sites: "lk.card.sites", new: "ov.new", web: "ov.web" };
+  const CARDS = ["route", "mini", "gauges", "problems", "upcoming", "busiest", "sites", "new", "web"];
+  const CARD_LABEL = { route: "ov.route", mini: "ov.mini", gauges: "lk.card.gauges", problems: "ov.problemsTitle", upcoming: "up.title", busiest: "ov.busiest", sites: "lk.card.sites", new: "ov.new", web: "ov.web" };
   const DEF = { style: "new", fx: true, tvfx: true, accent: "violet", density: "comfy", org: "", logo: "", me: "", hidden: [] };
   const LOGO_MAX = 200 * 1024;
 

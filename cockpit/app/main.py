@@ -11,6 +11,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
+import acks
 import ai
 import auth
 import briefing
@@ -35,6 +36,7 @@ LOCK = threading.RLock()
 RESCAN = threading.Event()
 SCANNING = threading.Event()
 STATE_FILE = C.DATA_DIR / "state.json"
+ACKS = acks.Acks(C.DATA_DIR / "acks.json")
 
 
 # ---------------------------------------------------------------- état persistant du scan
@@ -174,8 +176,35 @@ def features():
 
 def site_alerts(mdl, live, site=None):
     """Alerts of one building (all of them without a filter): same list on the overview and the alerts screen."""
-    alerts = M.alerts_view(mdl, live["alerts"])
+    alerts = ACKS.annotate(M.alerts_view(mdl, live["alerts"]))
     return [a for a in alerts if a.get("site") == site] if site else alerts
+
+
+def upcoming(mdl, site=None, http=None, vc=None):
+    """Ce qui va arriver à la vitesse actuelle : disques qui se remplissent, certificats qui expirent, stockage qui sature."""
+    out = []
+    by_agent = {n.get("agent"): n for n in mdl.nodes.values() if n.get("agent")}
+    vol = lambda m: m.get("volume") or m.get("mountpoint") or ""
+    used = {(r["metric"].get("instance"), vol(r["metric"])): float(r["value"][1]) for r in (SRC.prom(SRC.DISK_USED) or [])}
+    for r in SRC.prom(SRC.DISK_FILL) or []:
+        inst, v = r["metric"].get("instance"), vol(r["metric"])
+        n = by_agent.get(inst)
+        if site and (not n or n.get("site") != site):
+            continue
+        try:
+            days = float(r["value"][1])
+        except (TypeError, ValueError):
+            continue
+        out.append({"kind": "disk", "node": n["id"] if n else None, "name": (n["name"] if n else inst), "what": v,
+                    "days": round(days, 1), "pct": round(used.get((inst, v)), 1) if used.get((inst, v)) is not None else None})
+    for h in http or []:
+        if h.get("cert_days") is not None and h["cert_days"] <= 30:
+            out.append({"kind": "cert", "node": None, "name": h["name"], "what": h.get("url"), "days": h["cert_days"], "pct": None})
+    for d in (vc or {}).get("datastores") or []:
+        if (d.get("used_pct") or 0) >= 80 and not site:
+            out.append({"kind": "datastore", "node": None, "name": d.get("name"), "what": None, "days": None, "pct": round(d["used_pct"], 1)})
+    out.sort(key=lambda x: (x["days"] is None, x["days"] if x["days"] is not None else -x["pct"]))
+    return out[:6]
 
 
 def overview(site=None):
@@ -191,6 +220,7 @@ def overview(site=None):
     vc = virt()
     inet_series = SRC.prom_range('avg(probe_icmp_duration_seconds{job="blackbox_icmp", role="internet", phase="rtt"}) * 1000', hours=24)
     new = [M.public_node(n, light=True) for n in mdl.nodes.values() if n.get("new") and (not site or n.get("site") == site)]
+    http_svc = services()["http"]
     return {
         "features": features(), "stats": M.stats(mdl, site), "sites": M.sites_view(mdl, CFG),
         "internet_path": M.internet_path(mdl),
@@ -207,7 +237,8 @@ def overview(site=None):
                                        "alarms": len(vc.get("alarms") or []),
                                        "datastore_max": max((d.get("used_pct") or 0 for d in vc.get("datastores") or []), default=None)},
         "zabbix": None if not ZBX else {"up": ZBX.state["up"], "problems": len(ZBX.state["problems"])},
-        "new_devices": new, "services": services()["http"],
+        "new_devices": new, "services": http_svc,
+        "upcoming": upcoming(mdl, site, http_svc, vc),
         "undeclared": undeclared(mdl),
     }
 
@@ -889,6 +920,16 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/rescan":
                 RESCAN.set()
                 return self._send(202, {"ok": True})
+            if url.path == "/api/ack":
+                aid = body.get("id")
+                if not isinstance(aid, str) or not aid or len(aid) > 200:
+                    return self._send(400, {"error": "id must be text"})
+                if body.get("release"):
+                    ACKS.release(aid)
+                    return self._send(200, {"ok": True})
+                if not ACKS.take(aid, body.get("by") if isinstance(body.get("by"), str) else ""):
+                    return self._send(400, {"error": "a first name is needed"})
+                return self._send(200, {"ok": True})
             if url.path == "/api/briefing/send":
                 ok = BRIEF.send_now()
                 if ok is None:
