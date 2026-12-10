@@ -18,7 +18,29 @@
     if (v && typeof v === "object") { const o = {}; for (const k in v) o[k] = shift(v[k], off, lo, hi); return o; }
     return v;
   }
-  const ACKS = {}, MUTES = {};
+  const ACKS = {}, MUTES = {}, FLOORS = {};
+  // Building view: floors changed in the online demo are kept in this tab only; devices follow their switch
+  function withPlan(base, plan) {
+    const floors = plan.floors.map((f) => Object.assign({}, f, { switches: [...(f.switches || [])], nets: [...(f.nets || [])] }));
+    const ids = new Set(floors.map((f) => f.id)), ofSw = {}, byId = {};
+    floors.forEach((f) => f.switches.forEach((sw) => { ofSw[sw] = f.id; }));
+    base.devices.forEach((d) => { byId[d.id] = d; });
+    const place = plan.place || {};
+    const devices = base.devices.map((d) => {
+      let f = ids.has(place[d.id]) ? place[d.id] : null;
+      for (let cur = d, hops = 0; !f && cur && hops < 32; cur = cur.sw && byId[cur.sw], hops++) f = ofSw[cur.id] || null;
+      if (!f && ids.has(d.floor)) f = d.floor;
+      if (!f) f = (floors.find((x) => x.infra) || floors[0]).id;
+      return Object.assign({}, d, { floor: f });
+    });
+    floors.forEach((f) => {
+      const here = devices.filter((d) => d.floor === f.id);
+      f.count = { total: here.length, postes: here.filter((d) => d.cat === "workstations").length,
+        down: here.filter((d) => ["down", "critical"].includes(d.status)).length, warning: here.filter((d) => d.status === "warning").length };
+    });
+    return Object.assign({}, base, { floors: floors.sort((a, b) => a.level - b.level), devices, saved: true, unplaced: [], pending: [],
+      angle: plan.angle || 0, pos: plan.pos || {}, place });
+  }
   const json = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: { "content-type": "application/json" } });
 
   window.fetch = async function (input, opts) {
@@ -40,6 +62,17 @@
       else if (b.id && b.by) MUTES[b.id] = { by: String(b.by).slice(0, 30), at: Math.floor(Date.now() / 1000), until: b.for === "never" ? null : Math.floor(Date.now() / 1000) + (b.for === "1h" ? 3600 : b.for === "24h" ? 86400 : (parseInt(b.for, 10) || 60) * 60) };
       return json({ ok: true });
     }
+    if (name === "building" && opts && opts.method === "POST") {
+      let b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { /* ignore */ }
+      await metaReady;
+      const r = await realFetch(`data/${fnv(`building|${b.site || ""}||`)}.json`);
+      if (!r.ok) return json({ error: "not in the online demo" }, 404);
+      const base = await r.json();
+      if (b.reset) { delete FLOORS[base.site]; return json(base); }
+      if (!Array.isArray(b.floors) || !b.floors.length) return json({ error: "floors: 1 to 30" }, 400);
+      if (!b.preview) FLOORS[base.site] = b;
+      return json(withPlan(base, b));
+    }
     let lang = "", bodyId = "";
     if (opts && opts.body) { try { const b = JSON.parse(opts.body); lang = b.lang || ""; bodyId = b.id || ""; } catch (e) { /* ignore */ } }
     const site = name.startsWith("ai/") ? "" : (u.searchParams.get("site") || "");
@@ -49,7 +82,8 @@
     if (!r.ok) return json({ error: "not in the online demo" }, 404);
     const snap = meta.snapshot || 0;
     const off = snap ? Date.now() / 1000 - snap : 0;
-    const out = shift(await r.json(), off, snap - 40 * 86400, snap + 2 * 86400);
+    let out = shift(await r.json(), off, snap - 40 * 86400, snap + 2 * 86400);
+    if (name === "building" && out && FLOORS[out.site]) out = withPlan(out, FLOORS[out.site]);
     if (out && Array.isArray(out.alerts)) {
       const now = Date.now() / 1000, isMuted = (a) => MUTES[a.id] && (MUTES[a.id].until == null || MUTES[a.id].until > now);
       const hidden = out.alerts.filter(isMuted).map((a) => Object.assign({}, a, { muted: MUTES[a.id] }));

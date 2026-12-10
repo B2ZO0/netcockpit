@@ -16,6 +16,7 @@ import ai
 import auth
 import briefing
 import config as C
+import building
 import forecast
 import model as M
 import scanner
@@ -40,6 +41,7 @@ STATE_FILE = C.DATA_DIR / "state.json"
 ACKS = acks.Acks(C.DATA_DIR / "acks.json")
 MUTES = acks.Mutes(C.DATA_DIR / "mutes.json")
 MUTE_FOR = {"1h": 3600, "24h": 86400, "never": None}
+BUILDINGS = building.Store(C.DATA_DIR / "building.json")   # étages de la vue Bâtiment, pour toute l'équipe
 
 
 # ---------------------------------------------------------------- état persistant du scan
@@ -437,6 +439,53 @@ def link_traffic(g, mdl):
         if t:
             n["link_bps"] = round((t.get("in") or 0) + (t.get("out") or 0))
     return g
+
+
+def port_bps(mdl):
+    """Débit (entrée + sortie, en bit/s) du port de switch de chaque équipement, pour faire circuler le trafic."""
+    try:
+        tr = traffic()
+    except Exception:  # Prometheus absent : pas de débit
+        return {}
+    out = {}
+    for n in mdl.nodes.values():
+        par = mdl.nodes.get(n.get("parent") or "") if n.get("link_kind") == "switch" and n.get("link") else None
+        t = tr.get((par.get("ip"), n["link"])) if par else None
+        if t:
+            out[n["id"]] = round((t.get("in") or 0) + (t.get("out") or 0))
+    return out
+
+
+def declared_sites():
+    return [s["name"] for s in CFG["sites"]]
+
+
+def building_view(site, store=None):
+    mdl, _ = current()
+    return building.view(mdl, site, declared_sites(), store or BUILDINGS, port_bps(mdl))
+
+
+def building_post(body):
+    """Vue Bâtiment : enregistrer les étages d'un bâtiment, les montrer sans enregistrer (preview), ou revenir à la
+    proposition de l'assistant (reset). Ne décrit que le dessin : rien n'est changé sur le réseau."""
+    mdl, _ = current()
+    site = body.get("site")
+    if not isinstance(site, str) or site not in [b for b, _ in building.buildings(mdl, declared_sites())]:
+        return 400, {"error": "site: one of the buildings"}
+    for k in ("reset", "preview"):
+        if not isinstance(body.get(k, False), bool):
+            return 400, {"error": f"{k}: true or false"}
+    if body.get("reset"):
+        BUILDINGS.reset(site)
+        return 200, building_view(site)
+    switches, nodes = building.ids(mdl, site)
+    plan, why = building.clean(body, switches, nodes)
+    if why:
+        return 400, {"error": why}
+    if body.get("preview"):
+        return 200, building_view(site, building.Preview(BUILDINGS, site, plan))
+    BUILDINGS.put(site, plan)
+    return 200, building_view(site)
 
 
 def nodegraph(hide_minor=True, site=None):
@@ -869,6 +918,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"title": title, "body": body}, headers={"Cache-Control": "no-store"})
             if p == "/api/features":
                 return self._send(200, features())
+            if p == "/api/building":
+                return self._send(200, building_view(site))
             if p == "/api/nodegraph":
                 return self._send(200, nodegraph(qs.get("hide_devices", "1") == "1", site))
             if p == "/metrics":
@@ -977,6 +1028,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not MUTES.mute(aid, by, seconds, alert.get("severity")):
                     return self._send(400, {"error": "a first name and a duration from 1 minute to 90 days are needed"})
                 return self._send(200, {"ok": True})
+            if url.path == "/api/building":
+                code, out = building_post(body)
+                return self._send(code, out)
             if url.path == "/api/briefing/send":
                 ok = BRIEF.send_now()
                 if ok is None:
