@@ -137,7 +137,7 @@ On the Topology screen, **Building** draws each building in 3D, floors pulled ap
 - **Click a floor** to open it flat, seen from above: the everyday view, with each device where it sits and its cable to the switch. In Edit, drag a device to put it where it really is.
 - **Click a switch** to zoom onto its faceplate with every port, as on the Switches screen. **Click a device** for its sheet.
 
-The map stays the default view of the Topology screen; the Building button switches to it and your browser remembers the choice. A direct link: `#/topology?view=building`.
+The map stays the default view of the Topology screen; the Building button switches to it and your browser remembers the choice. A direct link: `#/topology?view=building`. On the overview, the **3D** button of each building opens it there. Once the floors are saved, the wall screen (TV mode) adds a **Building** page to its rotation, at the angle the team chose; `#/tv?page=building` pins it.
 
 ### Customize (New or Classic style)
 
