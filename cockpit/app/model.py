@@ -149,6 +149,60 @@ def display_name(n, ov=None):
     return n.get("agent") or n["details"].get("vm_name") or n["details"].get("esx_name") or n.get("dns") or n.get("netbios") or n.get("name") or n.get("ip") or n["id"]
 
 
+_IPLIKE = re.compile(r"^\d+[.-]\d+[.-]\d+[.-]\d+$")
+_NO_MAC = {"00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff"}
+
+
+def twins(devices, scan_start, site_of=lambda ip: None):
+    """Le même poste vu à plusieurs adresses (bail DHCP changé, portable passé d'un réseau à l'autre) : seule
+    l'adresse active reste, les anciennes sont oubliées au lieu de traîner « absentes » pendant une semaine.
+
+    Un même poste : même adresse MAC (ARP, ou NetBIOS sur un réseau routé), sinon même nom NetBIOS ou DNS dans le même
+    bâtiment. Deux adresses actives en même temps restent toutes les deux (serveur à plusieurs adresses) ; une adresse
+    MAC derrière trois adresses actives ou plus est celle d'un routeur, elle ne dit rien. Sans adresse active, la plus
+    récente reste. Renvoie (adresses oubliées, {adresse gardée: première fois que ce poste a été vu})."""
+    present = {ip for ip, d in devices.items() if (d.get("last_seen") or 0) >= scan_start - 5}
+    parent = {ip: ip for ip in devices}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def join(ips):
+        for ip in ips[1:]:
+            parent[find(ip)] = find(ips[0])
+
+    keys = {}
+    for ip, d in devices.items():
+        mac = str(d.get("mac") or "").strip().lower()
+        if mac and mac not in _NO_MAC:
+            keys.setdefault(("mac", mac), []).append(ip)
+        site = site_of(ip)
+        nb = str(d.get("netbios") or "").strip().upper()
+        if len(nb) >= 2 and not _IPLIKE.match(nb):
+            keys.setdefault(("netbios", site, nb), []).append(ip)
+        dns = str(d.get("hostname") or "").strip().rstrip(".").lower()
+        if len(dns) >= 2 and dns not in ("localhost", "localhost.localdomain") and not _IPLIKE.match(dns):
+            keys.setdefault(("dns", site, dns), []).append(ip)
+    for k, ips in keys.items():
+        if len(ips) > 1 and not (k[0] == "mac" and sum(1 for ip in ips if ip in present) >= 3):
+            join(ips)
+    groups = {}
+    for ip in devices:
+        groups.setdefault(find(ip), []).append(ip)
+    stale, first = set(), {}
+    for ips in groups.values():
+        if len(ips) < 2:
+            continue
+        keep = [ip for ip in ips if ip in present] or [max(ips, key=lambda ip: devices[ip].get("last_seen") or 0)]
+        stale.update(ip for ip in ips if ip not in keep)
+        oldest = min((devices[ip].get("first_seen") or devices[ip].get("last_seen") or 0) for ip in ips)
+        first.update({ip: oldest for ip in keep})
+    return stale, first
+
+
 def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
     """Construit le modèle (sans les états en direct)."""
     now = now or time.time()
@@ -157,16 +211,20 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
     last_scan = scan.get("last_scan") or 0
     scan_start = scan.get("scan_started") or last_scan
 
-    # 1. Scan
-    for ip, d in (scan.get("devices") or {}).items():
-        if now - d.get("last_seen", now) > RETAIN_SECONDS:
+    # 1. Scan : un poste vu à plusieurs adresses ne garde que son adresse active
+    devices = {ip: d for ip, d in (scan.get("devices") or {}).items() if now - d.get("last_seen", now) <= RETAIN_SECONDS}
+    stale, first = twins(devices, scan_start, lambda ip: C.site_of(cfg, ip)[0])
+    for ip, d in devices.items():
+        if ip in stale:
             continue
         site, subnet = C.site_of(cfg, ip)
         role = classify(d)
+        seen = first.get(ip) or d.get("first_seen")
         m.node(m.by_ip(ip), ip=ip, role=role, source="scan", mac=d.get("mac"), vendor=d.get("vendor") or d.get("netbios_vendor"),
                dns=short(d.get("hostname"), strip), netbios=d.get("netbios"), ports=d.get("ports") or [],
-               site=site, subnet=subnet, first_seen=d.get("first_seen"), last_seen=d.get("last_seen"),
-               present=d.get("last_seen", 0) >= scan_start - 5, new=bool(d.get("new")),
+               site=site, subnet=subnet, first_seen=seen, last_seen=d.get("last_seen"),
+               present=d.get("last_seen", 0) >= scan_start - 5,
+               new=bool(d.get("new")) and not (ip in first and seen < (d.get("first_seen") or now) - 60),   # déjà vu ailleurs : pas nouveau
                details={"fqdn": d.get("hostname")})
         if role == "dc":
             m.nodes[m.by_ip(ip)]["critical"] = True
@@ -209,6 +267,10 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
                             "autres IP": ", ".join(i for i in ips if i != ip)})
             if v.get("host") in host_ids:
                 m.set_parent(nid, host_ids[v["host"]], kind="vm", force=True)
+            for other in ips:                         # la même VM vue par le scan à une autre de ses adresses : une seule fois
+                o = m.nodes.get(m.by_ip(other)) if other != ip else None
+                if o and o["sources"] == ["scan"]:
+                    del m.nodes[o["id"]]
 
     # 4. Agents (Alloy)
     for a in agents:
