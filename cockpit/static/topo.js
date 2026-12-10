@@ -124,7 +124,7 @@ const Topo = (() => {
           <label><input type="checkbox" id="o-ips"> ${t("tp.ips")}</label>
           <label><input type="checkbox" id="o-problems"> ${t("tp.problems")}</label>
         </div>
-        <div class="floating"><button class="sm" id="o-fit">${t("tp.fit")}</button><button class="sm" id="o-png">${t("tp.png")}</button><button class="sm" id="o-drawio" title="${esc(t("tp.drawioHint"))}">${t("tp.drawio")}</button><button class="sm" id="o-3d" aria-pressed="false" title="${esc(t("tp.3dHint"))}">${t("tp.3d")}</button></div>
+        <div class="floating"><button class="sm" id="o-fit">${t("tp.fit")}</button><button class="sm" id="o-png">${t("tp.png")}</button><button class="sm" id="o-drawio" title="${esc(t("tp.drawioHint"))}">${t("tp.drawio")}</button><button class="sm" id="o-3d" data-tview="building" title="${esc(t("tp.3dHint"))}">${t("tp.3d")}</button></div>
         <div class="floating topo-stats" id="topo-stats"></div>
       </div>
       <div class="floating topo-legend">
@@ -150,13 +150,7 @@ const Topo = (() => {
       a.download = `topology-${new Date().toISOString().slice(0, 10)}.drawio`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
-    const tilt = (on) => {
-      const el = $("#topo"); if (!el) return;
-      el.classList.toggle("tilt", on); $("#o-3d").setAttribute("aria-pressed", String(on)); $("#o-3d").classList.toggle("on", on);
-      if (cy) { cy.userPanningEnabled(!on); cy.userZoomingEnabled(!on); cy.autoungrabify(on); }
-    };
-    $("#o-3d").addEventListener("click", (e) => { e.stopPropagation(); tilt(!$("#topo").classList.contains("tilt")); });
-    $("#topo").addEventListener("click", () => { if ($("#topo").classList.contains("tilt")) tilt(false); }, true);
+    // « Vue 3D » : le bâtiment en vrai 3D (postes, switchs, baies), plus une carte plate penchée
     cy = cytoscape({ container: $("#topo"), wheelSensitivity: 0.25, minZoom: 0.05, maxZoom: 2.5, boxSelectionEnabled: false, style: styles(false) });
     cy.on("tap", "node", (e) => {
       const n = e.target;

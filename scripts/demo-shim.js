@@ -19,27 +19,24 @@
     return v;
   }
   const ACKS = {}, MUTES = {}, FLOORS = {};
-  // Building view: floors changed in the online demo are kept in this tab only; devices follow their switch
+  // Building view: the plan changed in the online demo (floors, rooms, devices moved) is kept in this tab only,
+  // placed with the same rules as the server (Building.lib.locate in building.js)
   function withPlan(base, plan) {
+    const lib = typeof Building !== "undefined" && Building.lib;
     const floors = plan.floors.map((f) => Object.assign({}, f, { switches: [...(f.switches || [])], nets: [...(f.nets || [])] }));
-    const ids = new Set(floors.map((f) => f.id)), ofSw = {}, byId = {};
-    floors.forEach((f) => f.switches.forEach((sw) => { ofSw[sw] = f.id; }));
-    base.devices.forEach((d) => { byId[d.id] = d; });
-    const place = plan.place || {};
+    const where = lib ? lib.locate(base, Object.assign({}, plan, { floors })) : null;
     const devices = base.devices.map((d) => {
-      let f = ids.has(place[d.id]) ? place[d.id] : null;
-      for (let cur = d, hops = 0; !f && cur && hops < 32; cur = cur.sw && byId[cur.sw], hops++) f = ofSw[cur.id] || null;
-      if (!f && ids.has(d.floor)) f = d.floor;
-      if (!f) f = (floors.find((x) => x.infra) || floors[0]).id;
-      return Object.assign({}, d, { floor: f });
+      const w = where && where.get(d.id);
+      return Object.assign({}, d, { floor: w ? w.floor : d.floor, room: w ? w.room : null });
     });
     floors.forEach((f) => {
       const here = devices.filter((d) => d.floor === f.id);
       f.count = { total: here.length, postes: here.filter((d) => d.cat === "workstations").length,
         down: here.filter((d) => ["down", "critical"].includes(d.status)).length, warning: here.filter((d) => d.status === "warning").length };
     });
-    return Object.assign({}, base, { floors: floors.sort((a, b) => a.level - b.level), devices, saved: true, unplaced: [], pending: [],
-      angle: plan.angle || 0, pos: plan.pos || {}, place });
+    return Object.assign({}, base, { floors: floors.sort((a, b) => a.level - b.level), devices, saved: true, pending: [],
+      unplaced: devices.filter((d) => !d.floor).map((d) => d.id), angle: plan.angle || 0, rooms: plan.rooms || [], size: plan.size || null,
+      place: plan.place || {}, room: plan.room || {}, spot: plan.spot || {} });
   }
   const json = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: { "content-type": "application/json" } });
 
