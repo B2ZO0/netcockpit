@@ -601,13 +601,15 @@ def do_scan():
                 if key not in SCAN["known_macs"]:
                     SCAN["known_macs"][key] = now
                     is_new = baseline
+                # une adresse reprise par un autre équipement (autre MAC) ne garde rien de l'ancien : ni son nom, ni sa date
+                same = not rec.get("mac") or not old.get("mac") or rec["mac"] == old["mac"]
                 for k in ("hostname", "netbios", "mac", "vendor", "netbios_vendor"):
-                    if not rec.get(k) and old.get(k):
+                    if same and not rec.get(k) and old.get(k):
                         rec[k] = old[k]
-                if not rec.get("ports") and old.get("ports"):
+                if same and not rec.get("ports") and old.get("ports"):
                     rec["ports"] = old["ports"]
-                rec.update(first_seen=old.get("first_seen", now), last_seen=now,
-                           new_since=now if is_new else old.get("new_since"))
+                rec.update(first_seen=old.get("first_seen", now) if same else now, last_seen=now,
+                           new_since=now if is_new else old.get("new_since") if same else None)
                 SCAN["devices"][ip] = rec
             for ip in [ip for ip, d in SCAN["devices"].items() if now - d.get("last_seen", 0) > M.RETAIN_SECONDS]:
                 del SCAN["devices"][ip]
