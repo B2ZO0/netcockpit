@@ -369,6 +369,17 @@ def view(mdl, site, declared, store, bps=None, now=None):
     return out
 
 
+def floor_of(mdl, site, nid, store):
+    """L'étage d'un équipement, pour sa fiche : seulement quand l'équipe a enregistré les étages de ce bâtiment
+    (une proposition jamais vérifiée n'a pas à apparaître ailleurs que dans la vue Bâtiment)."""
+    plan = store.get(site) if site else None
+    if not plan:
+        return None
+    fid = assign(mdl, site, plan).get(nid)
+    f = next((x for x in plan["floors"] if x["id"] == fid), None)
+    return {k: f.get(k) for k in ("id", "level", "name", "use", "kind")} if f else None
+
+
 def ids(mdl, site):
     """(switchs, équipements) d'un bâtiment : ce qu'un plan enregistré peut désigner."""
     devs = _devices(mdl, site)

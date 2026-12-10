@@ -363,6 +363,7 @@ def node_detail(nid):
     p = mdl.nodes.get(n.get("parent") or "")
     d["parent_name"] = p["name"] if p else None
     d["plugged"] = plugged(mdl, n, p)
+    d["floor"] = building.floor_of(mdl, n.get("site"), nid, BUILDINGS) if n["role"] not in ("subnet", "site") else None
     d["children"] = [{"id": c["id"], "name": c["name"], "status": c["status"], "role_label": c["role_label"], "ip": c.get("ip"),
                       "link": c.get("link")} for c in mdl.nodes.values() if c.get("parent") == nid][:200]
     ip = n.get("ip")
