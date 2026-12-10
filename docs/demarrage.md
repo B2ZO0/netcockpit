@@ -100,7 +100,7 @@ Ouvre `http://<IP de la VM>:8088`. Le premier scan prend **2 à 5 minutes**.
 | Écran | Ce que tu y trouves |
 |---|---|
 | Vue d'ensemble | Une phrase qui dit si tout va bien, la route vers Internet, une mini-topologie, les problèmes en cours, ce qui va arriver (disques qui se remplissent, certificats qui expirent), tes bâtiments. |
-| Topologie | L'arbre complet : Internet → firewall → bâtiments → réseaux → switchs → serveurs → VM, avec le trafic qui circule sur les liens. « Problèmes seulement » et « Vue 3D » pour un écran mural. |
+| Topologie | L'arbre complet : Internet → firewall → bâtiments → réseaux → switchs → serveurs → VM, avec le trafic qui circule sur les liens. « Problèmes seulement » et « Vue 3D » pour un écran mural. **Bâtiment** (bêta, en haut de l'écran) dessine chaque bâtiment étage par étage (voir plus bas). |
 | VMware | Chaque ESXi, ses VM, les datastores, les alarmes. |
 | Switchs | Qui est branché sur quel port (via les ESXi, les serveurs Linux ou le SNMP). |
 | Inventaire | Tous les équipements, filtrables, exportables en CSV. |
@@ -127,6 +127,17 @@ Un disque vidé de temps en temps (rotation des logs, purge, sauvegardes gardée
 Testé sur des disques simulés, 600 de chaque sorte : aucune date pour les disques stables, les sauvegardes de nuit, les rotations de logs ou les copies ponctuelles ; la bonne date pour les disques qui se remplissent. Même soin pour l'alerte Prometheus **disque plein sous 24 h** : elle ne se déclenche plus pendant les sauvegardes de nuit.
 
 **Marque et système** : la fiche de chaque équipement donne sa marque et, quand le SNMP le dit, son système (« Cisco · IOS », « Fortinet · FortiOS », « Synology · DSM »). C'est déduit du fabricant de la carte réseau et du SNMP : rien de plus n'est interrogé. La recherche trouve aussi par marque.
+
+### La vue Bâtiment, étage par étage (bêta)
+
+Sur l'écran Topologie, **Bâtiment** dessine chaque bâtiment en 3D, étages écartés : les switchs, serveurs, postes, imprimantes et bornes Wi-Fi en petits objets 3D, le trafic qui circule sur les câbles et monte entre les étages, et ce qui est en panne qui brille en rouge, avec une carte qui dit depuis quand, à quel étage et sur quel port de switch. La taille du bâtiment suit ce qu'il contient : plus de postes donnent des étages plus grands, plus de switchs d'étage donnent plus d'étages. Rien n'est jamais modifié sur le réseau : ce n'est qu'un dessin.
+
+- **L'assistant propose les étages tout seul.** Un étage = un switch : la salle serveurs reçoit le switch cœur, les serveurs et le pare-feu, puis chaque switch qui dessert des postes a son étage, dans l'ordre de leurs noms (« SW-ETAGE2 », « SW-FLOOR2 », « SW-2E » vont au 2e étage, « SW-RDC » au rez-de-chaussée). Les équipements branchés sur un switch le suivent, petits switchs de bureau compris. Sans SNMP, un étage = un réseau.
+- **Modifier** pour corriger : dire à quel étage est chaque switch, nommer les étages et leur usage (« Direction »), monter ou descendre un étage, en ajouter ou en retirer, déplacer un équipement à la main, et choisir un des quatre angles fixes (pas de rotation libre, pour qu'un petit PC derrière un écran mural suive). **Enregistrer** le garde pour toute l'équipe, dans `data/building.json`. **Proposer automatiquement** repart de l'assistant. Un switch qui apparaît plus tard et dessert plusieurs équipements attend dans « à placer », plutôt que d'être posé au mauvais étage.
+- **Clic sur un étage** : il s'ouvre à plat, vu du dessus. C'est la vue de tous les jours, chaque équipement à sa place avec son câble jusqu'au switch. En mode Modifier, glisse un équipement pour le mettre où il est vraiment.
+- **Clic sur un switch** : zoom sur sa face avant avec tous ses ports, comme l'écran Switchs. **Clic sur un équipement** : sa fiche.
+
+La carte reste la vue par défaut de l'écran Topologie ; le bouton Bâtiment passe de l'une à l'autre et ton navigateur retient le choix. Lien direct : `#/topology?view=building`.
 
 ### Personnaliser (style Nouveau ou Classique)
 

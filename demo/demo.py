@@ -30,7 +30,7 @@ os.environ.update(COCKPIT_AUTH=os.environ.get("DEMO_AUTH", "off"), COCKPIT_PORT=
 cfg = open(CONFIG_SRC, encoding="utf-8").read()
 if WITH_SNMP:
     cfg = cfg.replace('community: ""          # or', 'community: "demo"      # or').replace(
-        "devices: []            # IPs", "devices: [10.10.0.250, 10.10.0.251, 10.20.0.250]   # IPs")
+        "devices: []            # IPs", "devices: [10.10.0.250, 10.10.0.251, 10.10.0.252, 10.20.0.250]   # IPs")
 cfg = cfg.replace("http_checks:\n", 'http_checks:\n  - { name: Intranet, url: "https://intranet.example.local" }\n  - { name: Public website, url: "https://www.example.com" }\n')
 open(f"{WORK}/cockpit.yml", "w", encoding="utf-8").write(cfg)
 
@@ -55,6 +55,7 @@ add("10.10.0.30", "Synology Incorporated", [22, 80, 443, 445, 5000], "nas01", "N
 add("10.10.0.31", "Hewlett Packard", [22, 135, 445, 3389], "srv-backup", "BACKUP01", "94:57:a5")
 add("10.10.0.250", "Aruba, a Hewlett Packard Enterprise Company", [22, 23, 80, 443], None, None, "88:3a:30")
 add("10.10.0.251", "Aruba, a Hewlett Packard Enterprise Company", [22, 80, 443], None, None, "88:3a:30")
+add("10.10.0.252", "Aruba, a Hewlett Packard Enterprise Company", [22, 80, 443], None, None, "88:3a:30")
 add("10.10.0.245", "Ubiquiti Inc", [22, 443], None, None, "fc:ec:da")
 add("10.10.0.246", "Ubiquiti Inc", [22, 443], None, None, "fc:ec:da")
 add("10.10.0.60", "Kyocera Display", [80, 443, 9100], "prn-ground", None, "00:17:c8")
@@ -123,15 +124,17 @@ def macof(ip):
 
 # ---------- SNMP simulé
 SW = {"10.10.0.250": {"name": "SW-CORE", "n": 24}, "10.10.0.251": {"name": "SW-A-FLOOR1", "n": 48},
-      "10.20.0.250": {"name": "SW-SITE-B", "n": 48}}
+      "10.10.0.252": {"name": "SW-A-FLOOR2", "n": 24}, "10.20.0.250": {"name": "SW-SITE-B", "n": 48}}
+# Site A on three levels: server room, then one switch per floor (the building view proposes them on its own)
 PLUG = {"10.10.0.250": {1: "10.10.0.5", 2: "10.10.0.5", 3: "10.10.0.6", 4: "10.10.0.6", 5: "10.10.0.11",
                           6: "10.10.0.30", 7: "10.10.0.31", 20: "10.10.0.245"},
-        "10.10.0.251": {**{k: f"10.10.0.{100 + k - 1}" for k in range(1, 25)}, 30: "10.10.0.60", 31: "10.10.0.61",
-                          **{32 + k: f"10.10.0.{150 + k}" for k in range(6)}, 40: "10.10.0.246"},
+        "10.10.0.251": {**{k: f"10.10.0.{100 + k - 1}" for k in range(1, 15)}, 30: "10.10.0.60",
+                          **{32 + k: f"10.10.0.{150 + k}" for k in range(4)}, 40: "10.10.0.246"},
+        "10.10.0.252": {**{k: f"10.10.0.{114 + k - 1}" for k in range(1, 11)}, 20: "10.10.0.61", 13: "10.10.0.154", 14: "10.10.0.155"},
         "10.20.0.250": {**{k: f"10.20.0.{100 + k - 1}" for k in range(1, 19)}, 30: "10.20.0.60", 40: "10.20.0.245",
                            **{32 + k: f"10.20.0.{150 + k}" for k in range(4)}}}
-UPL = {"10.10.0.250": {24: ("SW-A-FLOOR1", "1/1/48"), 22: ("SW-SITE-B", "1/1/48"), 23: ("FW-EDGE", "port1")},
-       "10.10.0.251": {48: ("SW-CORE", "1/1/24")}, "10.20.0.250": {48: ("SW-CORE", "1/1/22")}}
+UPL = {"10.10.0.250": {24: ("SW-A-FLOOR1", "1/1/48"), 21: ("SW-A-FLOOR2", "1/1/24"), 22: ("SW-SITE-B", "1/1/48"), 23: ("FW-EDGE", "port1")},
+       "10.10.0.251": {48: ("SW-CORE", "1/1/24")}, "10.10.0.252": {24: ("SW-CORE", "1/1/21")}, "10.20.0.250": {48: ("SW-CORE", "1/1/22")}}
 def fake_walk(ip, community, oid, timeout=60):
     if ip not in SW:
         return {}
