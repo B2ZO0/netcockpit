@@ -8,7 +8,24 @@ const Topo = (() => {
     hypervisor: 8, dc: 9, server: 10, nas: 11, vm: 12, linux: 13, windows: 14, group: 20 };
   const opts = Object.assign({ group: true, vms: true, problems: false, ips: true }, store.get("topo", {}));
   const expanded = new Set();
-  let cy = null, data = null, sig = "", blinkTimer = null;
+  let cy = null, data = null, sig = "", blinkTimer = null, shown = null;
+
+  // ------------------------------------------------------------ la carte ou le bâtiment (bêta) : le choix est gardé
+  function viewMode() {
+    const q = new URLSearchParams(location.hash.split("?")[1] || "").get("view");
+    return q === "building" || q === "map" ? q : opts.view === "building" ? "building" : "map";
+  }
+  function switcher(cur) {
+    return `<div class="seg tview" role="tablist" aria-label="${esc(t("bd.views"))}">${["map", "building"].map((v) =>
+      `<button type="button" role="tab" data-tview="${v}" class="${v === cur ? "on" : ""}" aria-selected="${v === cur}">${esc(t(v === "map" ? "bd.map" : "bd.tab"))}${v === "building" ? `<sup class="beta">${esc(t("bd.beta"))}</sup>` : ""}</button>`).join("")}</div>`;
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tview]");
+    if (!b || b.classList.contains("on")) return;
+    opts.view = b.dataset.tview; store.set("topo", opts);
+    history.replaceState(null, "", `#/topology${opts.view === "building" ? "?view=building" : ""}`);
+    App.refresh(true);
+  });
   let mini = null;
 
   const nodeColor = (n) => (n.role === "subnet" ? COLORS.net : n.role === "site" ? COLORS.magenta : (COLORS[n.status] || COLORS.unknown));
@@ -100,6 +117,7 @@ const Topo = (() => {
     container.innerHTML = `
       <div id="topo"></div>
       <div class="topo-bar">
+        <div class="floating">${switcher("map")}</div>
         <div class="floating">
           <label><input type="checkbox" id="o-group"> ${t("tp.group")}</label>
           <label><input type="checkbox" id="o-vms"> ${t("tp.vms")}</label>
@@ -353,13 +371,20 @@ const Topo = (() => {
   App.register("topology", {
     full: true,
     async render(container, first) {
+      if (viewMode() === "building") {
+        if (shown !== "building") { first = true; clearInterval(blinkTimer); if (cy) { cy.destroy(); cy = null; } }
+        shown = "building";
+        return Building.render(container, first);
+      }
+      if (shown === "building") { Building.leave(); first = true; }
+      shown = "map";
       if (first || !cy || !document.getElementById("topo")) { sig = ""; if (cy) cy.destroy(); build(container); }
       data = await App.api("api/graph");
       App.setFeatures(data.features);
       $("#page-sub").textContent = App.state.site ? `${App.words().one}${I18n.lang === "fr" ? " : " : ": "}${I18n.name(App.state.site)}` : App.allSites();
       draw();
     },
-    leave() { clearInterval(blinkTimer); if (cy) { cy.destroy(); cy = null; } },
+    leave() { clearInterval(blinkTimer); if (cy) { cy.destroy(); cy = null; } if (shown === "building") Building.leave(); shown = null; },
   });
-  return { highlight, drawMini, dropMini };
+  return { highlight, drawMini, dropMini, switcher };
 })();

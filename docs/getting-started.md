@@ -100,7 +100,7 @@ Open `http://<host IP>:8088`. The first scan takes **2 to 5 minutes**.
 | Screen | What you find there |
 |---|---|
 | Overview | One sentence saying whether all is well, the route to the Internet, a mini topology, open problems, what is coming up (disks filling up, certificates expiring), your buildings. |
-| Topology | The full tree: Internet → firewall → buildings → networks → switches → servers → VMs, with the traffic moving along the links. "Problems only" and "3D view" for a wall screen. |
+| Topology | The full tree: Internet → firewall → buildings → networks → switches → servers → VMs, with the traffic moving along the links. "Problems only" and "3D view" for a wall screen. **Building** (beta, at the top of the screen) draws each building floor by floor (see below). |
 | VMware | Every ESXi host, its VMs, datastores, alarms. |
 | Switches | What is plugged into which port (through ESXi hosts, Linux servers or SNMP). |
 | Inventory | Every device, filterable, CSV export. |
@@ -127,6 +127,17 @@ A disk emptied now and then (log rotation, a purge, backups kept a few days) onl
 Tested on simulated disks, 600 of each kind: no date for flat disks, nightly backups, weekly log rotations or one-off copies; the right date for steady growth. The same care went into the Prometheus alert **disk full within 24 h**: it no longer fires during nightly backups.
 
 **Brand and system**: each device sheet shows its brand and, when SNMP says it, its system ("Cisco · IOS", "Fortinet · FortiOS", "Synology · DSM"). It comes from the network card maker and from SNMP; nothing more is queried. You can search by brand.
+
+### Building view, floor by floor (beta)
+
+On the Topology screen, **Building** draws each building in 3D, floors pulled apart: the switches, servers, workstations, printers and Wi-Fi access points as small 3D objects, the traffic running along the cables and up between floors, and what is down glowing red, with a card that says since when, on which floor and on which switch port. The size of the building follows what it holds: more workstations make larger floors, more floor switches make more floors. Nothing is ever changed on the network: it is only a drawing.
+
+- **The assistant suggests the floors by itself.** A floor is a switch: the server room gets the core switch, the servers and the firewall, then each switch that serves workstations gets its own floor, in the order of their names ("SW-FLOOR2", "SW-ETAGE2", "SW-2E" go to the 2nd floor, "SW-RDC" to the ground floor). The devices plugged into a switch follow it, small desk switches included. Without SNMP, a floor is a network.
+- **Edit** to correct it: say which floor each switch is on, name the floors and what they are for ("Management"), move a floor up or down, add or remove one, move a device by hand, and pick one of four fixed angles (no free rotation, so a small PC behind a wall screen keeps up). **Save** keeps it for the whole team, in `data/building.json`. **Suggest floors** starts again from the assistant. A switch that appears later and serves several devices waits in "to place" instead of landing on the wrong floor.
+- **Click a floor** to open it flat, seen from above: the everyday view, with each device where it sits and its cable to the switch. In Edit, drag a device to put it where it really is.
+- **Click a switch** to zoom onto its faceplate with every port, as on the Switches screen. **Click a device** for its sheet.
+
+The map stays the default view of the Topology screen; the Building button switches to it and your browser remembers the choice. A direct link: `#/topology?view=building`.
 
 ### Customize (New or Classic style)
 
