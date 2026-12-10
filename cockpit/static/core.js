@@ -305,6 +305,10 @@ const App = (() => {
     add("d.type", esc(roleLabel(n)));
     add("d.os", esc(n.os));
     add("d.site", esc(n.site)); add("d.subnet", esc(n.subnet));
+    if (n.floor && typeof Building !== "undefined") {   // étages enregistrés par l'équipe (vue Bâtiment)
+      const f = n.floor, use = f.use || (f.kind === "servers" ? t("bd.servers") : f.kind === "offices" ? t("bd.offices") : "");
+      add("d.floor", `<a href="#/topology?view=building">${esc([Building.levelName(f), use].filter(Boolean).join(" · "))}</a>`);
+    }
     if (n.parent_name) add(n.link ? "d.plugged" : "d.attached", `${esc(n.parent_name)}${n.link ? `, ${t("d.port")} <b>${esc(n.link)}</b>` : ""}`);
     if (n.vm) add("d.esxiHost", esc(n.vm.host));
     add("d.ports", (n.ports || []).join(", "));
