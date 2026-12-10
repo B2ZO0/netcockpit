@@ -226,6 +226,18 @@ class SavedPlan(unittest.TestCase):
         self.assertEqual(v["site"], SITE)
 
 
+class DeviceSheet(unittest.TestCase):
+    def test_floor_shows_only_once_the_team_saved_the_floors(self):
+        n = head_office()
+        self.assertIsNone(B.floor_of(n.model(), SITE, "pc100", mock.Mock(get=lambda s: None)))
+        plan = B.clean(B.propose(n.model(), SITE))[0]
+        plan["floors"][1]["use"] = "Accueil"
+        store = mock.Mock(get=lambda s: plan if s == SITE else None)
+        self.assertEqual(B.floor_of(n.model(), SITE, "pc100", store), {"id": "f1", "level": 1, "name": None, "use": "Accueil", "kind": "offices"})
+        self.assertIsNone(B.floor_of(n.model(), SITE, "vm1", store))          # une VM : son hôte a l'étage
+        self.assertIsNone(B.floor_of(n.model(), None, "pc100", store))
+
+
 class Clean(unittest.TestCase):
     def floor(self, **kw):
         f = {"id": "f0", "name": "Étage 1", "use": "Bureaux", "level": 1, "switches": ["sw1"], "nets": ["10.1.0.0/24"], "infra": False}
