@@ -247,7 +247,8 @@ const Building = (() => {
       if (!lite) s += trays(f, z);
       devs.sort((a, b) => depth(pos[a.id].x, pos[a.id].y) - depth(pos[b.id].x, pos[b.id].y));
       devs.forEach((d) => {
-        if (lite && kindOf(d) === "desk" && !d.alarm) { s += box(pos[d.id].x - 17, pos[d.id].y - 11, z, 34, 22, 3, "desk"); return; }
+        // pendant un quart de tour d'un grand bâtiment : les étages, les switchs et les serveurs seulement
+        if (lite && !["switch", "edge", "rack"].includes(kindOf(d))) return;
         s += device(d, pos[d.id], z, lite);
       });
       const more = L.plans[i].more;
@@ -344,7 +345,7 @@ const Building = (() => {
     cancelAnimationFrame(anim);
     const done = () => { phi = ((to % 360) + 360) % 360; if (draft) draft.angle = phi; else store.set("bld.angle", phi); paint(false); angleButtons(); };
     if (!fxOn()) { setVB(frame(to)); done(); return; }
-    const t0 = performance.now(), dur = 650, big = D.devices.length > 400, v0 = VB, v1 = frame(to);
+    const t0 = performance.now(), dur = 650, big = D.devices.length > 250, v0 = VB, v1 = frame(to);
     $("#bld-card").classList.add("hidden"); $("#bld-lead").innerHTML = "";
     const step = (now) => {
       const k = Math.min(1, (now - t0) / dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -747,6 +748,22 @@ const Building = (() => {
   }
   function leave() { cancelAnimationFrame(anim); clearTimeout(previewT); ro.disconnect(); root = null; D = null; L = null; draft = null; flat = null; focus = null; sig = ""; }
 
+  // écran mural (mode télé) : le bâtiment seul, à l'angle choisi par l'équipe, sans boutons ni édition
+  function wall(container, d) {
+    if (!container) return;
+    if (!root || root.parentNode !== container) {
+      container.innerHTML = `<div class="bld bld-tv" id="bld"><svg id="bld-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(t("bd.aria"))}"></svg>
+        <svg class="bld-lead" id="bld-lead" aria-hidden="true"></svg><div class="bld-card hidden" id="bld-card"></div>
+        <div class="hidden"><div id="bld-flat"></div><div id="bld-move"></div><div id="bld-side"></div><div id="bld-stats"></div><div id="bld-sites"></div><span id="bld-angle"></span></div></div>`;
+      root = $("#bld"); sig = ""; draft = null; flat = null; focus = null;
+      ro.disconnect(); ro.observe(root);
+    }
+    if (!d || !d.floors.length) return;
+    const first = !L;
+    D = d; phi = d.angle || 0;
+    draw(first);
+  }
+
   App.onRestyle(() => { sig = ""; });
-  return { render, leave, levelName };
+  return { render, leave, levelName, wall };
 })();

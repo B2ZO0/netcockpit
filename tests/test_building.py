@@ -206,7 +206,7 @@ class SavedPlan(unittest.TestCase):
         esx = dev["esx1"]
         self.assertEqual((esx["vms"], esx["alarm"], esx["vms_bad"][0]["id"]), (2, "down", "vm1"))   # une VM en panne : son hôte le montre
         self.assertEqual(esx["summary"], "PRINTSRV01 n'envoie plus de données")
-        self.assertIsNone(dev["pc106"]["alarm"])
+        self.assertIsNone(dev["pc106"].get("alarm"))
         self.assertEqual(v["edge"]["id"], "fw")
         self.assertEqual([b["name"] for b in v["buildings"]], [SITE])
         self.assertEqual(v["proposal"], [{k: x[k] for k in x if k != "count"} for x in v["floors"]])

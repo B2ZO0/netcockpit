@@ -185,7 +185,7 @@
         const cats = st.categories.map((c) => `<div class="cat">${icon(CAT_ICON[c.key] || "monitor")}<div><b>${c.total}</b><small>${esc(t(`cat.${c.key}`) || c.label)}</small>${c.down ? `<span class="warnc">${t("cat.down", { n: c.down })}</span>` : c.warning ? `<span class="warnc" style="color:var(--warning)">${t("cat.warn", { n: c.warning })}</span>` : c.absent ? `<small>${t("cat.absent", { n: c.absent })}</small>` : ""}</div></div>`).join("");
         return `<div class="site" data-site="${esc(st.name)}" title="${esc(t("site.open"))}"><div class="site-head">${roleIcon("site")}
           <div style="min-width:0"><h3>${esc(I18n.name(st.name))}</h3><div class="nets mono">${st.subnets.map(esc).join("  ") || t("site.noNets")}</div></div>
-          <div class="right"><span class="badge b-up">${lamp("up")}${t("site.online", { n: tt.up + tt.warning })}</span>${tt.down ? `<span class="badge b-down">${t("site.down", { n: tt.down })}</span>` : ""}${st.alerts ? `<span class="badge b-warning">${t("site.alerts", { n: st.alerts })}</span>` : ""}</div></div>
+          <div class="right"><button type="button" class="sm b3d" data-b3d="${esc(st.name)}" title="${esc(t("bd.open3d"))}">${icon("cube")}<span>3D</span></button><span class="badge b-up">${lamp("up")}${t("site.online", { n: tt.up + tt.warning })}</span>${tt.down ? `<span class="badge b-down">${t("site.down", { n: tt.down })}</span>` : ""}${st.alerts ? `<span class="badge b-warning">${t("site.alerts", { n: st.alerts })}</span>` : ""}</div></div>
           <div class="cats">${cats}</div></div>`;
       }).join("");
       const servers = d.servers.slice().sort((a, b) => Math.max(b.cpu || 0, b.mem || 0, b.disk || 0) - Math.max(a.cpu || 0, a.mem || 0, a.disk || 0)).slice(0, 8);
@@ -232,6 +232,13 @@
       bindNodes(el);
       $$("[data-go]", el).forEach((c) => c.addEventListener("click", () => { location.hash = c.dataset.go; }));
       $$(".site", el).forEach((c) => c.addEventListener("click", () => { App.state.site = c.dataset.site; App.store.set("site", c.dataset.site); location.hash = "#/topology"; }));
+      // le même bâtiment, en 3D étage par étage (vue Bâtiment)
+      $$("[data-b3d]", el).forEach((b) => b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        App.state.site = b.dataset.b3d; App.store.set("site", b.dataset.b3d);
+        App.store.set("topo", Object.assign(App.store.get("topo", {}), { view: "building" }));
+        location.hash = "#/topology?view=building";
+      }));
       // mini-topologie (graphe rechargé au plus toutes les 60 s)
       try {
         if (!graphCache.d || Date.now() - graphCache.t > 60000 || graphCache.site !== App.state.site) graphCache = { t: Date.now(), site: App.state.site, d: await api("api/graph") };
@@ -255,6 +262,8 @@
     if (d.servers.some((x) => x.net_in != null) || (TV.sw && TV.sw.switches.length) || d.internet_series.length) p.push("network");
     if (d.alerts.length > 3) p.push("alerts");
     p.push("map");
+    // le bâtiment en 3D, une fois que l'équipe a enregistré ses étages (vue Bâtiment) ; ou épinglé par #/tv?page=building
+    if (TV.bld && TV.bld.floors.length && (TV.bld.saved || tvOpt().get("page") === "building")) p.push("building");
     return p;
   };
   const tvBar = (v, warn, bad) => `<div class="tv-bar"><span style="width:${Math.max(0, Math.min(100, v || 0))}%;background:${v == null ? "var(--line2)" : v >= bad ? "var(--down)" : v >= warn ? "var(--warning)" : "var(--up)"}"></span></div>`;
@@ -345,6 +354,7 @@
       return `<div class="tv-net">${inet}${srv}${sws}</div>`;
     }
     if (name === "alerts") return `<div class="panel tv-full-panel tv-fit"><h2>${t("ov.problemsTitle")} · ${problems}</h2>${tvList(d.alerts, 20)}</div>`;
+    if (name === "building") return `<div class="panel tv-full-panel tv-map-panel"><h2>${esc(I18n.name(TV.bld.site))}</h2><div class="tv-map tv-bld" id="tv-bld"></div></div>`;
     return `<div class="panel tv-full-panel tv-map-panel"><h2>${t("ov.mini")}</h2><div class="tv-map" id="tv-map"></div></div>`;
   }
 
@@ -358,6 +368,7 @@
     const headline = inetUp === "down" ? t("ov.outage") : problems ? t("ov.problems", { n: problems }) : t("ov.nominal");
     const scope = App.state.site ? I18n.name(App.state.site) : App.allSites();
     Topo.dropMini();
+    if (typeof Building !== "undefined") Building.leave();
     el.innerHTML = `<div class="tv">
       <div class="tv-head verdict ${mood}"><span class="beacon"></span><div><h2>${esc(headline)}</h2><div class="facts">${esc(scope)} · ${t("tv.updated", { t: fmt.time(TV.shownAt / 1000) })}</div></div><div class="tv-clock mono" id="tv-clock"></div></div>
       <div class="tv-lost">${esc(t("tv.lost"))}</div>
@@ -373,6 +384,7 @@
     const fb = $("#tv-full");
     if (!document.documentElement.requestFullscreen || document.fullscreenElement) fb.classList.add("hidden");
     fb.addEventListener("click", () => { document.documentElement.requestFullscreen().then(() => fb.classList.add("hidden")).catch(() => {}); });
+    if (name === "building" && typeof Building !== "undefined") Building.wall($("#tv-bld"), TV.bld);
     if (name === "map") {
       try {
         if (!graphCache.d || Date.now() - graphCache.t > 60000 || graphCache.site !== App.state.site) graphCache = { t: Date.now(), site: App.state.site, d: await api("api/graph") };
@@ -386,9 +398,9 @@
     async render(el) {
       document.body.classList.add("tv-mode");
       TV.el = el;
-      const [d, sw] = await Promise.all([api("api/overview"), api("api/switches").catch(() => null)]);
+      const [d, sw, bld] = await Promise.all([api("api/overview"), api("api/switches").catch(() => null), api("api/building").catch(() => null)]);
       App.setAlertCount(d.alerts_count);
-      TV.data = d; TV.sw = sw; TV.shownAt = Date.now();
+      TV.data = d; TV.sw = sw; TV.bld = bld; TV.shownAt = Date.now();
       const o = tvOpt(), pin = o.get("page");
       if (pin && tvPages().includes(pin)) { TV.page = tvPages().indexOf(pin); TV.paused = true; }
       if (!TV.rot) {
@@ -414,6 +426,7 @@
       if (TV.keys) { document.removeEventListener("keydown", TV.keys); TV.keys = null; }
       TV.el = null; TV.paused = false; TV.page = 0;
       Topo.dropMini();
+      if (typeof Building !== "undefined") Building.leave();
     },
   });
 

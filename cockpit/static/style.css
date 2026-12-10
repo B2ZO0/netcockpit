@@ -995,3 +995,9 @@ sup.beta { font-size: 9px; letter-spacing: .06em; text-transform: uppercase; col
 .bld-lead.warn path { stroke: color-mix(in srgb, var(--warning) 70%, transparent); } .bld-lead.warn circle { fill: var(--warning); }
 .bld.flat .bld-lead, .bld.editing .bld-lead { display: none; }
 .bs-reset { flex-basis: 100%; text-align: left; }
+.site-head .b3d { display: inline-flex; gap: 5px; align-items: center; color: var(--violet); border-color: color-mix(in srgb, var(--violet) 40%, transparent); background: transparent; }
+.site-head .b3d svg { width: 14px; height: 14px; }
+.tv-bld { position: relative; }
+.bld.bld-tv { position: absolute; inset: 0; background: transparent; background-image: none; }
+.bld-tv #bld-svg { top: 0; bottom: 0; height: 100%; }
+.bld-tv .bld-card { pointer-events: none; }
