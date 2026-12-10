@@ -73,21 +73,6 @@ const Liquid = (() => {
     clearTimeout(page.tm); page.tm = setTimeout(() => view.classList.remove("lq-page"), 700);
   }
 
-  // ------------------------------------------------------------ la lumière suit le pointeur sur les cartes
-  let lit = null, raf = 0, px = 0, py = 0;
-  function light() {
-    raf = 0;
-    const el = on() && document.elementFromPoint(px, py);
-    const card = el && el.closest(".panel, .gauge, .verdict, .tv-srv");
-    if (lit && lit !== card) lit.classList.remove("lq-lit");
-    lit = card || null;
-    if (!card) return;
-    const r = card.getBoundingClientRect();
-    card.style.setProperty("--mx", `${px - r.left}px`); card.style.setProperty("--my", `${py - r.top}px`);
-    card.classList.add("lq-lit");
-  }
-  function pointer(e) { if (e.pointerType === "touch") return; px = e.clientX; py = e.clientY; if (!raf) raf = requestAnimationFrame(light); }
-
   // ------------------------------------------------------------ une nouvelle alerte tombe comme une goutte (pas au premier affichage)
   const seen = new Set();
   let primed = false;
@@ -103,8 +88,6 @@ const Liquid = (() => {
   function init() {
     opening();
     document.addEventListener("pointerdown", ripple, { passive: true });
-    document.addEventListener("pointermove", pointer, { passive: true });
-    document.addEventListener("pointerleave", () => { if (lit) lit.classList.remove("lq-lit"); lit = null; });
     window.addEventListener("resize", () => { lastRect = null; movePill(); });
     if (typeof App !== "undefined") App.onRestyle(() => { lastRect = null; movePill(); });
   }

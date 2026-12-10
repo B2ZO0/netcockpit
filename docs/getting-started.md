@@ -100,7 +100,7 @@ Open `http://<host IP>:8088`. The first scan takes **2 to 5 minutes**.
 | Screen | What you find there |
 |---|---|
 | Overview | One sentence saying whether all is well, the route to the Internet, a mini topology, open problems, what is coming up (disks filling up, certificates expiring), your buildings. |
-| Topology | The full tree: Internet → firewall → buildings → networks → switches → servers → VMs, with the traffic moving along the links. "Problems only" and "3D view" for a wall screen. **Building** (beta, at the top of the screen) draws each building floor by floor (see below). |
+| Topology | The full tree: Internet → firewall → buildings → networks → switches → servers → VMs, with the traffic moving along the links. "Problems only" for a wall screen, "3D view" for the building in 3D. **Building** (beta, at the top of the screen) draws each building floor by floor (see below). |
 | VMware | Every ESXi host, its VMs, datastores, alarms. |
 | Switches | What is plugged into which port (through ESXi hosts, Linux servers or SNMP). |
 | Inventory | Every device, filterable, CSV export. |
@@ -128,16 +128,22 @@ Tested on simulated disks, 600 of each kind: no date for flat disks, nightly bac
 
 **Brand and system**: each device sheet shows its brand and, when SNMP says it, its system ("Cisco · IOS", "Fortinet · FortiOS", "Synology · DSM"). It comes from the network card maker and from SNMP; nothing more is queried. You can search by brand.
 
-### Building view, floor by floor (beta)
+### Building view, floor by floor and room by room (beta)
 
-On the Topology screen, **Building** draws each building in 3D, floors pulled apart: the switches, servers, workstations, printers and Wi-Fi access points as small 3D objects, the traffic running along the cables and up between floors, and what is down glowing red, with a card that says since when, on which floor and on which switch port. The size of the building follows what it holds: more workstations make larger floors, more floor switches make more floors. Nothing is ever changed on the network: it is only a drawing.
+On the Topology screen, **Building** draws each building in 3D like a doll's house, floors pulled apart: desks with their screen, tower and chair, network cabinets for the switches, server racks, printers, Wi-Fi access points on their pole, phones on the desks. The traffic runs along the cables and up between floors, and what is down glows red, with a card that says since when, on which floor, in which room and on which switch port. The building grows with what it holds. Nothing is ever changed on the network: it is only a drawing.
 
-- **The assistant suggests the floors by itself.** A floor is a switch: the server room gets the core switch, the servers and the firewall, then each switch that serves workstations gets its own floor, in the order of their names ("SW-FLOOR2", "SW-ETAGE2", "SW-2E" go to the 2nd floor, "SW-RDC" to the ground floor). The devices plugged into a switch follow it, small desk switches included. Without SNMP, a floor is a network.
-- **Edit** to correct it: say which floor each switch is on, name the floors and what they are for ("Management"), move a floor up or down, add or remove one, move a device by hand, and pick one of four fixed angles (no free rotation, so a small PC behind a wall screen keeps up). **Save** keeps it for the whole team, in `data/building.json`. **Suggest floors** starts again from the assistant. A switch that appears later and serves several devices waits in "to place" instead of landing on the wrong floor.
-- **Click a floor** to open it flat, seen from above: the everyday view, with each device where it sits and its cable to the switch. In Edit, drag a device to put it where it really is.
-- **Click a switch** to zoom onto its faceplate with every port, as on the Switches screen. **Click a device** for its sheet.
+- **Look around**: the wheel zooms, a drag moves the view, ⟲ ⟳ turn it a quarter turn (four fixed angles, so a small PC behind a wall screen keeps up). **Click a device** for its sheet, a **switch** for its faceplate with every port, a **floor** for its plan seen from above. A device seen through the floor above can be clicked too.
+- **The assistant suggests everything by itself.** Floors first: the server room gets the core switch, the servers and the firewall, then each switch that serves workstations gets its own floor, in the order of their names ("SW-FLOOR2", "SW-ETAGE2", "SW-2E" go to the 2nd floor, "SW-RDC" to the ground floor). Then rooms: a technical room (or a network closet) on each floor for its switches, firewall and servers, and one room per network with workstations. Without SNMP, a floor is a network.
+- **Edit the plan** opens it seen from above, floor by floor:
+  - **Arrange by network**: one room per network (VLAN) on each floor; name each one ("Accounting", "IT"…), choose its type (office, open space, meeting room, technical room) and its floor, add an address range for your servers, and the rooms are made, sized to what they hold. Phones go on the desks.
+  - **Drag** a device into a room, or several at once (Shift+click, or a box drawn with the mouse). Drag a **network** from the left list onto a room: its devices on that floor go there; onto the floor, outside the rooms: it makes its own room. A device that changes network later follows the rule, not the drag.
+  - **+ Room**, then move it by its name tab and resize it by its corners. In a room: its name, its type, **what goes in** (networks like `10.10.50.0/24`, ranges like `10.10.0.10 → 10.10.0.40`, the most precise wins), tidy, fit to contents, delete.
+  - **Grid**: fine (50 cm), 1 m or 2 m, as you like it; kept in your browser. **Floor** W × H m, or drag the bottom-right corner, to make the floor bigger.
+  - Undo and redo (Ctrl+Z, Ctrl+Y), arrows to nudge, Delete, Ctrl+A. With nothing selected: the floor's name and use, which floor each switch is on, the view angle, the order of the floors.
+  - **Save** keeps it for the whole team, in `data/building.json`. **Back to the assistant's suggestion** starts again. A switch that appears later and serves several devices waits for a floor instead of landing on the wrong one.
+- On the map, **3D view** opens the building.
 
-The map stays the default view of the Topology screen; the Building button switches to it and your browser remembers the choice. A direct link: `#/topology?view=building`. On the overview, the **3D** button of each building opens it there. Once the floors are saved, the wall screen (TV mode) adds a **Building** page to its rotation, at the angle the team chose; `#/tv?page=building` pins it. Saved floors also show on each device sheet ("Floor: Floor 1 · Offices").
+The map stays the default view of the Topology screen; the Building button switches to it and your browser remembers the choice. A direct link: `#/topology?view=building`. On the overview, the **3D** button of each building opens it there. Once the plan is saved, the wall screen (TV mode) adds a **Building** page to its rotation, at the angle the team chose; `#/tv?page=building` pins it. A saved plan also shows on each device sheet ("Floor: Floor 1 · Accounting").
 
 ### Customize (New or Classic style)
 
