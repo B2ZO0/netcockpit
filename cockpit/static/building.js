@@ -518,18 +518,19 @@ const Building = (() => {
     panel();
     if (flat) drawFlat();
   }
-  function stopEdit() { draft = null; root.classList.remove("editing"); $("#bld-move").classList.add("hidden"); editLabel(); closeSide(); sig = ""; App.refresh(false); }
+  function stopEdit() { clearTimeout(previewT); draft = null; root.classList.remove("editing"); $("#bld-move").classList.add("hidden"); editLabel(); closeSide(); sig = ""; App.refresh(false); }
   function editLabel() { const b = $("#bld-edit span"); if (b) b.textContent = t(draft ? "bd.editing" : "bd.edit"); $("#bld-edit").classList.toggle("on", !!draft); }
   function newId() { let i = 0; while (draft.floors.some((f) => f.id === `f${i}`)) i++; return `f${i}`; }
   function changed() {
     clearTimeout(previewT);
     previewT = setTimeout(async () => {
+      if (!draft) return;                              // enregistré ou annulé entre-temps
       try {
         const v = await App.post("api/building", Object.assign({ site: D.site, preview: true }, draft));
         if (!draft) return;
         D = Object.assign(v, { place: draft.place });
         draw(false);
-      } catch (e) { App.toast(t("bd.saveErr")); }
+      } catch (e) { if (draft) App.toast(t("bd.saveErr")); }
     }, 180);
   }
   function panel() {
@@ -619,6 +620,7 @@ const Building = (() => {
   async function save() {
     if (busy) return;
     busy = true;
+    clearTimeout(previewT);                            // un nom tapé puis « Enregistrer » : l'aperçu en attente n'a plus lieu d'être
     try {
       D = await App.post("api/building", Object.assign({ site: D.site }, draft, { angle: ((Math.round(phi) % 360) + 360) % 360 }));
       draft = null; root.classList.remove("editing"); editLabel(); closeSide(); sig = ""; phi = D.angle; store.set("bld.angle", null);
