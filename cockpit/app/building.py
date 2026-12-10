@@ -1,13 +1,18 @@
-"""Vue Bâtiment (bêta) : chaque bâtiment dessiné étage par étage.
+"""Vue Bâtiment (bêta) : chaque bâtiment dessiné étage par étage, pièce par pièce.
 
 Un étage = un ou plusieurs switchs : les équipements branchés dessus suivent tout seuls. Sans SNMP, un étage = un réseau.
 L'assistant propose les étages à partir du réseau : la salle serveurs pour le switch cœur, les serveurs et le pare-feu,
-puis un étage par switch d'accès (« SW-ETAGE2 » va au 2e étage). Ce que l'équipe change (noms, étages, switchs,
-équipements déplacés) est gardé dans data/building.json, pour tout le monde.
+puis un étage par switch d'accès (« SW-ETAGE2 » va au 2e étage).
+
+Une pièce (bureau, open space, salle de réunion, local technique) rassemble les équipements de son étage qui sont dans
+ses réseaux ou ses plages d'adresses (« le VLAN 50, c'est l'administratif » ; « 10.10.0.10-10.10.0.40, mes serveurs ») ;
+un local technique accueille de lui-même les switchs, le pare-feu et les serveurs de son étage. Ce que l'équipe change
+(noms, étages, pièces, équipements déplacés) est gardé dans data/building.json, pour tout le monde.
 
 Rien n'est jamais modifié sur le réseau : ce fichier ne décrit que le dessin."""
 import ipaddress
 import json
+import math
 import re
 import threading
 import time
@@ -19,13 +24,21 @@ MAX_SITES = 100
 MAX_ITEMS = 5000            # équipements déplacés à la main et positions, par bâtiment
 MAX_SWITCHES = 100          # par étage
 MAX_NETS = 50               # par étage
+MAX_ROOMS = 200             # par bâtiment
+MAX_RULES = 50              # réseaux et plages d'adresses, par pièce
+MAX_ALL_RULES = 400         # et pour tout le bâtiment : chaque équipement est comparé à chacun, à chaque lecture
+UNITS = 4000                # dessin : 40 unités par mètre, 100 m au plus
+MIN_ROOM = 40               # 1 m
+MIN_SIZE = 200              # 5 m
 LEVELS = (-5, 60)
 ANGLES = (0, 90, 180, 270)
 KINDS = ("servers", "offices", "mixed")
+ROOM_KINDS = ("office", "open", "meeting", "tech")
 OTHER = "Autres réseaux"    # nom donné par model.py aux réseaux hors des bâtiments déclarés
 STRUCT = {"subnet", "site", "internet", "isp"}
 SWITCHY = {"switch", "network"}
 EDGE = {"firewall", "router", "gateway"}
+GEAR = SWITCHY | EDGE       # leur adresse est dans un réseau de bureaux, mais ils sont dans une baie
 USERS = {"workstations", "phones", "printers", "cameras", "mobile", "other"}
 ACCESS_MIN = 4              # un switch qui dessert au moins 4 postes, téléphones, imprimantes… : un étage à lui
 SEV = {"critical": 3, "warning": 2, "info": 1}
@@ -63,6 +76,35 @@ def _net_of(n):
         return str(ipaddress.ip_network(f"{n.get('ip')}/24", strict=False))
     except (ValueError, TypeError):
         return None
+
+
+def _rule(x):
+    """Un réseau (10.10.50.0/24) ou une plage (10.10.0.10-10.10.0.40) : (texte rangé, version, début, fin), sinon None."""
+    if not isinstance(x, str) or len(x) > 100:
+        return None
+    v = x.replace(" ", "").replace("\u2013", "-").replace("\u2014", "-")
+    try:
+        if "-" in v and "/" not in v:
+            a, b = (ipaddress.ip_address(p) for p in v.split("-", 1))
+            if a.version != b.version or int(a) > int(b):
+                return None
+            return f"{a}-{b}", a.version, int(a), int(b)
+        net = ipaddress.ip_network(v, strict=False)
+        return str(net), net.version, int(net.network_address), int(net.broadcast_address)
+    except ValueError:
+        return None
+
+
+def _ip(n):
+    try:
+        a = ipaddress.ip_address(str(n.get("ip") or ""))
+        return a.version, int(a)
+    except ValueError:
+        return None
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 # ---------------------------------------------------------------- les bâtiments et leurs équipements
@@ -264,28 +306,89 @@ def _walk_floor(s, n, floor_of_switch):
     return None
 
 
-def assign(mdl, site, plan):
-    """{id d'équipement: id d'étage ou None} pour le plan donné (proposé ou enregistré)."""
+def locate(mdl, site, plan):
+    """{id d'équipement: (étage, pièce)} pour le plan donné (proposé ou enregistré) ; l'un ou l'autre peut être None.
+
+    Dans l'ordre : la pièce où l'équipe l'a glissé ; sinon l'étage choisi à la main ou celui de sa prise (son switch),
+    puis, dans cet étage, la pièce dont un réseau ou une plage le contient (la plus précise gagne) ; sans étage connu,
+    la pièce qui le contient, où qu'elle soit ; sinon la salle serveurs, le réseau de l'étage, l'étage unique.
+    Switchs, pare-feu et serveurs vont au local technique de leur étage, sauf si une plage d'adresses les envoie ailleurs ;
+    un switch ou un pare-feu ne suit jamais le réseau d'un bureau (son adresse y est, pas lui)."""
     s = _Site(mdl, site)
     floors = plan.get("floors") or []
     fids = {f["id"] for f in floors}
-    of_switch = {sid: f["id"] for f in floors for sid in f.get("switches", []) if sid in s.sw_ids}
-    of_net = {net: f["id"] for f in floors for net in f.get("nets", [])}
+    of_switch, of_net = {}, {}
+    for f in floors:
+        for sid in f.get("switches", []):
+            if sid in s.sw_ids:
+                of_switch.setdefault(sid, f["id"])
+        for net in f.get("nets", []):
+            of_net.setdefault(net, f["id"])
     infra_f = next((f["id"] for f in floors if f.get("infra")), None)
     single = floors[0]["id"] if len(floors) == 1 else None
     place = {k: v for k, v in (plan.get("place") or {}).items() if v in fids}
+    rooms = [r for r in plan.get("rooms") or [] if r.get("floor") in fids]
+    room_floor = {r["id"]: r["floor"] for r in rooms}
+    manual = {k: v for k, v in (plan.get("room") or {}).items() if v in room_floor or v == ""}   # "" : hors des pièces
+    rules, tech = [], {}
+    for r in rooms:
+        if r.get("kind") == "tech":
+            tech.setdefault(r["floor"], r["id"])
+        for x in r.get("nets") or []:
+            p = _rule(x)
+            if p:
+                rules.append((p[3] - p[2], "-" in p[0], p[1], p[2], p[3], r))
+
+    def match(n, fid, ranges=False):
+        ip = _ip(n)
+        if ip is None:
+            return None
+        best, only = None, ranges or n["role"] in GEAR
+        for size, is_range, ver, lo, hi, r in rules:
+            if (fid and r["floor"] != fid) or ver != ip[0] or not lo <= ip[1] <= hi or (only and not is_range):
+                continue
+            if best is None or size < best[0]:
+                best = (size, r)
+        return best[1] if best else None
+
+    def room_in(n, fid):
+        if n["role"] in GEAR or _is_infra(n):
+            r = match(n, fid, True)
+            if r:
+                return r["id"]
+            if tech.get(fid):
+                return tech[fid]
+        r = match(n, fid)
+        return r["id"] if r else None
+
     out = {}
     for n in s.devs:
-        fid = place.get(n["id"])
-        if not fid:
-            fid = _walk_floor(s, n, of_switch)
-            if fid is None:
-                if _is_infra(n) and infra_f:
-                    fid = infra_f
-                else:
-                    fid = of_net.get(_net_of(n)) or single
-        out[n["id"]] = fid or None
+        nid = n["id"]
+        if manual.get(nid):
+            out[nid] = (room_floor[manual[nid]], manual[nid])
+            continue
+        fid = place.get(nid) or _walk_floor(s, n, of_switch)
+        if fid is False:            # son switch attend qu'on lui donne un étage
+            out[nid] = (None, None)
+            continue
+        if nid in manual:           # sorti des pièces à la main : à son étage, hors des pièces
+            out[nid] = (fid or (infra_f if _is_infra(n) and infra_f else (of_net.get(_net_of(n)) or single)) or None, None)
+            continue
+        if fid:
+            out[nid] = (fid, room_in(n, fid))
+            continue
+        r = match(n, None)
+        if r:
+            out[nid] = (r["floor"], r["id"])
+            continue
+        fid = infra_f if _is_infra(n) and infra_f else (of_net.get(_net_of(n)) or single)
+        out[nid] = (fid or None, room_in(n, fid) if fid else None)
     return out
+
+
+def assign(mdl, site, plan):
+    """{id d'équipement: id d'étage ou None} pour le plan donné (proposé ou enregistré)."""
+    return {k: v[0] for k, v in locate(mdl, site, plan).items()}
 
 
 # ---------------------------------------------------------------- ce que reçoit l'interface
@@ -308,8 +411,9 @@ def view(mdl, site, declared, store, bps=None, now=None):
     names = [b for b, _ in blds]
     if site not in names:
         site = max(blds, key=lambda b: b[1])[0] if blds else None
-    out = {"site": site, "buildings": [], "floors": [], "devices": [], "unplaced": [], "pending": [],
-           "saved": False, "angle": 0, "pos": {}, "place": {}, "nets": [], "outside": [], "edge": None, "proposal": []}
+    out = {"site": site, "buildings": [], "floors": [], "rooms": [], "devices": [], "unplaced": [], "pending": [],
+           "saved": False, "angle": 0, "size": None, "place": {}, "room": {}, "spot": {}, "nets": [], "netnames": {},
+           "outside": [], "edge": None, "proposal": []}
     for name, _ in blds:
         saved = store.get(name)
         devs = _devices(mdl, name)
@@ -320,7 +424,8 @@ def view(mdl, site, declared, store, bps=None, now=None):
     site_nets = next((s["subnets"] for s in getattr(mdl, "cfg", {}).get("sites", []) if s.get("name") == site), [])
     saved = store.get(site)
     plan = saved or propose(mdl, site, site_nets)
-    where = assign(mdl, site, plan)
+    spots = locate(mdl, site, plan)
+    where = {k: v[0] for k, v in spots.items()}
     s = _Site(mdl, site)
     vms = {}
     for n in mdl.nodes.values():
@@ -333,9 +438,12 @@ def view(mdl, site, declared, store, bps=None, now=None):
             "total": len(here), "postes": sum(1 for n in here if n["category"] == "workstations"),
             "down": sum(1 for n in here if n["status"] in ("down", "critical")),
             "warning": sum(1 for n in here if n["status"] == "warning")}))
-    out.update(site=site, floors=floors, saved=bool(saved), angle=(saved or {}).get("angle", 0), pos=(saved or {}).get("pos", {}),
-               place=(saved or {}).get("place", {}),
-               nets=list(dict.fromkeys([*site_nets, *sorted({_net_of(n) for n in s.devs if _net_of(n)}, key=_natural)])))
+    nets = list(dict.fromkeys([*site_nets, *sorted({_net_of(n) for n in s.devs if _net_of(n)}, key=_natural)]))
+    names = (getattr(mdl, "cfg", None) or {}).get("subnet_names") or {}
+    keep = saved or {}
+    out.update(site=site, floors=floors, saved=bool(saved), angle=keep.get("angle", 0), size=keep.get("size"),
+               rooms=keep.get("rooms", []), place=keep.get("place", {}), room=keep.get("room", {}), spot=keep.get("spot", {}),
+               nets=nets, netnames={k: str(names[k])[:MAX_TEXT] for k in nets if names.get(k)})
     for n in s.devs:
         guests = vms.get(n["id"], [])
         bad = [v for v in guests if v["status"] in ("down", "critical", "warning")]
@@ -347,7 +455,7 @@ def view(mdl, site, declared, store, bps=None, now=None):
             "warning" if n["status"] == "warning" or bad or (w and w.get("severity") == "warning") else None
         out["devices"].append(_lean({
             "id": n["id"], "alarm": alarm, "name": n.get("name"), "role": n["role"], "cat": n["category"], "status": n["status"],
-            "ip": n.get("ip"), "floor": where.get(n["id"]), "sw": s.up[n["id"]],
+            "ip": n.get("ip"), "net": _net_of(n), "floor": where.get(n["id"]), "room": spots[n["id"]][1], "sw": s.up[n["id"]],
             "port": n.get("link") if n.get("link_kind") == "switch" else None, "bps": bps.get(n["id"]),
             "alerts": len(alerts), "sev": w.get("severity") if w else None, "summary": (w.get("summary") or w.get("name")) if w else None,
             "since": since, "vms": len(guests), "vms_on": sum(1 for v in guests if v["status"] not in ("off", "absent")),
@@ -375,9 +483,10 @@ def floor_of(mdl, site, nid, store):
     plan = store.get(site) if site else None
     if not plan:
         return None
-    fid = assign(mdl, site, plan).get(nid)
+    fid, rid = locate(mdl, site, plan).get(nid, (None, None))
     f = next((x for x in plan["floors"] if x["id"] == fid), None)
-    return {k: f.get(k) for k in ("id", "level", "name", "use", "kind")} if f else None
+    r = next((x for x in plan.get("rooms") or [] if x["id"] == rid), None)
+    return dict({k: f.get(k) for k in ("id", "level", "name", "use", "kind")}, room=r and r.get("name")) if f else None
 
 
 def ids(mdl, site):
@@ -439,25 +548,81 @@ def clean(body, switches=None, nodes=None):
         taken.update(mine)
         out.append({"id": fid, "name": name, "use": use, "kind": f.get("kind") if f.get("kind") in KINDS else "mixed",
                     "level": level, "switches": mine, "nets": list(dict.fromkeys(clean_nets)), "infra": f.get("infra", False)})
-    place, pos = body.get("place"), body.get("pos")
-    place, pos = {} if place is None else place, {} if pos is None else pos
+    place = body.get("place")
+    place = {} if place is None else place
     if not isinstance(place, dict) or len(place) > MAX_ITEMS:
         return None, "place: {device id: floor id}"
     if not all(isinstance(k, str) and len(k) <= 200 and v in ids for k, v in place.items()):
         return None, "place: {device id: floor id}"
-    if not isinstance(pos, dict) or len(pos) > MAX_ITEMS:
-        return None, "pos: {device id: [x, y]}"
-    for k, v in pos.items():
-        if (not isinstance(k, str) or len(k) > 200 or not isinstance(v, list) or len(v) != 2
-                or not all(isinstance(c, (int, float)) and not isinstance(c, bool) and 0 <= c <= 1 for c in v)):
-            return None, "pos: {device id: [x, y]}, x and y from 0 to 1"
+    rooms, why = _clean_rooms(body.get("rooms"), ids)
+    if why:
+        return None, why
+    rids = {r["id"] for r in rooms}
+    size = body.get("size")
+    if size is not None:
+        if not isinstance(size, list) or len(size) != 2 or not all(_num(v) and MIN_SIZE <= v <= UNITS for v in size):
+            return None, f"size: [width, depth], each from {MIN_SIZE} to {UNITS}"
+        size = [int(round(v)) for v in size]
+    room = body.get("room")
+    room = {} if room is None else room
+    if (not isinstance(room, dict) or len(room) > MAX_ITEMS
+            or not all(isinstance(k, str) and len(k) <= 200 and (v in rids or v == "") for k, v in room.items())):
+        return None, "room: {device id: room id, or \"\" for outside the rooms}"
+    spot = body.get("spot")
+    spot = {} if spot is None else spot
+    if not isinstance(spot, dict) or len(spot) > MAX_ITEMS:
+        return None, "spot: {device id: [x, y, room or floor id]}"
+    for k, v in spot.items():
+        if (not isinstance(k, str) or len(k) > 200 or not isinstance(v, list) or len(v) != 3
+                or not all(_num(c) and 0 <= c <= UNITS for c in v[:2]) or v[2] not in rids | ids):
+            return None, f"spot: {{device id: [x, y, room or floor id]}}, x and y from 0 to {UNITS}"
     angle = body.get("angle", 0)
     if angle not in ANGLES or isinstance(angle, bool):
         return None, "angle: 0, 90, 180 or 270"
     known = (lambda k: True) if nodes is None else (lambda k: k in nodes)
-    return {"floors": sorted(out, key=lambda f: f["level"]), "place": {k: v for k, v in place.items() if known(k)},
-            "pos": {k: [round(v[0], 4), round(v[1], 4)] for k, v in pos.items() if known(k)},
+    return {"floors": sorted(out, key=lambda f: f["level"]), "rooms": rooms, "size": size,
+            "place": {k: v for k, v in place.items() if known(k)}, "room": {k: v for k, v in room.items() if known(k)},
+            "spot": {k: [int(round(v[0])), int(round(v[1])), v[2]] for k, v in spot.items() if known(k)},
             "angle": angle, "at": int(time.time())}, None
+
+
+def _clean_rooms(rooms, floor_ids):
+    """Les pièces envoyées par l'interface : (pièces, None) ou (None, raison)."""
+    rooms = [] if rooms is None else rooms
+    if not isinstance(rooms, list) or len(rooms) > MAX_ROOMS:
+        return None, f"rooms: up to {MAX_ROOMS}"
+    out, seen = [], set()
+    for r in rooms:
+        if not isinstance(r, dict):
+            return None, "each room is an object"
+        rid = r.get("id")
+        if not isinstance(rid, str) or not _ID.match(rid) or rid in seen or rid in floor_ids:
+            return None, "room id: a-z, 0-9 and -, unique, not a floor id"
+        seen.add(rid)
+        if r.get("floor") not in floor_ids:
+            return None, "room floor: one of the floors"
+        name = _text(r.get("name"))
+        if name is False:
+            return None, f"room name: text, up to {MAX_TEXT} characters"
+        if r.get("kind", "office") not in ROOM_KINDS:
+            return None, "room kind: office, open, meeting or tech"
+        geo = [r.get(k) for k in ("x", "y", "w", "d")]
+        if not all(_num(v) for v in geo):
+            return None, "room x, y, w, d: numbers"
+        x, y, w, d = (int(round(v)) for v in geo)
+        if not (0 <= x <= UNITS and 0 <= y <= UNITS and MIN_ROOM <= w <= UNITS and MIN_ROOM <= d <= UNITS):
+            return None, f"room x, y from 0 to {UNITS}; w, d from {MIN_ROOM} to {UNITS}"
+        nets = r.get("nets") or []
+        if not isinstance(nets, list) or len(nets) > MAX_RULES:
+            return None, f"room nets: a list of up to {MAX_RULES}"
+        rules = [_rule(v) for v in nets]
+        if not all(rules):
+            return None, "room nets: networks like 10.10.50.0/24 or ranges like 10.10.0.10-10.10.0.40"
+        out.append({"id": rid, "floor": r["floor"], "name": name, "kind": r.get("kind", "office"),
+                    "x": x, "y": y, "w": w, "d": d, "nets": list(dict.fromkeys(p[0] for p in rules))})
+    if sum(len(r["nets"]) for r in out) > MAX_ALL_RULES:
+        return None, f"rooms: up to {MAX_ALL_RULES} networks and ranges in all"
+    return out, None
 
 
 class Store:
@@ -481,7 +646,7 @@ class Store:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"version": 1, "sites": self.data}, ensure_ascii=False), encoding="utf-8")
+            tmp.write_text(json.dumps({"version": 2, "sites": self.data}, ensure_ascii=False), encoding="utf-8")
             tmp.replace(self.path)
         except OSError:
             pass

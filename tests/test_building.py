@@ -1,5 +1,7 @@
 """Vue Bâtiment (bêta) : étages proposés à partir du réseau, équipements qui suivent leur switch, plan enregistré."""
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -226,6 +228,122 @@ class SavedPlan(unittest.TestCase):
         self.assertEqual(v["site"], SITE)
 
 
+class Rooms(unittest.TestCase):
+    """Une pièce rassemble les équipements de son étage qui sont dans ses réseaux ou ses plages d'adresses."""
+
+    def plan(self, n, rooms, **kw):
+        p = B.clean(B.propose(n.model(), SITE))[0]
+        p["rooms"] = rooms
+        p.update(kw)
+        return p
+
+    def room(self, rid, floor, nets=(), kind="office"):
+        return {"id": rid, "floor": floor, "name": rid, "kind": kind, "x": 0, "y": 0, "w": 400, "d": 280, "nets": list(nets)}
+
+    def test_network_and_range_the_most_precise_wins(self):
+        n = head_office()
+        plan = self.plan(n, [self.room("admin", "f1", ["10.1.0.0/24"]), self.room("compta", "f1", ["10.1.0.100-10.1.0.103"])])
+        at = B.locate(n.model(), SITE, plan)
+        self.assertEqual((at["pc100"], at["pc103"], at["pc104"], at["prn1"]), (("f1", "compta"), ("f1", "compta"), ("f1", "admin"), ("f1", "admin")))
+        self.assertEqual(at["pc120"], ("f2", None))                # étage 2 : la pièce de l'étage 1 ne le prend pas
+        self.assertEqual(at["sw1"], ("f1", None))                  # un switch n'est pas dans le bureau de son réseau
+
+    def test_the_technical_room_takes_switches_firewall_and_servers(self):
+        n = head_office()
+        plan = self.plan(n, [self.room("lt", "f0", kind="tech"), self.room("baie1", "f1", kind="tech"), self.room("open1", "f1", ["10.1.0.0/24"])])
+        at = B.locate(n.model(), SITE, plan)
+        self.assertEqual({at[x] for x in ("core", "fw", "esx1", "dc1", "nas1")}, {("f0", "lt")})
+        self.assertEqual((at["sw1"], at["nas2"], at["pc100"]), (("f1", "baie1"), ("f1", "baie1"), ("f1", "open1")))   # un serveur reste au local technique
+        plan["rooms"][2]["nets"] = ["10.1.0.31-10.1.0.31", "10.1.0.250-10.1.0.252"]
+        at = B.locate(n.model(), SITE, plan)
+        self.assertEqual((at["nas2"], at["sw1"]), (("f1", "open1"), ("f1", "open1")))   # une plage est explicite : même un switch la suit
+        plan["rooms"] = [plan["rooms"][0], self.room("open1", "f1", ["10.1.0.0/24"])]
+        self.assertEqual(B.locate(n.model(), SITE, plan)["nas2"], ("f1", "open1"))     # pas de local technique à l'étage : son réseau
+
+    def test_without_a_known_floor_the_room_brings_its_floor(self):
+        n = head_office()
+        plan = self.plan(n, [self.room("voip", "f2", ["10.1.0.150-10.1.0.159"])])
+        self.assertEqual(B.locate(n.model(), SITE, plan)["phone1"], ("f2", "voip"))      # vu seulement par son réseau
+        plan["place"] = {"phone1": "f1"}
+        self.assertEqual(B.locate(n.model(), SITE, plan)["phone1"], ("f1", None))        # l'étage choisi à la main reste
+
+    def test_dragged_into_a_room_by_hand(self):
+        n = head_office()
+        plan = self.plan(n, [self.room("dir", "f2"), self.room("gone", "f9")], room={"pc100": "dir", "pc101": "gone"})
+        at = B.locate(n.model(), SITE, plan)
+        self.assertEqual((at["pc100"], at["pc101"]), (("f2", "dir"), ("f1", None)))     # une pièce d'un étage disparu : oubliée
+        self.assertEqual(B.assign(n.model(), SITE, plan)["pc100"], "f2")
+        plan["rooms"].append(self.room("open1", "f1", ["10.1.0.0/24"]))
+        plan["room"] = {"pc102": "", "phone1": ""}                                       # sorti de sa pièce à la main
+        at = B.locate(n.model(), SITE, plan)
+        self.assertEqual((at["pc102"], at["pc103"], at["phone1"]), (("f1", None), ("f1", "open1"), ("f1", None)))   # sans prise : le réseau de l'étage
+        self.assertEqual(B.clean(dict(plan, rooms=[self.room("dir", "f2")], room={"pc1": ""}))[0]["room"], {"pc1": ""})
+
+    def test_the_view_sends_rooms_and_each_device_its_room_and_network(self):
+        n = head_office()
+        n.nodes["lan"]["subnet"] = "10.1.0.0/24"
+        for x in n.nodes.values():
+            x["subnet"] = "10.1.0.0/24" if x.get("ip") else None
+        plan = self.plan(n, [self.room("compta", "f1", ["10.1.0.100-10.1.0.103"])], size=[960, 640], spot={"pc100": [40, 40, "compta"]})
+        mdl = n.model()
+        mdl.cfg["subnet_names"] = {"10.1.0.0/24": "LAN du siège", "10.9.0.0/24": "ailleurs"}
+        v = B.view(mdl, SITE, [SITE], mock.Mock(get=lambda s: plan))
+        dev = {d["id"]: d for d in v["devices"]}
+        self.assertEqual((dev["pc100"]["room"], dev["pc100"]["net"], dev.get("pc104", {}).get("room")), ("compta", "10.1.0.0/24", None))
+        self.assertEqual((v["rooms"][0]["name"], v["size"], v["spot"], v["netnames"]), ("compta", [960, 640], {"pc100": [40, 40, "compta"]}, {"10.1.0.0/24": "LAN du siège"}))
+
+
+LOCATE_JS = r"""
+const vm = require("vm"), fs = require("fs");
+const [file, dataFile] = process.argv.slice(1);
+const nop = () => {};
+const sandbox = {
+  App: { esc: String, $: () => null, $$: () => [], fmt: {}, store: { get: (k, d) => d, set: nop }, roleIcon: () => "", onRestyle: nop, nm: (x) => x, LABELS: {} },
+  I18n: { locale: "fr", lang: "fr", name: (x) => x }, t: (k) => k, matchMedia: () => ({ matches: false }),
+  ResizeObserver: function () { this.observe = nop; this.disconnect = nop; }, document: { addEventListener: nop, getElementById: () => null },
+};
+const ctx = vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(file, "utf8") + "\n;this.Building = Building;", ctx);
+const { view, plan } = JSON.parse(fs.readFileSync(dataFile, "utf8"));
+const out = {};
+for (const [id, w] of sandbox.Building.lib.locate(view, plan)) out[id] = [w.floor, w.room];
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class SameRulesInTheBrowser(unittest.TestCase):
+    """Le plan se modifie dans le navigateur sans attendre le serveur : building.js range chaque équipement comme building.py."""
+
+    def test_the_browser_places_every_device_like_the_server(self):
+        n = head_office()
+        plan = B.clean(B.propose(n.model(), SITE))[0]
+        n.add("sw3", "switch", "core", port="1/1/22", name="SW-ANNEXE")       # arrivé après : un switch d'accès en attente d'étage
+        n.pcs("sw3", 200, 5)
+        n.add("phone2", "phone", "lan", ip="10.1.0.151")
+        n.add("srv9", "server", "lan", ip="10.1.0.40")
+        for x in n.nodes.values():
+            x["subnet"] = "10.1.0.0/24" if x.get("ip") else None
+        room = lambda rid, fl, nets, kind="office": {"id": rid, "floor": fl, "name": rid, "kind": kind, "x": 0, "y": 0, "w": 400, "d": 280, "nets": nets}
+        plan["rooms"] = [room("lt", "f0", [], "tech"), room("baie1", "f1", [], "tech"), room("admin", "f1", ["10.1.0.0/24"]),
+                         room("compta", "f1", ["10.1.0.100-10.1.0.103", "10.1.0.31-10.1.0.31"]), room("open2", "f2", ["10.1.0.0/25"]),
+                         room("voip", "f2", ["10.1.0.150-10.1.0.159"]), room("gone", "f9", ["10.1.0.0/16"])]
+        plan["room"] = {"pc104": "open2", "pc105": "", "pc121": "", "nope": "admin"}
+        plan["place"] = {"pc106": "f2", "phone1": "f1"}
+        view = B.view(n.model(), SITE, [SITE], mock.Mock(get=lambda s: plan))
+        server = {k: list(v) for k, v in B.locate(n.model(), SITE, plan).items()}
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump({"view": view, "plan": plan}, f)
+        js = Path(__file__).resolve().parent.parent / "cockpit" / "static" / "building.js"
+        out = subprocess.run(["node", "-e", LOCATE_JS, str(js), f.name], capture_output=True, text=True, timeout=30)
+        Path(f.name).unlink()
+        self.assertEqual(out.returncode, 0, out.stderr[-800:])
+        browser = json.loads(out.stdout)
+        self.assertEqual(browser, server)
+        self.assertEqual((server["pc100"], server["pc104"], server["pc105"], server["nas2"], server["phone2"], server["pc200"]),
+                         (["f1", "compta"], ["f2", "open2"], ["f1", None], ["f1", "compta"], ["f2", "voip"], [None, None]))
+
+
 class DeviceSheet(unittest.TestCase):
     def test_floor_shows_only_once_the_team_saved_the_floors(self):
         n = head_office()
@@ -233,12 +351,19 @@ class DeviceSheet(unittest.TestCase):
         plan = B.clean(B.propose(n.model(), SITE))[0]
         plan["floors"][1]["use"] = "Accueil"
         store = mock.Mock(get=lambda s: plan if s == SITE else None)
-        self.assertEqual(B.floor_of(n.model(), SITE, "pc100", store), {"id": "f1", "level": 1, "name": None, "use": "Accueil", "kind": "offices"})
+        self.assertEqual(B.floor_of(n.model(), SITE, "pc100", store), {"id": "f1", "level": 1, "name": None, "use": "Accueil", "kind": "offices", "room": None})
+        plan["rooms"] = [{"id": "r0", "floor": "f1", "name": "Comptabilité", "kind": "office", "x": 0, "y": 0, "w": 200, "d": 200, "nets": ["10.1.0.100-10.1.0.103"]}]
+        self.assertEqual(B.floor_of(n.model(), SITE, "pc100", store)["room"], "Comptabilité")
         self.assertIsNone(B.floor_of(n.model(), SITE, "vm1", store))          # une VM : son hôte a l'étage
         self.assertIsNone(B.floor_of(n.model(), None, "pc100", store))
 
 
 class Clean(unittest.TestCase):
+    def room(self, **kw):
+        r = {"id": "r0", "floor": "f0", "name": "Administratif", "kind": "office", "x": 0, "y": 0, "w": 400, "d": 280, "nets": ["10.1.50.7/24"]}
+        r.update(kw)
+        return r
+
     def floor(self, **kw):
         f = {"id": "f0", "name": "Étage 1", "use": "Bureaux", "level": 1, "switches": ["sw1"], "nets": ["10.1.0.0/24"], "infra": False}
         f.update(kw)
@@ -246,19 +371,25 @@ class Clean(unittest.TestCase):
 
     def test_a_good_plan(self):
         plan, why = B.clean({"floors": [self.floor(), self.floor(id="f1", level=0, switches=["core", "sw1"], name="\x1bRDC\n" + "x" * 80)],
-                             "place": {"pc1": "f1"}, "pos": {"pc1": [0.25, 1]}, "angle": 90}, {"sw1", "core"}, {"pc1", "sw1", "core"})
+                             "place": {"pc1": "f1"}, "pos": {"pc1": [0.25, 1]}, "angle": 90,
+                             "rooms": [self.room(), self.room(id="r1", floor="f1", kind="tech", name=None, nets=["10.1.0.10 - 10.1.0.40"], x=12.4)],
+                             "size": [960.4, 640], "room": {"pc1": "r1"}, "spot": {"pc1": [40.2, 60, "r1"], "sw1": [10, 10, "f0"]}},
+                            {"sw1", "core"}, {"pc1", "sw1", "core"})
         self.assertIsNone(why)
         self.assertEqual([f["id"] for f in plan["floors"]], ["f1", "f0"])          # du bas vers le haut
         self.assertEqual(plan["floors"][0]["switches"], ["core"])                   # un switch n'est qu'à un étage :
         self.assertEqual(plan["floors"][1]["switches"], ["sw1"])                    # le premier qui le nomme
         self.assertEqual(plan["floors"][0]["name"], "RDC" + "x" * 37)             # sans caractères de contrôle, 40 au plus
-        self.assertEqual((plan["place"], plan["pos"], plan["angle"]), ({"pc1": "f1"}, {"pc1": [0.25, 1]}, 90))
+        self.assertEqual((plan["place"], plan["angle"], "pos" in plan), ({"pc1": "f1"}, 90, False))   # l'ancien « pos » est oublié
+        self.assertEqual(plan["rooms"][0], self.room(nets=["10.1.50.0/24"]))                       # réseau rangé
+        self.assertEqual((plan["rooms"][1]["nets"], plan["rooms"][1]["x"], plan["rooms"][1]["name"]), (["10.1.0.10-10.1.0.40"], 12, None))
+        self.assertEqual((plan["size"], plan["room"], plan["spot"]), ([960, 640], {"pc1": "r1"}, {"pc1": [40, 60, "r1"], "sw1": [10, 10, "f0"]}))
 
     def test_unknown_switches_and_devices_are_forgotten(self):
-        plan, why = B.clean({"floors": [self.floor(switches=["gone", "sw1"])], "place": {"gone": "f0"}, "pos": {"gone": [0, 0]}},
-                            {"sw1"}, {"sw1"})
+        plan, why = B.clean({"floors": [self.floor(switches=["gone", "sw1"])], "place": {"gone": "f0"}, "rooms": [self.room()],
+                             "room": {"gone": "r0"}, "spot": {"gone": [0, 0, "f0"]}}, {"sw1"}, {"sw1"})
         self.assertIsNone(why)
-        self.assertEqual((plan["floors"][0]["switches"], plan["place"], plan["pos"]), (["sw1"], {}, {}))
+        self.assertEqual((plan["floors"][0]["switches"], plan["place"], plan["room"], plan["spot"]), (["sw1"], {}, {}, {}))
 
     def test_bad_plans_are_refused(self):
         bad = [{}, {"floors": []}, {"floors": "x"}, {"floors": [self.floor()] * 31},
@@ -268,9 +399,22 @@ class Clean(unittest.TestCase):
                {"floors": [self.floor(name=12)]}, {"floors": [self.floor(switches="sw1")]}, {"floors": [self.floor(switches=[1])]},
                {"floors": [self.floor(nets=["pas un réseau"])]}, {"floors": [self.floor(nets=[{"a": 1}])]}, {"floors": [self.floor(infra="yes")]},
                {"floors": [self.floor()], "place": {"pc1": "f9"}}, {"floors": [self.floor()], "place": []},
-               {"floors": [self.floor()], "pos": {"pc1": [2, 0]}}, {"floors": [self.floor()], "pos": {"pc1": [0.1]}},
-               {"floors": [self.floor()], "pos": {"pc1": [True, 0]}}, {"floors": [self.floor()], "angle": 45},
-               {"floors": [self.floor()], "angle": True}, {"floors": [self.floor()], "pos": {f"d{i}": [0, 0] for i in range(5001)}}]
+               {"floors": [self.floor()], "angle": 45}, {"floors": [self.floor()], "angle": True},
+               {"floors": [self.floor()], "rooms": "x"}, {"floors": [self.floor()], "rooms": [self.room()] * 2},
+               {"floors": [self.floor()], "rooms": [self.room(id="f0")]}, {"floors": [self.floor()], "rooms": [self.room(id="R 0")]},
+               {"floors": [self.floor()], "rooms": [self.room(floor="f9")]}, {"floors": [self.floor()], "rooms": [self.room(kind="garage")]},
+               {"floors": [self.floor()], "rooms": [self.room(name=3)]}, {"floors": [self.floor()], "rooms": [self.room(w=10)]},
+               {"floors": [self.floor()], "rooms": [self.room(x=-1)]}, {"floors": [self.floor()], "rooms": [self.room(d=5000)]},
+               {"floors": [self.floor()], "rooms": [self.room(x="0")]}, {"floors": [self.floor()], "rooms": [self.room(y=float("nan"))]},
+               {"floors": [self.floor()], "rooms": [self.room(nets=["10.1.0.40-10.1.0.10"])]},
+               {"floors": [self.floor()], "rooms": [self.room(nets=["10.1.0.1-::1"])]}, {"floors": [self.floor()], "rooms": [self.room(nets="10.1.0.0/24")]},
+               {"floors": [self.floor()], "rooms": [self.room()] + [self.room(id=f"r{i}") for i in range(1, 202)]},
+               {"floors": [self.floor()], "rooms": [self.room(id=f"r{i}", nets=[f"10.{i}.{j}.0/24" for j in range(50)]) for i in range(9)]},
+               {"floors": [self.floor()], "size": [100, 640]}, {"floors": [self.floor()], "size": [960]}, {"floors": [self.floor()], "size": "big"},
+               {"floors": [self.floor()], "rooms": [self.room()], "room": {"pc1": "r9"}}, {"floors": [self.floor()], "room": []},
+               {"floors": [self.floor()], "spot": {"pc1": [0, 0, "r9"]}}, {"floors": [self.floor()], "spot": {"pc1": [0, 0]}},
+               {"floors": [self.floor()], "spot": {"pc1": [5000, 0, "f0"]}}, {"floors": [self.floor()], "spot": {"pc1": [True, 0, "f0"]}},
+               {"floors": [self.floor()], "spot": {f"d{i}": [0, 0, "f0"] for i in range(5001)}}]
         for body in bad:
             plan, why = B.clean(body)
             self.assertIsNone(plan, str(body)[:120])
