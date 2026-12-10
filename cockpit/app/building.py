@@ -290,6 +290,13 @@ def assign(mdl, site, plan):
 
 # ---------------------------------------------------------------- ce que reçoit l'interface
 
+_KEEP = {"id", "name", "role", "cat", "status"}
+
+
+def _lean(d):
+    """Sans les champs vides : la vue est relue toutes les 20 s, et un grand bâtiment compte des milliers d'équipements."""
+    return {k: v for k, v in d.items() if k in _KEEP or v not in (None, False, 0, "", [])}
+
 def _worst(alerts):
     return max(alerts, key=lambda a: (SEV.get(a.get("severity"), 0), -(a.get("since") or 0)), default=None)
 
@@ -338,13 +345,13 @@ def view(mdl, site, declared, store, bps=None, now=None):
         down = n["status"] in ("down", "critical") or any(v["status"] in ("down", "critical") for v in bad)
         alarm = "down" if down or (w and w.get("severity") == "critical") else \
             "warning" if n["status"] == "warning" or bad or (w and w.get("severity") == "warning") else None
-        out["devices"].append({
+        out["devices"].append(_lean({
             "id": n["id"], "alarm": alarm, "name": n.get("name"), "role": n["role"], "cat": n["category"], "status": n["status"],
             "ip": n.get("ip"), "floor": where.get(n["id"]), "sw": s.up[n["id"]],
             "port": n.get("link") if n.get("link_kind") == "switch" else None, "bps": bps.get(n["id"]),
             "alerts": len(alerts), "sev": w.get("severity") if w else None, "summary": (w.get("summary") or w.get("name")) if w else None,
             "since": since, "vms": len(guests), "vms_on": sum(1 for v in guests if v["status"] not in ("off", "absent")),
-            "vms_bad": [{"id": v["id"], "name": v.get("name"), "status": v["status"]} for v in bad][:8], "new": bool(n.get("new"))})
+            "vms_bad": [{"id": v["id"], "name": v.get("name"), "status": v["status"]} for v in bad][:8], "new": bool(n.get("new"))}))
         if n["role"] in SWITCHY:
             par = mdl.nodes.get(n.get("parent") or "")
             if par and par["id"] not in s.ids and par["role"] in SWITCHY:

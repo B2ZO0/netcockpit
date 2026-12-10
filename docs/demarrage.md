@@ -137,7 +137,7 @@ Sur l'écran Topologie, **Bâtiment** dessine chaque bâtiment en 3D, étages é
 - **Clic sur un étage** : il s'ouvre à plat, vu du dessus. C'est la vue de tous les jours, chaque équipement à sa place avec son câble jusqu'au switch. En mode Modifier, glisse un équipement pour le mettre où il est vraiment.
 - **Clic sur un switch** : zoom sur sa face avant avec tous ses ports, comme l'écran Switchs. **Clic sur un équipement** : sa fiche.
 
-La carte reste la vue par défaut de l'écran Topologie ; le bouton Bâtiment passe de l'une à l'autre et ton navigateur retient le choix. Lien direct : `#/topology?view=building`.
+La carte reste la vue par défaut de l'écran Topologie ; le bouton Bâtiment passe de l'une à l'autre et ton navigateur retient le choix. Lien direct : `#/topology?view=building`. Sur la vue d'ensemble, le bouton **3D** de chaque bâtiment l'ouvre directement. Une fois les étages enregistrés, l'écran mural (mode télé) ajoute une page **Bâtiment** à sa rotation, à l'angle choisi par l'équipe ; `#/tv?page=building` l'épingle.
 
 ### Personnaliser (style Nouveau ou Classique)
 
