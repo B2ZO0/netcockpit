@@ -143,7 +143,7 @@ const App = (() => {
   }
 
   // ------------------------------------------------------------ API
-  async function api(path, opts) {
+  async function request(path, opts) {
     const sep = path.includes("?") ? "&" : "?";
     const site = state.site && !/[?&]site=/.test(path) && !path.startsWith("api/node") && !path.startsWith("api/ai") ? `${sep}site=${encodeURIComponent(state.site)}` : "";
     const r = await fetch(path + site, Object.assign({ cache: "no-store" }, opts || {}));
@@ -155,10 +155,20 @@ const App = (() => {
     }
     return r.json();
   }
-  const post = (path, body) => api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+  // Données d'un écran. Chaque changement d'écran ouvre un nouveau tour (state.gen) : une réponse demandée par l'écran
+  // d'avant et arrivée après le changement n'affiche plus rien, sinon cet écran, plus lent, remplaçait le nouveau sous le
+  // bon titre (clics rapides dans le menu). La fiche, la recherche et les actions passent par request : elles ne dépendent
+  // pas de l'écran ouvert.
+  async function api(path, opts) {
+    const gen = state.gen;
+    const d = await request(path, opts);
+    if (gen !== state.gen) { const e = new Error("screen changed while loading"); e.stale = true; throw e; }
+    return d;
+  }
+  const post = (path, body) => request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
 
   // ------------------------------------------------------------ navigation
-  const state = { site: store.get("site", ""), view: "overview", features: null, timer: null };
+  const state = { site: store.get("site", ""), view: "overview", features: null, timer: null, gen: 0 };
   const views = {};
   // mot choisi pour les emplacements (Bâtiment, Site, Agence…), réglé par ./setup.sh --configure
   function words() {
@@ -178,6 +188,7 @@ const App = (() => {
   async function route() {
     const name = (location.hash.replace(/^#\//, "").split("?")[0]) || "overview";
     const v = views[name] ? name : "overview";
+    state.gen++;
     if (state.current && state.current.leave) state.current.leave();
     state.view = v; state.current = views[v];
     $$("#nav a").forEach((a) => { a.classList.toggle("active", a.dataset.view === v); a.toggleAttribute("aria-current", a.dataset.view === v); });
@@ -192,6 +203,7 @@ const App = (() => {
       if (state.current) await state.current.render($("#view"), first);
       $("#live-dot").classList.remove("stale"); $("#live-txt").textContent = t("top.live"); document.body.classList.remove("conn-lost");
     } catch (e) {
+      if (e && e.stale) return;   // écran quitté pendant son chargement : le nouvel écran s'affiche de lui-même
       console.error(e);
       $("#live-dot").classList.add("stale"); $("#live-txt").textContent = t("top.lost"); document.body.classList.add("conn-lost");
     }
@@ -276,7 +288,7 @@ const App = (() => {
     $("#drawer").classList.remove("hidden");
     $("#drawer-body").innerHTML = '<span class="spinner"></span>';
     let n;
-    try { n = await api(`api/node?id=${encodeURIComponent(id)}`); } catch (e) { $("#drawer-body").innerHTML = t("d.notFound"); return; }
+    try { n = await request(`api/node?id=${encodeURIComponent(id)}`); } catch (e) { $("#drawer-body").innerHTML = t("d.notFound"); return; }
     if (drawerId !== id) return;
     const rows = [];
     const add = (k, v) => { if (v != null && v !== "" && !(Array.isArray(v) && !v.length)) rows.push(`<div>${t(k)}</div><div>${v}</div>`); };
@@ -352,7 +364,7 @@ const App = (() => {
   async function search(q) {
     const box = $("#search-results");
     if (!q) { box.classList.add("hidden"); return; }
-    if (Date.now() - searchCache.t > 30000) { try { const r = await api("api/inventory?site="); searchCache = { t: Date.now(), rows: r.rows }; } catch (e) { return; } }
+    if (Date.now() - searchCache.t > 30000) { try { const r = await request("api/inventory?site="); searchCache = { t: Date.now(), rows: r.rows }; } catch (e) { return; } }
     const ql = q.toLowerCase();
     const hits = searchCache.rows.filter((r) => [r.name, r.ip, r.mac, r.dns, r.netbios, r.vendor, r.os].some((v) => v && String(v).toLowerCase().includes(ql))).slice(0, 12);
     searchSel = 0;
@@ -403,9 +415,9 @@ const App = (() => {
     $("#btn-lang").addEventListener("click", () => { I18n.set(I18n.lang === "fr" ? "en" : "fr"); chrome(); route(); });
     $("#btn-logout").addEventListener("click", () => { fetch("api/logout", { method: "POST" }).finally(() => { location.href = "login"; }); });
     fetch("api/auth", { cache: "no-store" }).then((r) => r.json()).then((a) => { if (a.required) $("#btn-logout").classList.remove("hidden"); }).catch(() => {});
-    api("api/features").then((f) => setFeatures(f)).catch(() => {});
+    request("api/features").then((f) => setFeatures(f)).catch(() => {});
     route();
-    state.timer = setInterval(() => { if (!document.hidden) { refresh(false); api("api/features").then((f) => setFeatures(f)).catch(() => {}); } }, 20000);
+    state.timer = setInterval(() => { if (!document.hidden) { refresh(false); request("api/features").then((f) => setFeatures(f)).catch(() => {}); } }, 20000);
   }
 
   return { words, allSites, guideUrl, ICONS, COLORS, LABELS, icon, roleIcon, roleLabel, nm, iconUri, svg, esc, $, $$, fmt, bar, meter, lamp, segBar, spark, areaChart, md,
