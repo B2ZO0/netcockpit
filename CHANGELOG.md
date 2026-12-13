@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Interface: a status or an alert severity the interface does not know (for example from a custom alert rule) is shown as plain text, like every other value.
 - Two sign-ins in the same second no longer share one session: signing out on one browser no longer signs out the other. Sessions opened before the update keep working until they expire.
 
 ## 1.2.2

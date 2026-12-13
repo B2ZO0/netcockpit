@@ -104,8 +104,9 @@ const App = (() => {
   const bar = (v, warn, crit) => `<div class="bar"><span style="width:${Math.min(100, Math.max(0, v || 0))}%;background:${pctColor(v, warn, crit)}"></span></div>`;
   const meter = (k, v, warn, crit) => `<div class="meter"><span class="k">${k}</span>${bar(v, warn, crit)}<span class="v">${fmt.pct(v)}</span></div>`;
   const lamp = (s) => `<span class="lamp ${esc(s)}"></span>`;
-  const statusBadge = (s) => `<span class="badge b-${esc(s)}">${lamp(s)}${LABELS[s]}</span>`;
-  const sevBadge = (s) => `<span class="badge b-${esc(s)}">${t(`sev.${s}`)}</span>`;
+  // un état ou une gravité hors de la liste s'affiche tel quel (t() rend alors la clé, valeur reçue comprise) : en texte
+  const statusBadge = (s) => `<span class="badge b-${esc(s)}">${lamp(s)}${esc(LABELS[s])}</span>`;
+  const sevBadge = (s) => `<span class="badge b-${esc(s)}">${esc(t(`sev.${s}`))}</span>`;
   const segBar = (parts) => `<div class="seg-bar">${parts.filter((p) => p.v > 0).map((p) => `<span style="flex:${p.v};background:${p.c}"></span>`).join("")}</div>`;
 
   function spark(points, { w = 120, h = 34, color = "var(--magenta)" } = {}) {
