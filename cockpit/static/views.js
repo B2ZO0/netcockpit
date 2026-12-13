@@ -14,6 +14,8 @@
       ${withDesc && a.description ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(a.description)}</div>` : ""}</div>
       <div class="when">${a.since ? fmt.ago(a.since) : ""}</div></div>`;
   }
+  // « 1 absent, 5 éteints » : chaque nombre accorde son mot
+  const absentOff = (s) => t("g.absentOff", { a: t("g.absentN", { n: s.absent }), o: t("g.offN", { n: s.off }) });
   const calm = (txt) => `<div class="calm">${icon("check")}<b>${txt}</b></div>`;
 
   // ================================================================ VUE D'ENSEMBLE
@@ -51,7 +53,7 @@
       const g = (cls, lab, ic, val, sub, extra = "", attrs = "") => `<div class="gauge ${cls}" ${attrs}><div class="lab">${icon(ic)}${lab}</div><div class="val">${val}</div><div class="sub">${sub}</div>${extra}</div>`;
       const gauges = [
         g(s.down ? "bad calm-val" : "", t("g.devices"), "network", `${ok}<small>${t("g.online", { n: s.total })}</small>`,
-          s.down ? `<b style="color:var(--down)">${t("g.down", { n: s.down })}</b>, ${t("g.absentOff", { a: s.absent, o: s.off })}` : t("g.absentOff", { a: s.absent, o: s.off }),
+          s.down ? `<b style="color:var(--down)">${t("g.down", { n: s.down })}</b>, ${absentOff(s)}` : absentOff(s),
           segBar([{ v: s.up, c: "var(--up)" }, { v: s.warning, c: "var(--warning)" }, { v: s.down, c: "var(--down)" }, { v: s.absent + s.off, c: "var(--line2)" }])),
         g(`click ${ac.critical ? "bad" : ac.warning ? "warn" : ""}`, t("g.alerts"), "bell", problems,
           t("g.alertsSub", { c: t("g.critN", { n: ac.critical }), w: ac.warning, i: ac.info }), "", `data-go="#/alerts"`),
@@ -186,7 +188,7 @@
     const tile = (cls, lab, val, sub) => `<div class="tv-tile ${cls}"><div class="lab">${lab}</div><div class="val">${val}</div><div class="sub">${sub}</div></div>`;
     if (name === "overview") {
       const tiles = [
-        tile(s.down ? "bad" : "", t("g.devices"), `${s.up + s.warning}<small>/ ${s.total}</small>`, s.down ? t("g.down", { n: s.down }) : t("g.absentOff", { a: s.absent, o: s.off })),
+        tile(s.down ? "bad" : "", t("g.devices"), `${s.up + s.warning}<small>/ ${s.total}</small>`, s.down ? t("g.down", { n: s.down }) : absentOff(s)),
         tile(ac.critical ? "bad" : ac.warning ? "warn" : "", t("g.alerts"), problems, t("g.alertsSub", { c: t("g.critN", { n: ac.critical }), w: ac.warning, i: ac.info })),
         tile(inetUp === "down" ? "bad" : "", t("g.internet"), inetUp === "down" ? t("g.cut") : inetHop && inetHop.latency_ms != null ? fmt.ms(inetHop.latency_ms) : "OK", inetHop ? esc(App.nm(inetHop.name)) : ""),
         d.agents.total ? tile(d.agents.alive < d.agents.total ? "bad" : "", t("g.agents"), `${d.agents.alive}<small>/ ${d.agents.total}</small>`,
