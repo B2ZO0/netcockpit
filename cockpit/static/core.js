@@ -201,7 +201,6 @@ const App = (() => {
   async function route() {
     const name = (location.hash.replace(/^#\//, "").split("?")[0]) || "overview";
     const v = views[name] ? name : "overview";
-    state.gen++;
     if (state.current && state.current.leave) state.current.leave();
     state.view = v; state.current = views[v];
     $$("#nav a").forEach((a) => { a.classList.toggle("active", a.dataset.view === v); a.toggleAttribute("aria-current", a.dataset.view === v); });
@@ -210,11 +209,13 @@ const App = (() => {
     $("#page-sub").textContent = "";
     const el = $("#view"); el.className = views[v].full ? "full" : ""; el.innerHTML = `<div class="loading"><span class="spinner"></span>${t("loading")}</div>`;
     await refresh(true);
+    if (state.current !== views[v]) return;          // un autre écran a été ouvert entre-temps
     if (typeof Liquid !== "undefined") Liquid.page(el);
     if (typeof Tour !== "undefined") Tour.maybe();
   }
 
   async function refresh(first) {
+    if (first) state.gen++;                          // nouvel écran ou autre bâtiment : ce qui charge encore pour l'ancien est oublié
     try {
       if (state.current) await state.current.render($("#view"), first);
       if (typeof Liquid !== "undefined") Liquid.drops($("#view"));

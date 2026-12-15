@@ -4,6 +4,7 @@
 
 1.3, the redesign: a New style (the 1.2 look stays one click away as Classic), the traffic moving on the map, your building floor by floor in 3D, "I'm on it" on every alert, what is coming up, and the brand of each device.
 
+- Clicking quickly from one screen to another no longer shows the wrong screen: a screen still loading when you leave it (on a slower server) used to write over the one you had just opened.
 - **One device, one line**: a PC seen at several addresses (a new DHCP lease, a laptop moving between networks) now shows once, at its active address, instead of also staying "absent" for a week at the old one; the same machine is recognized by its MAC address (ARP, or NetBIOS on a routed network), otherwise by its NetBIOS or DNS name in the same building, and it keeps the date it was first seen (no "new device" for a known PC). Two addresses active at the same time both stay (a server with two addresses). A VM seen by the scan at a second address shows once. An address taken over by another device no longer inherits the old one's name.
 - Two sign-ins in the same second no longer share one session: signing out on one browser no longer signs out the other. Sessions opened before the update keep working until they expire.
 - **New style**: depth, glow and motion on every screen; the overview opens with one large card that says whether all is well, blocks that rise one after the other and numbers that count up on the first display; a light packet runs along each hop of the route to the Internet; the live dot and the green "OK" become NetCockpit's own violet mark (red and orange stay for problems). **Classic** keeps the 1.2 look exactly.
@@ -17,7 +18,6 @@
 - **Coming up** (overview): disks of servers with an agent that will really be full within 30 days, website certificates that expire within 30 days, virtualization storage above 80 %. A disk gets a date only when it can be trusted: steady growth over the fullest moment of each day, nightly backups, log rotations and one-off copies left out, a range when unsure, the reason and the curve under it (see Getting started). The morning briefing uses the same dates.
 - **Disk full within 24 h** (Prometheus alert): no longer fires during nightly backups; it needs the disk fuller than in the 2 days before, and a climb that is not the same as yesterday at that hour.
 - **Brand and system** of each device on its sheet and in the inventory, searchable: from SNMP (sysDescr and the maker's number, sysObjectID) and the network card maker. Cisco, HPE Aruba, Fortinet, Palo Alto, Stormshield, Sophos, MikroTik, Ubiquiti, Juniper, Netgear, TP-Link, Synology, QNAP, printers, cameras, UPS and more.
-- Changing screen quickly in the menu no longer leaves the previous screen on display under the new title: a screen that answers after you left it no longer replaces the one you chose.
 - Overview and TV mode: the absent and off counts agree with their number in French ("1 absent, 1 éteint" instead of "1 absents, 1 éteints").
 - Interface: a status or an alert severity the interface does not know (for example from a custom alert rule) is shown as plain text, like every other value.
 
