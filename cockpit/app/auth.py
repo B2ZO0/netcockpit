@@ -94,10 +94,10 @@ _docker = {"at": 0.0, "nets": []}
 PUBLIC_PREFIXES = ("/login", "/api/login", "/health", "/-/healthy", "/agents/",
                    "/lib/fonts/", "/style.css", "/i18n.js", "/favicon", "/login.js", "/theme.js")
 
-# Chemins lus par des machines (Prometheus, le graphe de Grafana) : ouverts à qui présente la clé COCKPIT_METRICS_KEY et
+# Chemins lus par des machines (Prometheus, le graphe de Grafana, le rapport de ./setup.sh --report) : ouverts à qui présente la clé COCKPIT_METRICS_KEY et
 # à COCKPIT_METRICS_NETWORKS ; aux réseaux Docker locaux seulement s'il n'y a pas de clé. Sans clé, jamais à une requête
 # relayée par un reverse proxy (voir allowed).
-MACHINE_PATHS = ("/metrics", "/api/nodegraph")
+MACHINE_PATHS = ("/metrics", "/api/nodegraph", "/api/report")
 
 _fails: dict[str, list[float]] = {}
 _revoked: dict[str, float] = {}   # sessions fermées par « Se déconnecter » -> leur date d'expiration

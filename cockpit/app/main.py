@@ -21,6 +21,7 @@ import building
 import forecast
 import model as M
 import probes
+import report
 import scanner
 import snmp as S
 import sources as SRC
@@ -1063,6 +1064,9 @@ class Handler(BaseHTTPRequestHandler):
                 mdl, live = current()
                 shown, muted = site_alerts(mdl, live, site, with_muted=True)
                 return self._send(200, {"alerts": shown, "muted": muted, "features": features()})
+            if p == "/api/report":
+                mdl, _ = current()
+                return self._send(200, report.collect(mdl, virt(), SNMP_STATE["devices"], features(), C.LIGHT))
             if p == "/api/services":
                 return self._send(200, services())
             if p == "/api/node":

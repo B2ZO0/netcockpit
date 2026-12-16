@@ -199,6 +199,23 @@ Si tu gères toi-même tes switchs et ton firewall, voici les réglages à activ
 
 > **Proxmox VE — expérimental.** Vérifié avec une API Proxmox simulée dans les tests automatiques ; pas encore testé sur un vrai serveur Proxmox — retours bienvenus. [Ouvre un ticket](https://github.com/B2ZO0/netcockpit/issues) pour dire ce qui marche ou non.
 
+## ✅ Testé avec
+
+Ce que NetCockpit a vraiment rencontré. **En service** : utilisé par le mainteneur sur un vrai réseau. **Simulé** : vérifié par des tests automatiques sur un faux équipement ou une fausse API, jamais sur le vrai. **Pas essayé** : devrait marcher avec le protocole standard, personne ne l'a encore dit.
+
+| | État |
+|---|---|
+| VMware (ESXi, API vCenter) | En service (réseau d'entreprise, 20 VM) |
+| Agents Windows Server | En service (2016) |
+| Agents Linux | En service |
+| Debian 12, Ubuntu 24.04 pour la machine de supervision | Installé de zéro sur les deux à chaque changement (CI) |
+| Proxmox VE 7, 8, 9 | Simulé |
+| Switchs en SNMP (LLDP, CDP, tables MAC) | Simulé |
+| Pare-feu, NAS, imprimantes, caméras, onduleurs | Marque reconnue ; rien de spécifique n'est lu |
+| Raspberry Pi, autres machines arm64 | Pas essayé (une image existe) |
+
+Le tien manque, ou marche mieux que ce qui est écrit ? `./setup.sh --report` affiche ce qui a été reconnu (marques, versions et nombres, sans adresse ni nom), et le formulaire [Works on my setup](https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml) prend 30 secondes.
+
 ## 🔐 Sécurité
 
 - Les envois des agents (9090, 3100) et le syslog (514) n'ont **pas d'authentification** : garde-les sur ton réseau interne, n'expose jamais ces ports sur Internet. 9090 et 3100 n'acceptent que les envois des agents : les métriques et les logs ne se consultent que sur la machine de supervision ou dans Grafana.

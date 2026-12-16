@@ -199,6 +199,23 @@ If you manage your switches and firewall yourself, these are the settings to tur
 
 > **Proxmox VE — experimental.** Checked against a simulated Proxmox API in automated tests; not yet tested on a real Proxmox server — feedback welcome. [Open an issue](https://github.com/B2ZO0/netcockpit/issues) with what works or not.
 
+## ✅ Tested with
+
+What NetCockpit has really met. **Runs it**: used by the maintainer on a real network. **Simulated**: checked in automated tests against a fake device or API, never on the real thing. **Not tried**: should work over the standard protocol, nobody has said so yet.
+
+| | Status |
+|---|---|
+| VMware (ESXi, vCenter API) | Runs it (company network, 20 VMs) |
+| Windows Server agents | Runs it (2016) |
+| Linux agents | Runs it |
+| Debian 12, Ubuntu 24.04 as the monitoring host | Installed from nothing on both at every change (CI) |
+| Proxmox VE 7, 8, 9 | Simulated |
+| Switches over SNMP (LLDP, CDP, MAC tables) | Simulated |
+| Firewalls, NAS, printers, cameras, UPS | Recognised by brand; nothing specific is read |
+| Raspberry Pi, other arm64 machines | Not tried (an image exists) |
+
+Yours is missing, or works better than this says? `./setup.sh --report` prints what was recognised (brands, versions and counts, no address, no name), and the [Works on my setup](https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml) form takes 30 seconds.
+
 ## 🏗️ Architecture
 
 ```mermaid
