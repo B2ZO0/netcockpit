@@ -18,6 +18,7 @@
 - **Coming up** (overview): disks of servers with an agent that will really be full within 30 days, website certificates that expire within 30 days, virtualization storage above 80 %. A disk gets a date only when it can be trusted: steady growth over the fullest moment of each day, nightly backups, log rotations and one-off copies left out, a range when unsure, the reason and the curve under it (see Getting started). The morning briefing uses the same dates.
 - **Disk full within 24 h** (Prometheus alert): no longer fires during nightly backups; it needs the disk fuller than in the 2 days before, and a climb that is not the same as yesterday at that hour.
 - **Brand and system** of each device on its sheet and in the inventory, searchable: from SNMP (sysDescr and the maker's number, sysObjectID) and the network card maker. Cisco, HPE Aruba, Fortinet, Palo Alto, Stormshield, Sophos, MikroTik, Ubiquiti, Juniper, Netgear, TP-Link, Synology, QNAP, printers, cameras, UPS and more.
+- Phones: the copy buttons of the Setup screen, its "How it was done" lines and the Topology options (map or building, groups, VMs, IPs, problems) are at least 40 px high, and a copy button no longer covers its command.
 - Overview and TV mode: the absent and off counts agree with their number in French ("1 absent, 1 éteint" instead of "1 absents, 1 éteints").
 - Interface: a status or an alert severity the interface does not know (for example from a custom alert rule) is shown as plain text, like every other value.
 

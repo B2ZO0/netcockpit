@@ -686,6 +686,10 @@ button.ack-chip:hover { background: color-mix(in srgb, var(--violet) 26%, transp
   [data-style="new"] .verdict { padding: 18px; border-radius: 18px; }
   [data-style="new"] .verdict h2 { font-size: 23px; }
   .ack-btn, .ack-chip { min-height: 40px; }
+  /* Setup copy buttons (the command keeps its own room under them) and Topology options: at least 40 px for a finger */
+  .cmdbox .copy { min-height: 40px; min-width: 64px; } .cmdbox .cmd { padding-top: 54px; }
+  .step summary { display: list-item; padding: 10px 0; line-height: 20px; }
+  .topo-bar .floating label { min-height: 40px; } .topo-bar [data-tview] { min-height: 40px; }
 }
 
 /* ---------- fiche : où est-il branché (face avant du switch) */
