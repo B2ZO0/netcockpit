@@ -365,6 +365,7 @@ LOGS = ["Le service Spouleur d'impression s'est arrêté de façon inattendue.",
         "The time service is now synchronizing the system time with the time source DC01.example.local."]
 
 CALLS = []
+SILENCES = {}   # Alertmanager silences set by "Mute": id -> matchers
 class Fake(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def _j(self, obj, code=200):
@@ -373,7 +374,9 @@ class Fake(BaseHTTPRequestHandler):
         u = urlparse(self.path); qs = {k: v[0] for k, v in parse_qs(u.query).items()}
         if u.path == "/api/v1/query": return self._j(prom_query(qs.get("query", "")))
         if u.path == "/api/v1/query_range": return self._j(prom_range(qs["query"], float(qs["start"]), float(qs["end"]), float(qs["step"])))
-        if u.path == "/api/v2/alerts": return self._j(AM)
+        if u.path == "/api/v2/alerts":
+            rows = [dict(a, status={"state": "active", "silencedBy": [i for i, m in SILENCES.items() if all(a["labels"].get(x["name"]) == x["value"] for x in m)]}) for a in AM]
+            return self._j([a for a in rows if qs.get("silenced") != "false" or not a["status"]["silencedBy"]])
         if u.path == "/api/v2/status":   # notification channels, as Alertmanager shows them (secrets masked)
             return self._j({"config": {"original": "receivers:\n- name: notifications\n  telegram_configs:\n  - bot_token: <secret>\n    chat_id: -1001234567890\n"}})
         if u.path == "/loki/api/v1/query_range":
@@ -387,6 +390,9 @@ class Fake(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         if u.path == "/api/v2/alerts":   # the morning briefing, handed to "Alertmanager": nothing leaves the demo
             CALLS.append(("alertmanager", body)); return self._j({})
+        if u.path == "/api/v2/silences":
+            sid = f"demo-silence-{len(SILENCES) + 1}"; SILENCES[sid] = body.get("matchers") or []
+            return self._j({"silenceID": sid})
         if u.path == "/v1/chat/completions":
             en = "English" in json.dumps(body.get("messages", []))
             txt = ("### Diagnosis\nPRINTSRV01 no longer answers ping **and** its agent went silent at the same time, while vCenter still sees it powered on: "
@@ -418,6 +424,8 @@ class Fake(BaseHTTPRequestHandler):
                 return self._j({"jsonrpc": "2.0", "error": {"message": "Incorrect", "data": "login"}, "id": body["id"]})
             return self._j({"jsonrpc": "2.0", "result": R.get(m, {}), "id": body["id"]})
         self._j({}, 404)
+    def do_DELETE(self):
+        SILENCES.pop(urlparse(self.path).path.rsplit("/", 1)[-1], None); self._j({})
 
 def fake_explain(body, en):
     """Demo only: a plausible AI answer built from the device's own monitoring data (no AI is called)."""

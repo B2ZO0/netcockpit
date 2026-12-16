@@ -38,6 +38,7 @@ const App = (() => {
     flag: '<path d="M5 21V4"/><path d="M5 4.5c2.5-1.6 5-1.6 7.5 0s5 1.6 7 0v8.5c-2 1.6-4.5 1.6-7 0s-5-1.6-7.5 0"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
     bellOff: '<path d="M8.7 3A6 6 0 0 1 18 8c0 2.9.6 4.9 1.3 6.3M17 17H3s3-2 3-9c0-.5 0-1 .2-1.4"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/>',
+    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
     palette: '<path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4.5 4H16a2 2 0 0 0-1.4 3.4A1.5 1.5 0 0 1 12 22z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15.5" cy="7.5" r="1.2"/>',
     cube: '<path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/>',
     hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
@@ -232,7 +233,7 @@ const App = (() => {
   function chrome() {
     $$("#nav a").forEach((a) => { a.dataset.tip = title(a.dataset.view); a.setAttribute("aria-label", title(a.dataset.view)); });
     const day = document.documentElement.dataset.theme === "day";
-    const tips = { "btn-sources": t("rail.sources"), "btn-rescan": t("rail.rescan"), "btn-theme": t(day ? "rail.toNight" : "rail.toDay"), "btn-lang": t("rail.toLang"), "btn-logout": t("rail.logout"), "btn-tv": t("nav.tv"), "btn-look": t("rail.look"), "btn-look-top": t("rail.look") };
+    const tips = { "btn-sources": t("rail.sources"), "btn-rescan": t("rail.rescan"), "btn-theme": t(day ? "rail.toNight" : "rail.toDay"), "btn-lang": t("rail.toLang"), "btn-logout": t("rail.logout"), "btn-tv": t("nav.tv"), "btn-look": t("rail.look"), "btn-look-top": t("menu.title") };
     Object.entries(tips).forEach(([id, txt]) => { const b = $(`#${id}`); b.dataset.tip = txt; b.setAttribute("aria-label", txt); });
     $("#btn-theme").innerHTML = icon(day ? "moon" : "sun");
     $("#btn-lang").textContent = I18n.lang === "fr" ? "EN" : "FR";
@@ -256,7 +257,7 @@ const App = (() => {
     if (force || seg.dataset.sites !== key) {
       seg.dataset.sites = key;
       seg.innerHTML = sites.map((s) => `<button data-site="${esc(s)}">${s ? esc(I18n.name(s)) : esc(allSites())}</button>`).join("");
-      $$("button", seg).forEach((b) => b.addEventListener("click", () => { state.site = b.dataset.site; store.set("site", state.site); markSite(); refresh(true); }));
+      $$("button", seg).forEach((b) => b.addEventListener("click", () => setSite(b.dataset.site)));
     }
     if (state.site && !(f.sites || []).includes(state.site)) { state.site = ""; store.set("site", ""); }   // bâtiment retiré
     markSite();
@@ -281,12 +282,13 @@ const App = (() => {
     $("#ext-links").classList.toggle("hidden", !ext.length);
     $("#btn-ai").classList.toggle("hidden", !f.ai);
   }
+  function setSite(s) { state.site = s; store.set("site", s); markSite(); refresh(true); }
   function markSite() {
     $$("#site-seg button").forEach((b) => b.classList.toggle("on", b.dataset.site === (state.site || "")));
     // filtre actif toujours visible (sur téléphone, les boutons des bâtiments sont masqués) ; un appui = tous les bâtiments
     const chip = $("#site-chip");
     if (!chip) return;
-    if (!chip.dataset.wired) { chip.dataset.wired = "1"; chip.addEventListener("click", () => { state.site = ""; store.set("site", ""); markSite(); refresh(true); }); }
+    if (!chip.dataset.wired) { chip.dataset.wired = "1"; chip.addEventListener("click", () => setSite("")); }
     chip.classList.toggle("hidden", !state.site);
     if (state.site) { chip.textContent = `${I18n.name(state.site)} ✕`; chip.title = allSites(); chip.setAttribute("aria-label", allSites()); }
   }
@@ -461,6 +463,6 @@ const App = (() => {
   }
 
   return { words, allSites, guideUrl, ICONS, COLORS, LABELS, icon, roleIcon, roleLabel, nm, iconUri, svg, esc, $, $$, fmt, bar, meter, lamp, segBar, spark, areaChart, md,
-    statusBadge, sevBadge, pctColor, api, post, register, state, store, setFeatures, setAlertCount, alertText, openNode, closeDrawer, hydrateIcons,
+    statusBadge, sevBadge, pctColor, api, post, register, state, store, setFeatures, setSite, setAlertCount, alertText, openNode, closeDrawer, hydrateIcons,
     aiBox, onRestyle, toast, init, restyle, setTheme, refresh };
 })();

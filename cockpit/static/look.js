@@ -82,11 +82,7 @@ const Look = (() => {
     $$("[data-lk-style]", box).forEach((b) => b.addEventListener("click", () => { set({ style: b.dataset.lkStyle, fx: b.dataset.lkStyle === "new" }); redraw(); }));
     $$("[data-lk-accent]", box).forEach((b) => b.addEventListener("click", () => { set({ accent: b.dataset.lkAccent }); redraw(); }));
     $$("[data-lk-density]", box).forEach((b) => b.addEventListener("click", () => { set({ density: b.dataset.lkDensity }); redraw(); }));
-    $$("[data-lk-theme]", box).forEach((b) => b.addEventListener("click", () => {
-      store.set("theme", b.dataset.lkTheme);
-      document.documentElement.dataset.theme = b.dataset.lkTheme === "auto" ? systemTheme() : b.dataset.lkTheme;
-      apply(); redraw();
-    }));
+    $$("[data-lk-theme]", box).forEach((b) => b.addEventListener("click", () => { setThemeMode(b.dataset.lkTheme); redraw(); }));
     $$("[data-lk-lang]", box).forEach((b) => b.addEventListener("click", () => { I18n.set(b.dataset.lkLang); App.restyle(); window.dispatchEvent(new HashChangeEvent("hashchange")); redraw(); }));
     $("#lk-fx", box).addEventListener("click", () => { set({ fx: !get().fx }); redraw(); });
     $("#lk-tvfx", box).addEventListener("click", () => { set({ tvfx: !get().tvfx }); redraw(); });
@@ -110,6 +106,34 @@ const Look = (() => {
       const keep = get(); store.set("look", Object.assign({}, DEF, { org: keep.org, logo: keep.logo, me: keep.me })); store.set("theme", "auto");
       document.documentElement.dataset.theme = systemTheme(); apply(); redraw();
     });
+  }
+
+  // Téléphone : le rail de gauche n'y a pas la place de ses boutons ; un seul bouton en haut ouvre bâtiment, langue, thème et le reste
+  function menu() {
+    const body = $("#modal-body"), f = App.state.features || {}, sites = f.sites || [];
+    const act = (id, ic, lab) => `<button type="button" id="${id}" class="pm-act">${icon(ic)}<span>${esc(lab)}</span></button>`;
+    const out = !$("#btn-logout").classList.contains("hidden");
+    body.innerHTML = `<div class="lk pm"><h2>${t("menu.title")}</h2>
+      ${sites.length > 1 || App.state.site ? `<div class="lk-sec"><h3>${esc(App.words().one)}</h3><div class="pm-sites" role="radiogroup">${["", ...sites].map((s) =>
+        `<button type="button" role="radio" aria-checked="${(App.state.site || "") === s}" class="${(App.state.site || "") === s ? "on" : ""}" data-pm-site="${esc(s)}">${esc(s ? I18n.name(s) : App.allSites())}</button>`).join("")}</div></div>` : ""}
+      <div class="lk-sec"><h3>${t("lk.lang")}</h3>${seg("lang", [["fr", "Français"], ["en", "English"]], I18n.lang)}</div>
+      <div class="lk-sec"><h3>${t("lk.theme")}</h3>${seg("theme", [["night", t("lk.th.night")], ["day", t("lk.th.day")], ["auto", t("lk.th.auto")]], themeMode())}</div>
+      <div class="lk-sec pm-acts">${act("pm-look", "palette", t("rail.look"))}${act("pm-scan", "refresh", t("rail.rescan"))}${act("pm-tv", "monitor", t("nav.tv"))}${out ? act("pm-out", "logout", t("rail.logout")) : ""}</div></div>`;
+    App.hydrateIcons(body);
+    const close = () => $("#modal").classList.add("hidden");
+    $$("[data-pm-site]", body).forEach((b) => b.addEventListener("click", () => { close(); App.setSite(b.dataset.pmSite); }));
+    $$("[data-lk-lang]", body).forEach((b) => b.addEventListener("click", () => { I18n.set(b.dataset.lkLang); App.restyle(); window.dispatchEvent(new HashChangeEvent("hashchange")); menu(); }));
+    $$("[data-lk-theme]", body).forEach((b) => b.addEventListener("click", () => { setThemeMode(b.dataset.lkTheme); menu(); }));
+    $("#pm-look", body).addEventListener("click", open);
+    $("#pm-scan", body).addEventListener("click", () => { close(); $("#btn-rescan").click(); });
+    $("#pm-tv", body).addEventListener("click", () => { close(); location.hash = "#/tv"; });
+    if (out) $("#pm-out", body).addEventListener("click", () => $("#btn-logout").click());
+    $("#modal").classList.remove("hidden");
+  }
+  function setThemeMode(m) {
+    store.set("theme", m);
+    document.documentElement.dataset.theme = m === "auto" ? systemTheme() : m;
+    apply();
   }
 
   function open() {
@@ -142,7 +166,9 @@ const Look = (() => {
   }
 
   function init() {
-    ["#btn-look", "#btn-look-top"].forEach((id) => { const b = $(id); if (b) b.addEventListener("click", open); });
+    const bl = $("#btn-look"), bm = $("#btn-look-top");
+    if (bl) bl.addEventListener("click", open);
+    if (bm) bm.addEventListener("click", menu);
     if (window.matchMedia) matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
       if (themeMode() === "auto") { document.documentElement.dataset.theme = systemTheme(); apply(); }
     });

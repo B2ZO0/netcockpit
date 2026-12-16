@@ -1,6 +1,7 @@
 """Clients Prometheus, Alertmanager et Loki (lecture seule)."""
 import functools
 import logging
+import re
 import time
 
 import requests
@@ -71,13 +72,14 @@ def prom_range(q, hours=24, step=None, start=None, end=None):
 
 
 @full_only(_none)
-def alertmanager_alerts():
-    """Alertes actives non silencieuses/inhibées, avec annotations et date de début."""
+def alertmanager_alerts(own=()):
+    """Alertes actives non silencieuses/inhibées, avec annotations et date de début.
+    own : silences posés par « Masquer » ; leurs alertes reviennent quand même, pour la liste « Masquées » du cockpit."""
     try:
         r = _http.get(f"{C.ALERTMANAGER_URL}/api/v2/alerts",
-                      params={"active": "true", "silenced": "false", "inhibited": "false"}, timeout=8)
+                      params={"active": "true", "silenced": "true" if own else "false", "inhibited": "false"}, timeout=8)
         r.raise_for_status()
-        return r.json()
+        return [a for a in r.json() if set((a.get("status") or {}).get("silencedBy") or []) <= set(own)]
     except Exception as e:
         log.debug("Alertmanager : %s", e)
         return None
@@ -92,6 +94,41 @@ def alertmanager_post(alerts):
         return True
     except Exception as e:
         log.warning("Alertmanager (envoi) : %s", e)
+        return False
+
+
+FOREVER = 10 * 365 * 86400      # Alertmanager veut une date de fin
+
+
+@full_only(_none)
+def silence(labels, until, by):
+    """Fait taire une alerte précise (toutes ses étiquettes, gravité comprise : si elle s'aggrave, ce n'est plus la même et
+    la notification part). Rend l'identifiant du silence, ou None. Seul Alertmanager est touché, rien sur le réseau."""
+    now = time.time()
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+    body = {"matchers": [{"name": k, "value": str(v), "isRegex": False, "isEqual": True} for k, v in sorted(labels.items()) if v not in (None, "")],
+            "startsAt": iso(now), "endsAt": iso(until or now + FOREVER), "createdBy": by or "NetCockpit", "comment": "NetCockpit"}
+    if not any(m["name"] == "alertname" for m in body["matchers"]):
+        return None            # jamais un silence trop large
+    try:
+        r = _http.post(f"{C.ALERTMANAGER_URL}/api/v2/silences", json=body, timeout=8)
+        r.raise_for_status()
+        sid = r.json().get("silenceID")
+        return sid if isinstance(sid, str) and re.fullmatch(r"[A-Za-z0-9-]{8,64}", sid) else None
+    except Exception as e:
+        log.warning("Alertmanager (silence) : %s", e)
+        return None
+
+
+@full_only(bool)
+def unsilence(sid):
+    if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", str(sid or "")):
+        return False
+    try:
+        r = _http.delete(f"{C.ALERTMANAGER_URL}/api/v2/silence/{sid}", timeout=8)
+        return r.status_code in (200, 404)
+    except Exception as e:
+        log.warning("Alertmanager (fin de silence) : %s", e)
         return False
 
 

@@ -101,11 +101,31 @@ class Mutes:
                     if (isinstance(v, dict) and isinstance(v.get("by"), str) and isinstance(v.get("at"), (int, float))
                             and (v.get("until") is None or isinstance(v.get("until"), (int, float)))):
                         self.data[str(k)[:200]] = {"by": v["by"][:30], "at": int(v["at"]), "until": v.get("until"),
-                                                   "sev": v.get("sev") if v.get("sev") in SEV_RANK else "warning"}
+                                                   "sev": v.get("sev") if v.get("sev") in SEV_RANK else "warning",
+                                                   "silence": v.get("silence") if isinstance(v.get("silence"), str) else None}
         except (OSError, ValueError):
             pass
 
     _save = Acks._save
+
+    def silences(self):
+        """Silences Alertmanager posés par « Masquer » (sources.silence)."""
+        with self.lock:
+            return {v["silence"] for v in self.data.values() if v.get("silence")}
+
+    def silence_of(self, alert_id):
+        with self.lock:
+            return (self.data.get(str(alert_id or "")[:200]) or {}).get("silence")
+
+    def info(self, alert_id):
+        with self.lock:
+            return dict(self.data.get(alert_id) or {}) or None
+
+    def link(self, alert_id, silence):
+        with self.lock:
+            if alert_id in self.data:
+                self.data[alert_id]["silence"] = silence
+                self._save()
 
     def mute(self, alert_id, by, seconds, severity, now=None):
         """seconds=None : pour toujours. Retourne False si la demande n'a pas de sens."""
@@ -117,7 +137,7 @@ class Mutes:
         now = now or time.time()
         with self.lock:
             self.data[alert_id] = {"by": by, "at": int(now), "until": int(now + seconds) if seconds is not None else None,
-                                   "sev": severity if severity in SEV_RANK else "warning"}
+                                   "sev": severity if severity in SEV_RANK else "warning", "silence": None}
             if len(self.data) > MAX:
                 for k in sorted(self.data, key=lambda k: self.data[k]["at"])[: len(self.data) - MAX]:
                     del self.data[k]
@@ -144,7 +164,8 @@ class Mutes:
             for a in alerts:
                 m = self.data.get(a.get("id"))
                 if m and SEV_RANK.get(a.get("severity"), 1) <= SEV_RANK.get(m["sev"], 1):
-                    hidden.append(dict(a, muted={"by": m["by"], "at": m["at"], "until": m["until"]}))
+                    hidden.append(dict(a, muted={"by": m["by"], "at": m["at"], "until": m["until"],
+                                                       **({"quiet": True} if m.get("silence") else {})}))
                 else:
                     shown.append(a)
         return shown, hidden

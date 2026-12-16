@@ -130,11 +130,11 @@ Ouvre `http://<IP de la VM>:8088`. Le premier scan prend **2 à 5 minutes**.
 | Alertes | Tout ce qui ne va pas, quelle que soit la source (Prometheus, logs, Zabbix). |
 | Mode télé | Pour l'écran au mur du service : tout sur un écran, en gros, sans menu (voir ci-dessous). |
 
-En bas de la barre de gauche : la **pastille des sources** (vert = connecté, rouge = erreur, avec la raison), le bouton pour relancer un scan, **Personnaliser**, le thème jour/nuit et la langue.
+En bas de la barre de gauche : la **pastille des sources** (vert = connecté, rouge = erreur, avec la raison), le bouton pour relancer un scan, **Personnaliser**, le thème jour/nuit et la langue. Sur téléphone, le bouton aux curseurs en haut ouvre les mêmes choix, et le bâtiment à afficher.
 
 **« Je m'en occupe »** : chaque alerte a ce bouton. Ton prénom s'affiche alors à côté pour tes collègues (« Pris par Léa · 08:12 »), pour ne pas être deux sur la même panne. Clique sur ton prénom pour la rendre. Il disparaît tout seul une heure après la fin de l'alerte.
 
-**Masquer** (bouton cloche à côté de « Je m'en occupe ») : cache une alerte pendant 1 heure, 24 heures, une durée au choix ou pour toujours, pour toute l'équipe. Elle sort de la vue d'ensemble, des compteurs, de l'écran télé et du brief du matin, et attend dans « Alertes masquées » en bas de l'écran Alertes, avec qui l'a masquée et jusqu'à quand, et « Réafficher ». Si elle s'aggrave (attention → critique), elle revient d'elle-même. Les messages Telegram et e-mail continuent d'arriver.
+**Masquer** (bouton cloche à côté de « Je m'en occupe ») : cache une alerte pendant 1 heure, 24 heures, une durée au choix ou pour toujours, pour toute l'équipe. Elle sort de la vue d'ensemble, des compteurs, de l'écran télé et du brief du matin, et attend dans « Alertes masquées » en bas de l'écran Alertes, avec qui l'a masquée et jusqu'à quand, et « Réafficher ». Si elle s'aggrave (attention → critique), elle revient d'elle-même. Ses notifications (Telegram, Discord, e-mail) se taisent pendant la même durée, et reprennent avec « Réafficher » ou si elle s'aggrave ; si Alertmanager ne répond pas, le cockpit le dit.
 
 **Ça va arriver** (vue d'ensemble) : les disques des serveurs avec agent qui seront vraiment pleins dans moins de 30 jours, les certificats des sites web qui expirent dans moins de 30 jours, et le stockage de virtualisation au-dessus de 80 %.
 

@@ -54,7 +54,7 @@
       <button type="button" data-for="1h">${t("mute.1h")}</button><button type="button" data-for="24h">${t("mute.24h")}</button>
       <form class="mm-custom"><label><span>${t("mute.custom")}</span><input type="number" min="1" max="90" value="3" aria-label="${esc(t("mute.custom"))}"></label>
         <select aria-label="${esc(t("mute.unit"))}"><option value="60">${t("mute.hours")}</option><option value="1440">${t("mute.days")}</option></select><button type="submit">${t("mute.ok")}</button></form>
-      <button type="button" data-for="never" class="mm-never">${t("mute.never")}</button><small>${t("mute.note")}</small>`;
+      <button type="button" data-for="never" class="mm-never">${t("mute.never")}</button><small>${t("mute.note")}${App.state.features && App.state.features.light ? "" : ` ${t("mute.noteQuiet")}`}</small>`;
     const r = btn.getBoundingClientRect();
     m.classList.remove("hidden");
     m.style.top = `${Math.min(window.innerHeight - m.offsetHeight - 10, r.bottom + 6)}px`;
@@ -72,7 +72,11 @@
   }
   async function mute(id, dur, un) {
     const send = async (by) => {
-      try { await App.post("api/mute", un ? { id, unmute: true } : { id, by, for: dur }); App.toast(t(un ? "mute.shown" : "mute.done")); }
+      try {
+        const r = await App.post("api/mute", un ? { id, unmute: true } : { id, by, for: dur });
+        // quiet false : Alertmanager n'a pas répondu ; absent ou null : pas de notifications à couper (installation légère, démo)
+        App.toast(t(un ? (r.quiet ? "mute.stillQuiet" : "mute.shown") : r.quiet === false ? "mute.noisy" : r.quiet ? "mute.quiet" : "mute.done"));
+      }
       catch (e) { App.toast(t(e.status === 401 || e.status === 403 ? "ack.readonly" : "ack.failed")); }
       App.refresh(false);
     };
@@ -88,6 +92,8 @@
     if (b.dataset.unmute) return mute(b.dataset.unmute, null, true);
     ack(b.dataset.ack || b.dataset.unack, !!b.dataset.unack);
   }, true);
+  // écran ou carte sans rien à montrer : une icône, une phrase, et quoi faire
+  const empty = (ic, txt, hint = "") => `<div class="empty">${icon(ic)}<b>${txt}</b>${hint ? `<span class="muted">${hint}</span>` : ""}</div>`;
   const calm = (txt) => `<div class="calm">${icon("check")}<b>${txt}</b></div>`;
 
   // ================================================================ VUE D'ENSEMBLE
@@ -179,7 +185,7 @@
           : (d.virt_detected ? g("click warn", t("g.vmware"), "layers", `<span style="font-size:17px">${t("g.vmSeen")}</span>`, esc(d.virt_detected), "", `data-go="#/setup"`) : ""),
         d.zabbix ? g(d.zabbix.problems ? "warn" : "", t("g.zabbix"), "alert", d.zabbix.up ? `${d.zabbix.problems}<small>${t("g.zProblems", { n: d.zabbix.problems })}</small>` : "—", d.zabbix.up ? t("g.zSub") : t("g.zDown"))
           : g("", t("g.lastScan"), "clock", fmt.time(d.features.last_scan), t("g.scanDur", { n: Math.round(d.features.scan_duration || 0) })),
-      ].join("");
+      ].filter(Boolean);
 
       // 4. contenu
       const sites = d.sites.filter((x) => !App.state.site || x.name === App.state.site).map((st) => {
@@ -216,7 +222,7 @@
           <div ${cardIn("route", "panel")}><h2>${t("ov.route")}<span class="hint">${t("ov.routeHint")}</span></h2><div class="route">${route}</div></div>
           <div ${cardIn("mini", "panel")}><h2>${t("ov.mini")}<span class="right"><a href="#/topology">${t("ov.openTopo")}</a></span></h2><div class="mini-wrap"><div id="mini"></div></div></div>
         </div>
-        <div ${cardIn("gauges", light ? "gauges few" : "gauges")}>${gauges}</div>
+        <div ${cardIn("gauges", gauges.length < 6 ? "gauges few" : "gauges")}>${gauges.join("")}</div>
         <div class="grid g-main mt">
           <div class="stack">
             <div ${cardIn("problems", "panel")}><h2>${t("ov.problemsTitle")}<span class="right"><a href="#/alerts">${t("ov.seeAll")}</a></span></h2>${alerts}</div>
@@ -436,6 +442,7 @@
   App.register("vmware", {
     async render(el) {
       const d = await api("api/vmware");
+      if (d.configured && !d.hosts.length && App.state.site) { el.innerHTML = `<div class="panel">${empty("layers", t("vm.noneHere", { s: esc(I18n.name(App.state.site)) }), t("flt.hint", { all: esc(App.allSites()) }))}</div>`; return; }
       if (!d.configured) { el.innerHTML = `<div class="notice"><h3>${t("vm.notTitle")}</h3>${t("vm.notBody")}</div>`; return; }
       const tot = d.hosts.reduce((a, h) => ({ vms: a.vms + h.vms.length, on: a.on + h.vms_on }), { vms: 0, on: 0 });
       $("#page-sub").textContent = t("vm.sub", { h: t("vm.hostsN", { n: d.hosts.length }), on: tot.on, n: tot.vms }) + (d.up ? "" : t("vm.unreach", { e: d.error }));
@@ -498,7 +505,7 @@
       const errs = Object.entries(d.snmp.errors || {});
       const notice = !d.snmp.configured ? `<div class="notice"><h3>${t("sw.noticeTitle")}</h3>${t("sw.noticeBody")}
         ${errs.length ? `<div style="margin-top:8px;color:var(--warning)">${t("sw.snmpErr")}${errs.map(([k, v]) => esc(`${k} : ${v}`)).join(", ")}</div>` : ""}</div>` : "";
-      el.innerHTML = `<div class="stack">${notice}${sw || `<div class="panel muted">${t("sw.none")}</div>`}${detected}</div>`;
+      el.innerHTML = `<div class="stack">${notice}${sw || `<div class="panel">${App.state.site ? empty("switch", t("sw.noneHere", { s: esc(I18n.name(App.state.site)) }), t("flt.hint", { all: esc(App.allSites()) })) : empty("switch", t("sw.none"))}</div>`}${detected}</div>`;
       bindNodes(el);
     },
   });
@@ -570,7 +577,7 @@
           : calm(t(al.sev || al.src ? "al.noneFilter" : "al.none"))}</div>
         ${(d.muted || []).length ? `<details class="panel muted-panel mt"><summary>${icon("bellOff")}${t("mute.list", { n: d.muted.length })}</summary><div class="alist">${d.muted.map((a) =>
           `<div class="aitem" ${a.node ? `data-node="${esc(a.node)}"` : ""}><span class="sev" style="background:${sevVar(a.severity)}"></span><div><b>${App.alertText(a)}</b>
-          <div class="meta">${sevBadge(a.severity)}<span>${a.muted.until ? t("mute.until", { by: esc(a.muted.by), t: fmt.dt(a.muted.until) }) : t("mute.forever", { by: esc(a.muted.by) })}</span></div></div>
+          <div class="meta">${sevBadge(a.severity)}<span>${a.muted.until ? t("mute.until", { by: esc(a.muted.by), t: fmt.dt(a.muted.until) }) : t("mute.forever", { by: esc(a.muted.by) })}</span>${a.muted.quiet ? `<span>${t("mute.isQuiet")}</span>` : ""}</div></div>
           <div class="when"><button type="button" class="ack-btn" data-unmute="${esc(a.id)}">${t("mute.show")}</button></div></div>`).join("")}</div></details>` : ""}`;
       $$("[data-sev]", el).forEach((b) => b.addEventListener("click", () => { al.sev = b.dataset.sev; App.state.current.render(el); }));
       $$("[data-src]", el).forEach((b) => b.addEventListener("click", () => { al.src = al.src === b.dataset.src ? "" : b.dataset.src; App.state.current.render(el); }));
