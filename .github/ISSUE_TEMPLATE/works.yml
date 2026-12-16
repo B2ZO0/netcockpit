@@ -1,0 +1,32 @@
+name: Works on my setup
+description: 30 seconds to say what NetCockpit runs fine with (or almost)
+title: "Works with: "
+labels: [compatibility]
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you: each report fills the \"Tested with\" table of the README. Please remove any real IP address, host name or company name."
+  - type: input
+    id: what
+    attributes:
+      label: With what?
+      description: Maker, model and version, as precisely as you can.
+      placeholder: "Proxmox VE 8.4, 2 nodes · Cisco CBS350 · Synology DSM 7.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How does it run?
+      options: [Everything works, Works with a limit (tell us below), Recognised but data is missing, Does not work]
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Compatibility report (optional)
+      description: "Output of `./setup.sh --report`: brands, versions and counts, without addresses or names. Read it through before posting."
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything to add? (optional)

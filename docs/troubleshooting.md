@@ -19,3 +19,7 @@ More cases with step-by-step fixes: [getting-started.md](getting-started.md#12-t
 | Grafana node graph empty | The host firewall blocks Docker → port 8088: `ufw allow from 172.16.0.0/12 to any port 8088`. |
 | AI button missing | `AI_PROVIDER` is empty in `.env`. |
 | Port already in use | `ss -tulnp \| grep -E ':(8088\|3000\|8081\|9090\|9091\|9093\|3100\|3101\|514)\b'`, then change the left-hand port in `docker-compose.yml` (or `ZABBIX_WEB_PORT`). |
+
+## Asking for help
+
+`./setup.sh --report` prints what NetCockpit recognised: version, system, hypervisors, brands of the network devices and what SNMP gave. Brands, versions and counts only, no address and no name. Read it through, then paste it in your [issue](https://github.com/B2ZO0/netcockpit/issues).

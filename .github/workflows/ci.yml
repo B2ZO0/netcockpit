@@ -31,7 +31,7 @@ jobs:
         run: for f in cockpit/static/*.js; do node --check "$f"; done
 
       - name: Shell
-        run: for f in setup.sh scripts/update.sh agents/linux/install.sh cockpit/entrypoint.sh; do bash -n "$f"; done
+        run: for f in setup.sh scripts/update.sh agents/linux/install.sh cockpit/entrypoint.sh tests/clean_install.sh; do bash -n "$f"; done
 
       - name: YAML and dashboards
         run: |
@@ -198,6 +198,20 @@ jobs:
       - name: Logs on failure
         if: failure()
         run: docker compose logs --tail 80
+
+  clean-install:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ["debian:12", "ubuntu:24.04"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install from nothing on a clean ${{ matrix.os }}, as the README says
+        run: |
+          # Docker in Docker: a machine of its own, with its own daemon; volumes because overlay cannot sit on overlay
+          docker run --rm --privileged --cgroupns=host -v docker-data:/var/lib/docker -v containerd-data:/var/lib/containerd \
+            -v "$PWD:/src:ro" ${{ matrix.os }} bash /src/tests/clean_install.sh /src
 
   demo-smoke-test:
     runs-on: ubuntu-latest

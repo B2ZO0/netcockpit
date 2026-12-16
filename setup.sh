@@ -6,6 +6,7 @@
 #   ./setup.sh --configure   relance l'assistant : ajouter un bâtiment, changer d'adressage, connecter VMware...
 #   ./setup.sh --light       installation légère : cockpit, scan et carte seulement (petite machine, Raspberry Pi)
 #   ./setup.sh --full        ajoute métriques, historique, Grafana et notifications à une installation légère, sans réinstaller
+#   ./setup.sh --report      ce que NetCockpit a reconnu (marques, versions, nombres), sans adresse ni nom, à coller dans un ticket
 #   ./setup.sh --yes         sans questions (valeurs détectées automatiquement)
 #   ./setup.sh --fresh       repart de zéro même si une ancienne installation existe (déconseillé)
 set -euo pipefail
@@ -17,7 +18,7 @@ ok() { printf '\033[32m✔\033[0m %s\n' "$(say "$1" "$2")"; }
 warn() { printf '\033[33m!\033[0m %s\n' "$(say "$1" "$2")"; }
 die() { printf '\n\033[31m✖\033[0m %s\n\n' "$(say "$1" "$2")"; exit 1; }
 
-CONFIGURE=""; YES=""; FRESH=""; UPDATE=""; EDGE=""; MODE=""; REST=()
+CONFIGURE=""; YES=""; FRESH=""; UPDATE=""; EDGE=""; MODE=""; REPORT=""; REST=()
 for a in "$@"; do
   case "$a" in
     --update) UPDATE=1 ;;
@@ -26,7 +27,8 @@ for a in "$@"; do
     --light|--full) MODE="${a#--}"; REST+=("$a") ;;
     --yes|-y) YES=1; REST+=("$a") ;;
     --fresh) FRESH=1 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    --report) REPORT=1 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *) die "Option inconnue : $a (voir ./setup.sh --help)" "Unknown option: $a (see ./setup.sh --help)" ;;
   esac
 done
@@ -39,6 +41,17 @@ for i in $(seq 1 "${NETCOCKPIT_DOCKER_WAIT:-30}"); do docker ps >/dev/null 2>&1 
 docker ps >/dev/null 2>&1 || die "Docker ne répond pas, je ne touche à rien. Vérifie : systemctl status docker (et lance ce script en root, ou avec un compte du groupe docker)." \
                                  "Docker does not answer, nothing was changed. Check: systemctl status docker (and run this script as root, or with an account in the docker group)."
 command -v python3 >/dev/null || die "python3 manque : apt install python3" "python3 is missing: apt install python3"
+
+# ------------------------------------------------------------------ --report : lecture seule, rien n'est changé ni envoyé
+if [[ -n "$REPORT" ]]; then
+  [[ -f .env ]] || die "NetCockpit n'est pas installé dans ce dossier." "NetCockpit is not installed in this folder."
+  os=$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")
+  docker compose exec -T cockpit python /app/app/report.py "Version=$(git describe --tags --always 2>/dev/null || echo unknown)" "System=$os, $(uname -m)" \
+    "Docker=$(docker version --format '{{.Server.Version}}' 2>/dev/null)" "Memory=$(awk '/MemTotal/{printf "%.0f GB", $2/1048576}' /proc/meminfo 2>/dev/null)" \
+    || die "Le cockpit ne répond pas encore : attends une minute, ou regarde docker compose logs cockpit." "The cockpit does not answer yet: wait a minute, or see docker compose logs cockpit."
+  say "Relis-le, puis colle-le ici : https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml" "Read it through, then paste it here: https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml"
+  exit 0
+fi
 
 # ------------------------------------------------------------------ --update : passe à la dernière version publiée, puis relance ce script (nouvelle version)
 # Tes réglages (.env, config/cockpit.yml) ne font pas partie du dépôt : git ne peut pas les écraser. L'historique est dans des volumes Docker.
