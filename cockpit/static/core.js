@@ -462,7 +462,7 @@ const App = (() => {
     state.timer = setInterval(() => { if (!document.hidden) { refresh(false); request("api/features").then((f) => setFeatures(f)).catch(() => {}); } }, 20000);
   }
 
-  return { words, allSites, guideUrl, ICONS, COLORS, LABELS, icon, roleIcon, roleLabel, nm, iconUri, svg, esc, $, $$, fmt, bar, meter, lamp, segBar, spark, areaChart, md,
+  return { words, allSites, guideUrl, ICONS, ROLE_ICON, COLORS, LABELS, icon, roleIcon, roleLabel, nm, iconUri, svg, esc, $, $$, fmt, bar, meter, lamp, segBar, spark, areaChart, md,
     statusBadge, sevBadge, pctColor, api, post, register, state, store, setFeatures, setSite, setAlertCount, alertText, openNode, closeDrawer, hydrateIcons,
     aiBox, onRestyle, toast, init, restyle, setTheme, refresh };
 })();

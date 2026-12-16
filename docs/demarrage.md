@@ -151,6 +151,17 @@ Testé sur des disques simulés, 600 de chaque sorte : aucune date pour les disq
 
 **Marque et système** : la fiche de chaque équipement donne sa marque et, quand le SNMP le dit, son système (« Cisco · IOS », « Fortinet · FortiOS », « Synology · DSM »). C'est déduit du fabricant de la carte réseau et du SNMP : rien de plus n'est interrogé. La recherche trouve aussi par marque.
 
+### Le schéma du réseau sur papier
+
+Sur l'écran Topologie, **Exporter** :
+
+- **Imprimer ou PDF** : des pages A4 en paysage, prêtes pour un classeur ou une passation. Une vue d'ensemble (la route vers Internet, chaque bâtiment avec ses réseaux et ce qu'il contient), puis chaque bâtiment : switchs et hyperviseurs en boîtes, les équipements derrière eux en listes, avec leur adresse et leur port de switch quand il est connu. Un grand bâtiment prend plusieurs pages, et chacune rappelle où elle s'accroche. Avec un bâtiment choisi en haut de l'écran, seulement ses pages. Choisis « Enregistrer au format PDF » dans la fenêtre d'impression pour avoir un fichier.
+- **SVG** : les mêmes pages dans un seul fichier, net à toutes les tailles, pour un document ou pour Inkscape.
+- **draw.io** (bêta) : la carte telle qu'elle est à l'écran, modifiable dans draw.io / diagrams.net.
+- **PNG** : une image de la carte telle qu'elle est à l'écran.
+
+Le nom de ton organisation (Personnaliser) est imprimé en haut. Les pages montrent ce qui a été vu sur le réseau, sans l'état des équipements : relis-les avant de les remettre à quelqu'un.
+
 ### La vue Bâtiment, étage par étage et pièce par pièce (bêta)
 
 Sur l'écran Topologie, **Bâtiment** dessine chaque bâtiment en 3D comme une maison de poupée, étages écartés : des bureaux avec leur écran, leur tour et leur chaise, des baies réseau pour les switchs, des armoires de serveurs, les imprimantes, les bornes Wi-Fi sur leur mât, les téléphones posés sur les bureaux. Le trafic circule sur les câbles et monte entre les étages, et ce qui est en panne brille en rouge, avec une carte qui dit depuis quand, à quel étage, dans quelle pièce et sur quel port de switch. Le bâtiment grandit avec ce qu'il contient. Rien n'est jamais modifié sur le réseau : ce n'est qu'un dessin.
