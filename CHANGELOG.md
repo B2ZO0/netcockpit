@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Switches: a switch that announces its neighbours over CDP (Cisco) keeps its own name; it used to take the name of its last neighbour on the Switches screen and the map.
 - Changing screen quickly in the menu no longer leaves the previous screen on display under the new title: a screen that answers after you left it no longer replaces the one you chose.
 - Overview and TV mode: the absent and off counts agree with their number in French ("1 absent, 1 éteint" instead of "1 absents, 1 éteints").
 - Interface: a status or an alert severity the interface does not know (for example from a custom alert rule) is shown as plain text, like every other value.

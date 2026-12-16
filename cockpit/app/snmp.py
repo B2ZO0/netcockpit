@@ -154,10 +154,10 @@ def poll_device(ip, community):
         ifidx = idx.split(".")[0]
         if ifidx not in ports:
             continue
-        name = re.sub(r"\(.*\)$", "", dev).strip()
-        if any(n["name"] == name for n in ports[ifidx]["neighbors"]):
+        peer = re.sub(r"\(.*\)$", "", dev).strip()
+        if any(n["name"] == peer for n in ports[ifidx]["neighbors"]):
             continue
-        ports[ifidx]["neighbors"].append({"proto": "CDP", "name": name, "chassis_mac": None,
+        ports[ifidx]["neighbors"].append({"proto": "CDP", "name": peer, "chassis_mac": None,
                                           "port": cdp_port.get(idx), "ip": _hexip(cdp_addr.get(idx, "")),
                                           "platform": cdp_plat.get(idx)})
 
