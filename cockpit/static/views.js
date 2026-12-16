@@ -18,7 +18,7 @@
   const muteBtn = (a, act) => (act && a.id && !a.muted ? `<button type="button" class="mute-btn" data-mute="${esc(a.id)}" aria-label="${esc(t("mute.title"))}" title="${esc(t("mute.title"))}">${icon("bellOff")}</button>` : "");
   function alertItem(a, withDesc, act = true) {
     return `<div class="aitem" ${a.node ? `data-node="${esc(a.node)}"` : ""} ${a.id ? `data-aid="${esc(a.id)}"` : ""}><span class="sev" style="background:${sevVar(a.severity)}"></span>
-      <div><b>${esc(a.summary || a.name)}</b><div class="meta">${sevBadge(a.severity)}${a.node_name ? `<span>${esc(a.node_name)}${a.node_ip ? ` <span class="mono">${esc(a.node_ip)}</span>` : ""}</span>` : ""}
+      <div><b>${App.alertText(a)}</b><div class="meta">${sevBadge(a.severity)}${a.node_name ? `<span>${esc(a.node_name)}${a.node_ip ? ` <span class="mono">${esc(a.node_ip)}</span>` : ""}</span>` : ""}
       ${a.site ? `<span>${esc(a.site)}</span>` : ""}<span class="badge b-src">${esc(a.source)}</span></div>
       ${withDesc && a.description ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(a.description)}</div>` : ""}</div>
       <div class="when">${a.since ? fmt.ago(a.since) : ""}<span class="when-act">${a.muted ? "" : ackHtml(a, act)}${muteBtn(a, act)}</span></div></div>`;
@@ -138,7 +138,7 @@
       const [d, su] = await Promise.all([api("api/overview"), api("api/setup").catch(() => null)]);
       const left = su ? App.setupBadge(su) : 0;
       App.setFeatures(d.features); App.setAlertCount(d.alerts_count);
-      const s = d.stats, ac = d.alerts_count;
+      const s = d.stats, ac = d.alerts_count, light = d.features.light;
       $("#page-sub").textContent = App.state.site ? I18n.name(App.state.site) : App.allSites();
       const inetHop = d.internet_path.find((h) => h.role === "isp") || d.internet_path[d.internet_path.length - 2];
       const inetUp = (d.internet_path.find((h) => h.role === "internet") || {}).status;
@@ -172,7 +172,7 @@
           t("g.alertsSub", { c: t("g.critN", { n: ac.critical }), w: ac.warning, i: ac.info }), "", `data-go="#/alerts"`),
         g(inetUp === "down" ? "bad" : "", t("g.internet"), "globe", inetUp === "down" ? t("g.cut") : inetHop && inetHop.latency_ms != null ? fmt.ms(inetHop.latency_ms) : "OK",
           inetHop ? esc(App.nm(inetHop.name)) : t("g.noPath"), spark(d.internet_series, { w: 90, h: 26 })),
-        g(d.agents.total && d.agents.alive < d.agents.total ? "bad" : "", t("g.agents"), "server", `${d.agents.alive}<small>/ ${d.agents.total}</small>`,
+        light ? "" : g(d.agents.total && d.agents.alive < d.agents.total ? "bad" : "", t("g.agents"), "server", `${d.agents.alive}<small>/ ${d.agents.total}</small>`,
           d.agents.total ? (d.agents.alive < d.agents.total ? t("g.silent", { n: d.agents.total - d.agents.alive }) : t("g.allReport")) : t("g.noAgent")),
         d.vmware ? g(`click calm-val ${d.vmware.hosts_ok < d.vmware.hosts ? "bad" : d.vmware.alarms ? "warn" : ""}`, t("g.vmware"), "layers", `${d.vmware.vms_on}<small>${t("g.vmOn", { n: d.vmware.vms })}</small>`,
           t("g.vmSub", { ok: d.vmware.hosts_ok, h: d.vmware.hosts, ds: fmt.pct(d.vmware.datastore_max) }) + (d.vmware.alarms ? `, <b style="color:var(--warning)">${t("g.vmAlarms", { n: d.vmware.alarms })}</b>` : ""), "", `data-go="#/vmware"`)
@@ -216,17 +216,17 @@
           <div ${cardIn("route", "panel")}><h2>${t("ov.route")}<span class="hint">${t("ov.routeHint")}</span></h2><div class="route">${route}</div></div>
           <div ${cardIn("mini", "panel")}><h2>${t("ov.mini")}<span class="right"><a href="#/topology">${t("ov.openTopo")}</a></span></h2><div class="mini-wrap"><div id="mini"></div></div></div>
         </div>
-        <div ${cardIn("gauges", "gauges")}>${gauges}</div>
+        <div ${cardIn("gauges", light ? "gauges few" : "gauges")}>${gauges}</div>
         <div class="grid g-main mt">
           <div class="stack">
             <div ${cardIn("problems", "panel")}><h2>${t("ov.problemsTitle")}<span class="right"><a href="#/alerts">${t("ov.seeAll")}</a></span></h2>${alerts}</div>
-            <div ${cardIn("upcoming", "panel")}><h2>${icon("trend")}${t("up.title")}<span class="hint">${t("up.hint")}</span></h2>${upc}</div>
-            <div ${cardIn("busiest", "panel")}><h2>${t("ov.busiest")}<span class="right"><a href="#/inventory">${t("ov.inventory")}</a></span></h2>${srvHtml}</div>
+            ${light && !d.upcoming.length ? "" : `<div ${cardIn("upcoming", "panel")}><h2>${icon("trend")}${t("up.title")}<span class="hint">${t("up.hint")}</span></h2>${upc}</div>`}
+            ${light ? "" : `<div ${cardIn("busiest", "panel")}><h2>${t("ov.busiest")}<span class="right"><a href="#/inventory">${t("ov.inventory")}</a></span></h2>${srvHtml}</div>`}
           </div>
           <div class="stack">
             <div ${cardIn("sites", "panel")}><h2>${esc(App.words().many)}</h2>${sites}</div>
             <div ${cardIn("new", "panel")}><h2>${t("ov.new")}</h2>${news}</div>
-            <div ${cardIn("web", "panel")}><h2>${t("ov.web")}</h2>${svc}</div>
+            ${light ? "" : `<div ${cardIn("web", "panel")}><h2>${t("ov.web")}</h2>${svc}</div>`}
           </div>
         </div>`;
       $$(".stack", el).forEach((st) => st.classList.toggle("off", ![...st.children].some((c) => !c.classList.contains("off"))));
@@ -569,7 +569,7 @@
         <div class="panel">${list.length ? `<div class="alist">${list.map((a) => alertItem(a, true)).join("")}</div>`
           : calm(t(al.sev || al.src ? "al.noneFilter" : "al.none"))}</div>
         ${(d.muted || []).length ? `<details class="panel muted-panel mt"><summary>${icon("bellOff")}${t("mute.list", { n: d.muted.length })}</summary><div class="alist">${d.muted.map((a) =>
-          `<div class="aitem" ${a.node ? `data-node="${esc(a.node)}"` : ""}><span class="sev" style="background:${sevVar(a.severity)}"></span><div><b>${esc(a.summary || a.name)}</b>
+          `<div class="aitem" ${a.node ? `data-node="${esc(a.node)}"` : ""}><span class="sev" style="background:${sevVar(a.severity)}"></span><div><b>${App.alertText(a)}</b>
           <div class="meta">${sevBadge(a.severity)}<span>${a.muted.until ? t("mute.until", { by: esc(a.muted.by), t: fmt.dt(a.muted.until) }) : t("mute.forever", { by: esc(a.muted.by) })}</span></div></div>
           <div class="when"><button type="button" class="ack-btn" data-unmute="${esc(a.id)}">${t("mute.show")}</button></div></div>`).join("")}</div></details>` : ""}`;
       $$("[data-sev]", el).forEach((b) => b.addEventListener("click", () => { al.sev = b.dataset.sev; App.state.current.render(el); }));
@@ -603,9 +603,9 @@
   // ================================================================ MISE EN ROUTE
   const ANCHORS = {
     fr: { sites: "5-ajouter-un-bâtiment-ou-changer-dadressage", vmware: "6-connecter-vmware-vcenter-ou-esxi-seul", zabbix: "7-zabbix",
-      agents: "8-installer-les-agents-sur-les-serveurs", notif: "9-recevoir-les-alertes-sur-telegram", brief: "le-brief-du-matin", snmp: "10-voir-les-ports-des-switchs-snmp-ubiquiti-unifi", trouble: "12-dépannage" },
+      agents: "8-installer-les-agents-sur-les-serveurs", notif: "9-recevoir-les-alertes-sur-telegram", brief: "le-brief-du-matin", snmp: "10-voir-les-ports-des-switchs-snmp-ubiquiti-unifi", full: "installation-légère", trouble: "12-dépannage" },
     en: { sites: "5-add-a-building-or-change-addressing", vmware: "6-connect-vmware-vcenter-or-standalone-esxi", zabbix: "7-zabbix",
-      agents: "8-install-the-server-agents", notif: "9-get-alerts-on-telegram", brief: "the-morning-briefing", snmp: "10-see-switch-ports-snmp-ubiquiti-unifi", trouble: "12-troubleshooting" },
+      agents: "8-install-the-server-agents", notif: "9-get-alerts-on-telegram", brief: "the-morning-briefing", snmp: "10-see-switch-ports-snmp-ubiquiti-unifi", full: "light-install", trouble: "12-troubleshooting" },
   };
   // jeton des agents, demandé par la personne connectée (bouton) : gardé en mémoire de cette page seulement
   let shownToken = "";
@@ -637,7 +637,8 @@
           return p.length ? t("su.vm.seen", { l: p.join(", ") }) : t("su.vm.none"); })(),
       how: `<p>${t("su.vm.how")}</p>${conf}` });
     const ag = d.agents || {};
-    add({ key: "agents", essential: true, title: t("su.ag.t"),
+    // installation légère : ni agents, ni notifications, ni Zabbix ; une seule étape dit comment les ajouter plus tard
+    if (!d.light) add({ key: "agents", essential: true, title: t("su.ag.t"),
       state: !ag.total ? "todo" : ag.silent && ag.silent.length ? "warn" : "done",
       sum: !ag.total ? t("su.ag.none") : ag.silent && ag.silent.length ? t("su.ag.silent", { n: ag.silent.length, list: ag.silent.join(", "), host }) : t("su.ag.ok", { n: ag.alive }),
       how: `${ag.token_view && !shownToken ? `<p><b>1.</b> ${esc(t("su.ag.s1"))}</p><p><button class="ai" type="button" id="show-token">${esc(t("su.ag.show"))}</button></p>`
@@ -646,10 +647,10 @@
         <p><b>3.</b> ${t("su.ag.linux")}</p>${cmd(`curl -fsSL http://${host}:8088/agents/linux/install.sh | bash -s ${host} --token '<AGENT_TOKEN>'`)}
         <p><b>4.</b> ${esc(t("su.ag.s4"))}</p><p class="muted">${t("su.ag.not")}</p>${window.NETCOCKPIT_DEMO ? `<p class="muted">${esc(t("su.demoCmd"))}</p>` : ""}` });
     // mise à jour depuis une version sans jeton : les agents déjà installés sont acceptés sans lui, le temps de les réinstaller
-    if (ag.token === "optional") add({ key: "token", essential: true, title: t("su.tk.t"), state: "warn", sum: t("su.tk.s"),
+    if (!d.light && ag.token === "optional") add({ key: "token", essential: true, title: t("su.tk.t"), state: "warn", sum: t("su.tk.s"),
       how: `<p>${t("su.tk.how")}</p>${cmd(`cd ${dir}\nsed -i 's/^AGENT_AUTH=.*/AGENT_AUTH=required/' .env\n./setup.sh`)}` });
     const ch = d.notifications || [];
-    add({ key: "notif", essential: true, title: t("su.no.t"), state: ch.length ? "done" : "todo",
+    if (!d.light) add({ key: "notif", essential: true, title: t("su.no.t"), state: ch.length ? "done" : "todo",
       sum: ch.length ? t("su.no.ok", { list: ch.map((c) => c[0].toUpperCase() + c.slice(1)).join(", ") }) : t("su.no.none"),
       how: `<p>${t("su.no.how")}</p>${conf}` });
     // brief du matin : seulement quand un canal existe, il part par les mêmes
@@ -667,18 +668,20 @@
           <button class="ai" type="button" id="br-send">${esc(t("su.br.send"))}</button></p><pre class="cmd br-out hidden" id="br-out"></pre>` });
     }
     const zb = d.zabbix || {};
-    add({ key: "zabbix", essential: !!zb.enabled, optional: !zb.enabled, title: t("su.zb.t"),
+    if (!d.light) add({ key: "zabbix", essential: !!zb.enabled, optional: !zb.enabled, title: t("su.zb.t"),
       state: !zb.enabled ? "off" : zb.up ? "done" : "warn",
       sum: !zb.enabled ? t("su.zb.off") : zb.up ? t("su.zb.ok") : t("su.zb.err", { e: zb.error || "?" }), how: `<p>${t("su.zb.how")}</p>` });
     const sn = d.snmp || {};
     add({ key: "snmp", optional: true, title: t("su.sn.t"), state: sn.configured ? (sn.errors ? "warn" : "done") : "todo",
       sum: sn.configured ? t("su.sn.ok", { n: sn.devices, e: sn.errors ? t("su.sn.errs", { n: sn.errors }) : "" }) : t("su.sn.none"),
       how: `<p>${t("su.sn.how")}</p>${conf}` });
-    add({ key: "web", optional: true, title: t("su.web.t"), state: d.http_checks ? "done" : "todo",
+    if (!d.light) add({ key: "web", optional: true, title: t("su.web.t"), state: d.http_checks ? "done" : "todo",
       sum: d.http_checks ? t("su.web.ok", { n: d.http_checks }) : t("su.web.none"),
       how: `<p>${t("su.web.how")}</p>${cmd('http_checks:\n  - { name: Intranet, url: "https://intranet.example.local" }\n  - { name: Webmail, url: "https://mail.example.com" }')}` });
     add({ key: "ai", optional: true, title: t("su.ai.t"), state: d.ai ? "done" : "todo", sum: d.ai ? t("su.ai.ok") : t("su.ai.none"),
       how: `<p>${t("su.ai.how")}</p>` });
+    if (d.light) add({ key: "full", optional: true, title: t("su.full.t"), state: "off", sum: t("su.full.s"),
+      how: `<p>${t("su.full.how")}</p>${cmd(`cd ${dir} && ./setup.sh --full`)}` });
     return S;
   }
   function setupRemaining(d) { return setupSteps(d).filter((s) => s.essential && s.state !== "done").length; }

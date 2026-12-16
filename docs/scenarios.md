@@ -117,6 +117,7 @@ Then run the assistant again: enter the community, then the switch and firewall 
 
 ## Small machine or homelab
 
+- **Raspberry Pi, small container**: `./setup.sh --light` installs the cockpit, its scan and its map only; the rest can be added later with `./setup.sh --full`. See [Light install](getting-started.md#light-install).
 - **Little RAM**: 4 GB is enough for the whole stack, Zabbix included (measured at ~1.2 GB in production, on a company network (~230 devices across 2 buildings, 20 VMs, 8 servers with the agent)). 2 GB also runs, but swaps: answer **n** to the Zabbix question then.
 - **Homelab**: the demo (`docker compose -f docker-compose.demo.yml up`) lets you try without touching anything. For your real network, proceed as for a [small organisation](#small-organisation-one-network).
 - **Shorter history**: `RETENTION=15d` in `.env`, then `./setup.sh`.

@@ -48,6 +48,8 @@ AGENT_AUTH = "optional" if (ENV("AGENT_AUTH", "") or "").strip().lower() == "opt
 # Le jeton lui-même : montré seulement à une personne connectée avec le mot de passe, à sa demande (écran « Mise en route »),
 # pour que la commande d'installation de l'agent soit prête à coller. Jamais dans /api/setup ni dans une autre réponse.
 AGENT_TOKEN = ENV("AGENT_TOKEN", "")
+# light : cockpit, scan et carte seulement (petite machine) ; full : avec Prometheus, Loki, Alertmanager, Grafana (défaut)
+LIGHT = (ENV("INSTALL_MODE", "") or "").strip().lower() == "light"
 INSTALL_DIR = ENV("COCKPIT_INSTALL_DIR", "")              # dossier de NetCockpit sur l'hôte (affiché dans « Mise en route »)
 SCAN_OVERRIDE = ENV("COCKPIT_SCAN")  # "0" pour désactiver (tests)
 

@@ -138,6 +138,8 @@ git clone https://github.com/B2ZO0/netcockpit.git && cd netcockpit
 
 The setup assistant detects the local network, gateway and DNS servers, then asks for your buildings (or sites), your other networks, VMware, SNMP and Telegram. Every question has a default: press Enter. Re-run it any time with `./setup.sh --configure`.
 
+**Small machine (Raspberry Pi, small container)?** `./setup.sh --light` installs the cockpit, its scan and its map only: one container, outages checked every minute, no metrics, history or notifications. `./setup.sh --full` adds them later without reinstalling. [What you get](docs/getting-started.md#light-install).
+
 👉 **First time? Follow the [step-by-step guide](docs/getting-started.md)**: install, buildings, VMware read-only account, Zabbix, agents, Telegram, switches (including Ubiquiti UniFi), troubleshooting. Different situation (multi-site, no AD, no VMware, provider-managed network, homelab)? See the **[scenarios](docs/scenarios.md)**. Once running, the cockpit's **Setup** screen tracks what is left to do, with commands ready to copy.
 
 | Service | URL |

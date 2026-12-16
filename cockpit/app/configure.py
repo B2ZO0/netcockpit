@@ -2,7 +2,7 @@
 
 Détecte le réseau local, la passerelle et les DNS, pose quelques questions, puis écrit config/cockpit.yml
 et complète .env (vCenter/ESXi, Telegram). Sans terminal (ou avec --yes), il prend les valeurs détectées.
-Usage : python configure.py [--yes] [--lang fr|en]   (dossier de travail = dossier de NetCockpit)
+Usage : python configure.py [--yes] [--light] [--lang fr|en]   (dossier de travail = dossier de NetCockpit)
 """
 import getpass
 import ipaddress
@@ -333,6 +333,7 @@ def main():
         lang = args[args.index("--lang") + 1] if args.index("--lang") + 1 < len(args) else lang
     lang = lang if lang in T else "en"
     interactive = sys.stdin.isatty() and "--yes" not in args
+    light = "--light" in args       # installation légère : pas de notifications ni de Zabbix, donc pas de question dessus
     s, ask = T[lang], Ask(lang, interactive)
 
     try:
@@ -452,15 +453,16 @@ def main():
         snmp_cfg["devices"] = parse_ips(ask("snmpd", ", ".join(map(str, snmp_cfg.get("devices") or []))))
         snmp_cfg.setdefault("try_discovered", True)
         cfg["snmp"] = snmp_cfg
-    ask.hint("h_tg")
-    tg = ask("tg", env.get("TELEGRAM_BOT_TOKEN", ""))
-    if tg and tg != env.get("TELEGRAM_BOT_TOKEN"):
-        env_new["TELEGRAM_BOT_TOKEN"] = tg
-        env_new["TELEGRAM_CHAT_ID"] = ask("tgc", env.get("TELEGRAM_CHAT_ID", ""))
-    zcur = env.get("ENABLE_ZABBIX", "true") == "true"
-    ask.hint("h_zbx")
-    z = ask("zbx", ("o" if lang == "fr" else "y") if zcur else "n").lower()
-    env_new["ENABLE_ZABBIX"] = "true" if z in s["yes"] else "false"
+    if not light:
+        ask.hint("h_tg")
+        tg = ask("tg", env.get("TELEGRAM_BOT_TOKEN", ""))
+        if tg and tg != env.get("TELEGRAM_BOT_TOKEN"):
+            env_new["TELEGRAM_BOT_TOKEN"] = tg
+            env_new["TELEGRAM_CHAT_ID"] = ask("tgc", env.get("TELEGRAM_CHAT_ID", ""))
+        zcur = env.get("ENABLE_ZABBIX", "true") == "true"
+        ask.hint("h_zbx")
+        z = ask("zbx", ("o" if lang == "fr" else "y") if zcur else "n").lower()
+        env_new["ENABLE_ZABBIX"] = "true" if z in s["yes"] else "false"
 
     # configuration finale (les autres sections de l'ancienne config sont gardées)
     cfg["site_word"] = {"one": one, "many": many}
@@ -494,7 +496,8 @@ def main():
     if env_new.get("PROXMOX_URL") or pve_cur:
         creds = env_new.get("PROXMOX_TOKEN_ID") and (env_new.get("PROXMOX_TOKEN_SECRET") or env.get("PROXMOX_TOKEN_SECRET"))
         print(f"    Proxmox {env_new.get('PROXMOX_URL') or pve_cur}" + ("" if creds or not env_new.get("PROXMOX_URL") else f"  {s['nocreds']}"))
-    print(f"    Zabbix {env_new['ENABLE_ZABBIX']}")
+    if not light:
+        print(f"    Zabbix {env_new['ENABLE_ZABBIX']}")
     if interactive and ask.raw("\n" + s["save"], s["yes"][0]).lower() not in s["yes"]:
         print(s["cancel"])
         return 1

@@ -260,9 +260,11 @@ const App = (() => {
     }
     if (state.site && !(f.sites || []).includes(state.site)) { state.site = ""; store.set("site", ""); }   // bâtiment retiré
     markSite();
-    const src = [["Prometheus", true, true], [t("src.scan"), true, true],
+    // installation légère : pas de Prometheus, de Zabbix ni de contrôles web, donc rien qui en parle à l'écran
+    $('#nav a[data-view="services"]').classList.toggle("hidden", !!f.light);
+    const src = [...(f.light ? [] : [["Prometheus", true, true]]), [t("src.scan"), true, true],
       ...(f.vcenter || !f.proxmox ? [["vCenter", f.vcenter && f.vcenter.up, !!f.vcenter]] : []),
-      ...(f.proxmox ? [["Proxmox", f.proxmox.up, true]] : []), ["Zabbix", f.zabbix && f.zabbix.up, !!f.zabbix],
+      ...(f.proxmox ? [["Proxmox", f.proxmox.up, true]] : []), ...(f.light ? [] : [["Zabbix", f.zabbix && f.zabbix.up, !!f.zabbix]]),
       ["SNMP", f.snmp, f.snmp], [t("src.ai"), !!f.ai, !!f.ai]];
     const errs = { vCenter: f.vcenter && f.vcenter.error, Proxmox: f.proxmox && f.proxmox.error, Zabbix: f.zabbix && f.zabbix.error };
     $("#sources").innerHTML = src.map(([n, ok, on]) => `<div>${lamp(!on ? "off" : ok ? "up" : "down")}<span>${esc(n)}</span><span>${t(on ? (ok ? "src.connected" : "src.error") : "src.off")}</span></div>`
@@ -288,6 +290,9 @@ const App = (() => {
     chip.classList.toggle("hidden", !state.site);
     if (state.site) { chip.textContent = `${I18n.name(state.site)} ✕`; chip.title = allSites(); chip.setAttribute("aria-label", allSites()); }
   }
+
+  // Alertes du cockpit lui-même (installation légère) : la phrase s'écrit dans la langue de l'interface. Le reste arrive rédigé.
+  const alertText = (a) => (a.say ? t(`say.${a.say.k}`, { name: esc(a.say.name || "") }) : esc(a.summary || a.name));
 
   function setAlertCount(c) {
     const el = $("#nav-alerts"); const n = (c.critical || 0) + (c.warning || 0);
@@ -342,7 +347,7 @@ const App = (() => {
     if (n.disks && n.disks.length) res += `<div class="d-sec"><h4>${t("d.disks")}</h4>${n.disks.map((x) => meter(esc(x.name), x.pct, 80, 90)).join("")}</div>`;
     if (n.cpu_series && n.cpu_series.length) res += `<div class="d-sec"><h4>${t("d.cpu24")}</h4>${areaChart(n.cpu_series, { unit: "%", max: 100, color: "var(--violet)" })}</div>`;
     if (n.latency_series && n.latency_series.length) res += `<div class="d-sec"><h4>${t("d.lat24")}</h4>${areaChart(n.latency_series, { unit: "ms" })}</div>`;
-    const alerts = (n.alerts || []).map((a) => `<div class="aitem" style="cursor:default"><span class="sev" style="background:var(--${a.severity === "critical" ? "down" : a.severity === "warning" ? "warning" : "info"})"></span><div><b>${esc(a.summary || a.name)}</b><div class="meta"><span>${esc(a.source || "")}</span><span>${esc(a.name)}</span></div></div><span></span></div>`).join("");
+    const alerts = (n.alerts || []).map((a) => `<div class="aitem" style="cursor:default"><span class="sev" style="background:var(--${a.severity === "critical" ? "down" : a.severity === "warning" ? "warning" : "info"})"></span><div><b>${alertText(a)}</b><div class="meta"><span>${esc(a.source || "")}</span>${a.say ? "" : `<span>${esc(a.name)}</span>`}</div></div><span></span></div>`).join("");
     const children = (n.children || []).length ? `<div class="d-sec"><h4>${t(n.role === "esxi" ? "d.vms" : "d.children")} (${n.children.length})</h4><div class="children">${n.children.map((c) =>
       `<div data-node="${esc(c.id)}">${lamp(c.status)}<b>${esc(c.name)}</b><span class="muted mono">${esc(c.ip || "")}</span><span class="muted" style="margin-left:auto">${c.link ? `${t("d.port")} ${esc(c.link)}` : esc(roleLabel(c))}</span></div>`).join("")}</div></div>` : "";
     const sw = n.switch ? `<div class="d-sec"><h4>${t("d.usedPorts")}</h4><div class="children">${n.switch.ports.filter((p) => p.devices.length || p.vms).map((p) =>
@@ -456,6 +461,6 @@ const App = (() => {
   }
 
   return { words, allSites, guideUrl, ICONS, COLORS, LABELS, icon, roleIcon, roleLabel, nm, iconUri, svg, esc, $, $$, fmt, bar, meter, lamp, segBar, spark, areaChart, md,
-    statusBadge, sevBadge, pctColor, api, post, register, state, store, setFeatures, setAlertCount, openNode, closeDrawer, hydrateIcons,
+    statusBadge, sevBadge, pctColor, api, post, register, state, store, setFeatures, setAlertCount, alertText, openNode, closeDrawer, hydrateIcons,
     aiBox, onRestyle, toast, init, restyle, setTheme, refresh };
 })();

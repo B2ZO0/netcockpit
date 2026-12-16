@@ -1,4 +1,5 @@
 """Clients Prometheus, Alertmanager et Loki (lecture seule)."""
+import functools
 import logging
 import time
 
@@ -11,6 +12,22 @@ _http = requests.Session()
 _http.trust_env = False   # services locaux : pas de proxy
 
 
+def full_only(absent):
+    """Installation légère : ces services ne sont pas installés. On répond « pas de données » sans rien interroger
+    (un autre logiciel de la machine pourrait écouter sur ces ports)."""
+    def wrap(fn):
+        @functools.wraps(fn)
+        def call(*args, **kw):
+            return absent() if C.LIGHT else fn(*args, **kw)
+        return call
+    return wrap
+
+
+def _none():
+    return None
+
+
+@full_only(_none)
 def prom(q):
     try:
         r = _http.get(f"{C.PROM_URL}/api/v1/query", params={"query": q}, timeout=8)
@@ -34,6 +51,7 @@ def prom_map(q, key="instance", strip_port=False):
     return out
 
 
+@full_only(list)
 def prom_range(q, hours=24, step=None, start=None, end=None):
     end = end or time.time()
     start = start or end - hours * 3600
@@ -52,6 +70,7 @@ def prom_range(q, hours=24, step=None, start=None, end=None):
     return out
 
 
+@full_only(_none)
 def alertmanager_alerts():
     """Alertes actives non silencieuses/inhibées, avec annotations et date de début."""
     try:
@@ -64,6 +83,7 @@ def alertmanager_alerts():
         return None
 
 
+@full_only(bool)
 def alertmanager_post(alerts):
     """Remet des alertes à Alertmanager (le brief du matin), qui les envoie sur les canaux configurés. True si acceptées."""
     try:
@@ -78,6 +98,7 @@ def alertmanager_post(alerts):
 _channels = {"t": 0, "v": None}
 
 
+@full_only(_none)
 def alertmanager_channels():
     """Canaux de notification configurés dans Alertmanager (telegram, discord, email), mis en cache 60 s."""
     if time.time() - _channels["t"] < 60:
@@ -95,6 +116,7 @@ def alertmanager_channels():
     return out
 
 
+@full_only(list)
 def loki_logs(selector, hours=6, limit=40):
     end = time.time_ns()
     start = end - hours * 3600 * 10 ** 9
@@ -116,6 +138,7 @@ def loki_logs(selector, hours=6, limit=40):
         return []
 
 
+@full_only(_none)
 def loki_count(expr):
     try:
         r = _http.get(f"{C.LOKI_URL}/loki/api/v1/query", params={"query": expr}, timeout=10)

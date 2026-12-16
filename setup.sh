@@ -4,6 +4,8 @@
 #   ./setup.sh --update      passe à la dernière version publiée puis met à jour, sans toucher à tes réglages ni à l'historique
 #   ./setup.sh --update --edge   pour les testeurs : suit le travail en cours de la branche main (pas en production)
 #   ./setup.sh --configure   relance l'assistant : ajouter un bâtiment, changer d'adressage, connecter VMware...
+#   ./setup.sh --light       installation légère : cockpit, scan et carte seulement (petite machine, Raspberry Pi)
+#   ./setup.sh --full        ajoute métriques, historique, Grafana et notifications à une installation légère, sans réinstaller
 #   ./setup.sh --yes         sans questions (valeurs détectées automatiquement)
 #   ./setup.sh --fresh       repart de zéro même si une ancienne installation existe (déconseillé)
 set -euo pipefail
@@ -15,15 +17,16 @@ ok() { printf '\033[32m✔\033[0m %s\n' "$(say "$1" "$2")"; }
 warn() { printf '\033[33m!\033[0m %s\n' "$(say "$1" "$2")"; }
 die() { printf '\n\033[31m✖\033[0m %s\n\n' "$(say "$1" "$2")"; exit 1; }
 
-CONFIGURE=""; YES=""; FRESH=""; UPDATE=""; EDGE=""; REST=()
+CONFIGURE=""; YES=""; FRESH=""; UPDATE=""; EDGE=""; MODE=""; REST=()
 for a in "$@"; do
   case "$a" in
     --update) UPDATE=1 ;;
     --edge) UPDATE=1; EDGE=1 ;;
     --configure) CONFIGURE=1; REST+=("$a") ;;
+    --light|--full) MODE="${a#--}"; REST+=("$a") ;;
     --yes|-y) YES=1; REST+=("$a") ;;
     --fresh) FRESH=1 ;;
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
     *) die "Option inconnue : $a (voir ./setup.sh --help)" "Unknown option: $a (see ./setup.sh --help)" ;;
   esac
 done
@@ -52,6 +55,16 @@ HERE=$(pwd -P)
 PROJ=$(awk '/^name:/{print $2; exit}' docker-compose.yml 2>/dev/null || true)
 PROJ=${PROJ:-$(basename "$HERE" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')}
 
+# ------------------------------------------------------------------ légère ou complète : l'option donnée, sinon le réglage du .env, sinon complète
+WAS=""; if [[ -f .env ]]; then WAS=$(envget INSTALL_MODE || true); WAS=${WAS:-full}; fi   # réglage absent : installation d'avant la 1.3, complète
+MODE=${MODE:-${WAS:-full}}
+[[ "$MODE" == light || "$MODE" == full ]] || die "INSTALL_MODE (.env) : light ou full, pas « $MODE »." "INSTALL_MODE in .env: light or full, not \"$MODE\"."
+LIGHT=""; [[ "$MODE" == light ]] && LIGHT=1
+# première installation de la pile complète : il faut la place, même si un cockpit léger tourne déjà ici
+NEED_GB=""
+if [[ -z "$WAS" ]]; then NEED_GB=10; [[ -n "$LIGHT" ]] && NEED_GB=2
+elif [[ "$WAS" == light && -z "$LIGHT" ]]; then NEED_GB=10; fi
+
 # ------------------------------------------------------------------ espace disque : là où Docker range images et volumes
 # Debian « partitions séparées » donne souvent un /var de 2 Go : l'installation planterait en plein téléchargement.
 # Avec le stockage containerd (Docker 29+, pilote « overlayfs »), les images sont dans /var/lib/containerd.
@@ -65,18 +78,20 @@ disk_check() {
     if [[ -z "$min" || "$free" -lt "$min" ]]; then min=$free; where=$d; fi
   done
   [[ -z "$min" ]] && return 0
-  if [[ ! -f .env && "$min" -lt 10 && -z "${NETCOCKPIT_SKIP_DISK_CHECK:-}" ]]; then
-    die "Pas assez de place pour Docker : ${min} Go libres dans $where (il en faut au moins 10, disque de 30 Go minimum).
+  local want_fr="disque de 30 Go minimum" want_en="a 30 GB disk minimum"
+  if [[ -n "$LIGHT" ]]; then want_fr="installation légère" want_en="light install"; fi
+  if [[ -n "$NEED_GB" && "$min" -lt "$NEED_GB" && -z "${NETCOCKPIT_SKIP_DISK_CHECK:-}" ]]; then
+    die "Pas assez de place pour Docker : ${min} Go libres dans $where (il en faut au moins ${NEED_GB}, ${want_fr}).
   Vérifie avec : df -h $where
   Si ton disque est découpé (un petit /var et un grand /home), déplace les données Docker vers la grande partition :
   https://github.com/B2ZO0/netcockpit/blob/main/docs/installation.md#not-enough-disk-space
   Pour passer outre (à tes risques) : NETCOCKPIT_SKIP_DISK_CHECK=1 ./setup.sh" \
-        "Not enough space for Docker: ${min} GB free in $where (at least 10 GB needed, a 30 GB disk minimum).
+        "Not enough space for Docker: ${min} GB free in $where (at least ${NEED_GB} GB needed, ${want_en}).
   Check with: df -h $where
   If your disk is split (a small /var and a large /home), move Docker's data to the large partition:
   https://github.com/B2ZO0/netcockpit/blob/main/docs/installation.md#not-enough-disk-space
   To skip this check (at your own risk): NETCOCKPIT_SKIP_DISK_CHECK=1 ./setup.sh"
-  elif [[ "$min" -lt 5 ]]; then
+  elif [[ -z "$LIGHT" && "$min" -lt 5 ]]; then
     warn "Seulement ${min} Go libres dans $where : l'historique risque de remplir le disque (df -h $where)." \
          "Only ${min} GB free in $where: history may fill the disk (df -h $where)."
   fi
@@ -127,7 +142,7 @@ fi
 NEW_ENV=""; [[ -f .env ]] || NEW_ENV=1
 [[ -f .env ]] || { touch .env; chmod 600 .env; }
 MANAGED='COMPOSE_PROFILES|GRAFANA_PUBLIC_URL|COCKPIT_PUBLIC_URL|ALERTMANAGER_PUBLIC_URL|ZABBIX_PUBLIC_URL|COCKPIT_ZABBIX_URL|COCKPIT_INSTALL_DIR'
-sed -i -E "/^# --- (géré par setup.sh|managed by setup.sh)/d; /^(${MANAGED})=/d" .env
+sed -i -E "/^# --- (géré par setup.sh|managed by setup.sh)/d; /^(${MANAGED})=/d; /^COMPOSE_FILE=docker-compose\.light\.yml\$/d" .env   # un COMPOSE_FILE à toi reste
 added=0
 while IFS= read -r line; do
   [[ "$line" =~ ^([A-Z0-9_]+)=(.*)$ ]] || continue
@@ -137,6 +152,8 @@ while IFS= read -r line; do
   [[ "$key" == "PUBLIC_HOST" && -n "${HOST_IP:-}" ]] && val="$HOST_IP"
   # mise à jour d'une version sans jeton d'agent : les agents déjà installés n'en envoient pas, on ne les coupe pas
   [[ "$key" == "AGENT_AUTH" && -z "$NEW_ENV" ]] && val=optional
+  # installation légère toute neuve : le jour où on passe à --full, Zabbix reste un choix à part (--configure)
+  [[ "$key" == "ENABLE_ZABBIX" && -n "$NEW_ENV" && -n "${LIGHT:-}" ]] && val=false
   echo "${key}=${val}" >> .env; added=$((added + 1))
 done < .env.example
 [[ $added -gt 0 ]] && ok "${added} réglage(s) ajouté(s) au .env" "${added} setting(s) added to .env"
@@ -153,6 +170,13 @@ out = [l for i, l in enumerate(lines) if not (re.match(r"^([A-Z0-9_]+)=", l) and
 open(".env", "w", encoding="utf-8").write("\n".join(out) + "\n")
 PY
 chmod 600 .env
+sed -i "s/^INSTALL_MODE=.*/INSTALL_MODE=${MODE}/" .env
+if [[ -n "$LIGHT" && "$WAS" == full ]]; then
+  warn "Passage en installation légère : Prometheus, Loki, Grafana, Alertmanager et Zabbix s'arrêtent, plus aucune notification ne part.
+  L'historique et les mots de passe sont gardés : ./setup.sh --full remet tout en route." \
+       "Switching to the light install: Prometheus, Loki, Grafana, Alertmanager and Zabbix stop, no notification is sent any more.
+  History and passwords are kept: ./setup.sh --full starts everything again."
+fi
 
 # la machine a changé d'adresse (ré-adressage) : PUBLIC_HOST suit, sauf si c'est un nom DNS
 PH=$(envget PUBLIC_HOST)
@@ -194,7 +218,7 @@ if [[ -n "$NEED_WIZARD" ]]; then
   tty=(-i); [[ -t 0 && -z "$YES" ]] && tty=(-it)
   wl="en"; [[ -n "$FR" ]] && wl="fr"
   docker run --rm "${tty[@]}" --network host --user "$(id -u):$(id -g)" -v "$HERE:/work" -w /work \
-    localhost/netcockpit/cockpit:local python /app/app/configure.py --lang "$wl" ${YES:+--yes} \
+    localhost/netcockpit/cockpit:local python /app/app/configure.py --lang "$wl" ${YES:+--yes} ${LIGHT:+--light} \
     || { [[ -f config/cockpit.yml ]] || die "Configuration annulée : rien n'a été démarré." "Setup cancelled: nothing was started."; }
 fi
 
@@ -202,12 +226,13 @@ fi
 PUBLIC_HOST=$(envget PUBLIC_HOST); PUBLIC_HOST=${PUBLIC_HOST:-${HOST_IP:-localhost}}
 ZPORT=$(envget ZABBIX_WEB_PORT); ZPORT=${ZPORT:-8081}
 profiles=()
-[[ "$(envget ENABLE_ZABBIX)" == "true" ]] && profiles+=(zabbix)
+[[ "$(envget ENABLE_ZABBIX)" == "true" && -z "$LIGHT" ]] && profiles+=(zabbix)
 ZURL=""; [[ " ${profiles[*]} " == *" zabbix "* ]] && ZURL="http://127.0.0.1:${ZPORT}"
 {
   echo "# --- managed by setup.sh: the lines below are rewritten on every run (your own settings above are never touched) ---"
   echo "COMPOSE_PROFILES=$(IFS=,; echo "${profiles[*]}")"
-  echo "GRAFANA_PUBLIC_URL=http://${PUBLIC_HOST}:3000"
+  [[ -n "$LIGHT" ]] && echo "COMPOSE_FILE=docker-compose.light.yml"   # seul le cockpit ; sans cette ligne : docker-compose.yml
+  echo "GRAFANA_PUBLIC_URL=$([[ -z "$LIGHT" ]] && echo "http://${PUBLIC_HOST}:3000")"
   echo "COCKPIT_PUBLIC_URL=http://${PUBLIC_HOST}:8088"
   echo "ALERTMANAGER_PUBLIC_URL="   # Alertmanager n'écoute plus qu'en local (sécurité)
   echo "ZABBIX_PUBLIC_URL=$([[ -n "$ZURL" ]] && echo "http://${PUBLIC_HOST}:${ZPORT}")"
@@ -216,7 +241,7 @@ ZURL=""; [[ " ${profiles[*]} " == *" zabbix "* ]] && ZURL="http://127.0.0.1:${ZP
 } >> .env
 
 # ------------------------------------------------------------------ 4. configurations générées
-python3 scripts/render_config.py
+if [[ -n "$LIGHT" ]]; then python3 scripts/render_config.py >/dev/null; else python3 scripts/render_config.py; fi   # prêt pour --full
 COCKPIT_PUBLIC_URL="http://${PUBLIC_HOST}:8088" python3 scripts/gen_dashboards.py >/dev/null
 mkdir -p data/targets
 for f in icmp tcp http dns snmp; do [[ -s data/targets/$f.json ]] || echo "[]" > "data/targets/$f.json"; done
@@ -230,7 +255,7 @@ elif [[ -z "$(envget PROXMOX_URL)" ]]; then warn "Ni VMware ni Proxmox configur�
 cockpit_image
 # Mise à jour : Prometheus, Grafana, Loki… passent aux versions testées avec cette version de NetCockpit, et les lignes
 # suivies (PostgreSQL 16, Zabbix 7.0) reçoivent leurs correctifs. Jamais bloquant : les images déjà là restent utilisables.
-if [[ -n "${NETCOCKPIT_UPDATING:-}" ]]; then
+if [[ -n "${NETCOCKPIT_UPDATING:-}" && -z "$LIGHT" ]]; then
   say "Téléchargement des versions de Prometheus, Grafana, Loki… prévues pour cette version" \
       "Downloading the Prometheus, Grafana, Loki… versions planned for this release"
   docker compose pull --quiet --ignore-buildable 2>/dev/null \
@@ -238,20 +263,45 @@ if [[ -n "${NETCOCKPIT_UPDATING:-}" ]]; then
     || warn "Certaines images n'ont pas pu être téléchargées : celles déjà présentes sont gardées" \
             "Some images could not be downloaded: the ones already here are kept"
 fi
+# Passage en installation légère : les autres conteneurs ne sont plus dans le fichier compose, --remove-orphans les retire.
+# Leurs volumes (historique) restent.
 docker compose up -d --remove-orphans
-docker compose restart prometheus alertmanager agent-gateway cockpit >/dev/null 2>&1 || true
+if [[ -n "$LIGHT" ]]; then docker compose restart cockpit >/dev/null 2>&1 || true
+else docker compose restart prometheus alertmanager agent-gateway cockpit >/dev/null 2>&1 || true; fi
 # ancien nom de l'image locale (avant 1.2) : retiré, seul localhost/netcockpit/cockpit:local sert désormais
 docker image rm netcockpit/cockpit:local >/dev/null 2>&1 || true
 
 echo
 ok "NetCockpit démarré" "NetCockpit is running"
-if [[ "$(envget AGENT_AUTH)" == "optional" ]]; then
+if [[ -z "$LIGHT" && "$(envget AGENT_AUTH)" == "optional" ]]; then
   warn "Agents : le jeton n'est pas encore exigé (AGENT_AUTH=optional). Réinstalle l'agent de chaque serveur avec le jeton
   (écran « Mise en route » du cockpit), puis mets AGENT_AUTH=required dans .env et relance ./setup.sh" \
        "Agents: the token is not required yet (AGENT_AUTH=optional). Reinstall each server's agent with the token
   (\"Setup\" screen of the cockpit), then set AGENT_AUTH=required in .env and run ./setup.sh again"
 fi
-if [[ -n "$FR" ]]; then cat <<EOF
+if [[ -n "$LIGHT" ]]; then
+  if [[ -n "$FR" ]]; then cat <<EOF
+
+  Cockpit (carte, inventaire, pannes)   http://${PUBLIC_HOST}:8088   mot de passe : $(envget COCKPIT_PASSWORD)
+
+  Installation légère. Premier scan : 2 à 5 minutes, puis une vérification par minute de qui répond.
+  Ajouter un bâtiment, changer d'adressage, connecter VMware ou Proxmox :  ./setup.sh --configure
+  Ajouter métriques, historique, Grafana et notifications, sans réinstaller :  ./setup.sh --full
+  Mettre à jour plus tard, sans rien perdre :  ./setup.sh --update
+  Guide pas à pas : docs/demarrage.md
+EOF
+  else cat <<EOF
+
+  Cockpit (map, inventory, outages)     http://${PUBLIC_HOST}:8088   password: $(envget COCKPIT_PASSWORD)
+
+  Light install. First scan: 2 to 5 minutes, then a check every minute of who answers.
+  Add a building, change addressing, connect VMware or Proxmox:  ./setup.sh --configure
+  Add metrics, history, Grafana and notifications, without reinstalling:  ./setup.sh --full
+  Update later, without losing anything:  ./setup.sh --update
+  Step-by-step guide: docs/getting-started.md
+EOF
+  fi
+elif [[ -n "$FR" ]]; then cat <<EOF
 
   Cockpit (carte, VMware, switchs, inventaire, alertes)   http://${PUBLIC_HOST}:8088   mot de passe : $(envget COCKPIT_PASSWORD)
   Grafana (historique)                                     http://${PUBLIC_HOST}:3000   admin / GRAFANA_ADMIN_PASSWORD (dans .env)

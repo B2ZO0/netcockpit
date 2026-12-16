@@ -25,7 +25,7 @@ De la VM vide au cockpit qui affiche tes bâtiments, ton VMware et tes alertes s
 
 ## 1. Préparer la machine de supervision
 
-Une VM Debian 12 ou Ubuntu 24.04 suffit : **2 vCPU, 4 Go de RAM, 30 Go de disque** au minimum (60 Go conseillés) ; 4 vCPU et 8 Go pour plusieurs centaines d'équipements.
+Une VM Debian 12 ou Ubuntu 24.04 suffit : **2 vCPU, 4 Go de RAM, 30 Go de disque** au minimum (60 Go conseillés) ; 4 vCPU et 8 Go pour plusieurs centaines d'équipements. Machine plus petite ? Voir l'[installation légère](#installation-légère).
 
 Elle doit pouvoir joindre **tous les réseaux à surveiller** (ping et quelques ports), l'**API de ton vCenter ou de ton ESXi** (port 443), et être joignable par les agents (ports 9090 et 3100). Donne-lui une IP fixe : c'est l'adresse que tu taperas dans ton navigateur.
 
@@ -48,6 +48,29 @@ cd netcockpit
 Pas de git ? Télécharge le zip de la dernière version depuis la page *Releases*, décompresse-le, puis lance `./setup.sh` depuis le dossier obtenu. Avec git, l'image du cockpit est téléchargée toute prête ; sans git, elle est construite sur la machine (quelques minutes de plus).
 
 `setup.sh` vérifie Docker, génère des mots de passe aléatoires dans `.env`, puis lance l'**assistant**.
+
+### Installation légère
+
+Sur une petite machine (Raspberry Pi, petit conteneur) qui ne peut pas porter toute la pile :
+
+```bash
+./setup.sh --light
+```
+
+Seul le cockpit tourne : un conteneur, une image d'environ 340 Mo. Tu gardes le scan, la carte, la vue Bâtiment, l'inventaire, les switchs (SNMP), VMware ou Proxmox, le mode télé, « Je m'en occupe » et Masquer. `setup.sh` demande 2 Go de disque libre au lieu de 10.
+
+Une fois par minute, le cockpit vérifie quels équipements connus répondent : ping, et quelques ports pour ceux qui ignorent le ping. Un équipement critique (pare-feu, passerelle, ce que tu mets dans `watch`) ou l'accès Internet passe en panne après 2 vérifications sans réponse, un serveur ou un switch après 3. Un poste éteint ne déclenche rien, un équipement qui n'a jamais répondu non plus, et un pare-feu en panne fait une alerte, pas une par équipement derrière lui.
+
+Ce que tu n'as pas : les agents des serveurs (CPU, RAM, disques, journaux), l'historique dans Grafana, les contrôles de sites web et de DNS, Zabbix, le brief du matin, et **les notifications** : une panne se voit à l'écran, aucun message ne part.
+
+Tu les veux plus tard, sur la même machine ou après lui avoir donné plus de mémoire ?
+
+```bash
+./setup.sh --full      # ajoute le reste, sans réinstaller : réglages, mots de passe et inventaire restent
+./setup.sh --light     # revient en arrière ; l'historique est gardé pour le prochain --full
+```
+
+Après `--full`, lance `./setup.sh --configure` pour Telegram et Zabbix. Le choix est gardé dans `.env` (`INSTALL_MODE`) : `./setup.sh` et `./setup.sh --update` le suivent. Pas encore essayé sur un vrai Raspberry Pi : les retours sont bienvenus.
 
 ## 3. Répondre à l'assistant
 

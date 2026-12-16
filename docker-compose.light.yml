@@ -1,0 +1,11 @@
+# Light install (./setup.sh --light): the cockpit, its scan and its map, nothing else. For a Raspberry Pi or a small container.
+# setup.sh writes COMPOSE_FILE=docker-compose.light.yml in .env, so every "docker compose" command typed in this folder uses it.
+# Same project, same cockpit, same volume as docker-compose.yml: ./setup.sh --full adds the rest without reinstalling.
+name: supervision
+
+services:
+  cockpit:
+    extends: { file: docker-compose.yml, service: cockpit }
+
+volumes:
+  cockpit-data:

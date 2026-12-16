@@ -19,6 +19,7 @@ import config as C
 import building
 import forecast
 import model as M
+import probes
 import scanner
 import snmp as S
 import sources as SRC
@@ -99,8 +100,11 @@ def collect_live():
     for key, q in (("cpu", SRC.CPU), ("mem", SRC.MEM), ("disk", SRC.DISK), ("uptime", SRC.UPTIME), ("net_in", SRC.NET_IN), ("net_out", SRC.NET_OUT)):
         for inst, v in SRC.prom_map(q).items():
             metrics.setdefault(inst, {})[key] = round(v, 1)
-    return {"agents": agents, "agents_alive": alive, "lldp": lldp, "icmp": icmp, "tcp": tcp, "rtt": rtt, "ever_up": ever,
+    live = {"agents": agents, "agents_alive": alive, "lldp": lldp, "icmp": icmp, "tcp": tcp, "rtt": rtt, "ever_up": ever,
             "internet": int(float(inet[0]["value"][1])) if inet else None, "metrics": metrics, "alerts": collect_alerts()}
+    if PROBES:                                   # installation légère : le cockpit sonde lui-même
+        live.update(PROBES.live())
+    return live
 
 
 def collect_alerts():
@@ -119,6 +123,8 @@ def collect_alerts():
                     "description": ann.get("description"), "since": M.iso_ts(a.get("startsAt") or ""),
                     "keys": [lab.get(k) for k in ("node", "instance", "ip", "host", "esxhostname", "vmname", "vm", "entity", "datastore", "name")],
                     "labels": lab})
+    if PROBES:
+        out += PROBES.alerts()
     if ZBX and ZBX.state["up"]:
         for p in ZBX.state["problems"]:
             out.append({"id": f"zbx:{p['eventid']}", "source": "Zabbix", "name": p["problem"], "severity": p["severity"],
@@ -138,7 +144,8 @@ def briefing_inputs():
     return MUTES.split(collect_alerts())[0], devices   # ce qui est masqué ne revient pas dans le brief
 
 
-BRIEF = briefing.Briefing(briefing_inputs, briefing.load_schedule())
+# installation légère : pas d'Alertmanager, donc aucun canal par lequel envoyer le brief
+BRIEF = briefing.Briefing(briefing_inputs, None if C.LIGHT else briefing.load_schedule())
 
 
 def current(force=False):
@@ -166,7 +173,8 @@ def detected_hypervisors():
 
 
 def features():
-    return {"vcenter": None if not VC else {"up": VC.state["up"], "error": VC.state["error"]},
+    return {"light": C.LIGHT,
+            "vcenter": None if not VC else {"up": VC.state["up"], "error": VC.state["error"]},
             "proxmox": None if not PVE else {"up": PVE.state["up"], "error": PVE.state["error"]},
             "virt": bool(VC or PVE), "virt_detected": detected_hypervisors(),
             "zabbix": None if not ZBX else {"up": ZBX.state["up"], "error": ZBX.state["error"], "url": C.ZABBIX_PUBLIC_URL},
@@ -225,6 +233,8 @@ def overview(site=None):
                             "net_in": mt.get("net_in"), "net_out": mt.get("net_out")})
     vc = virt()
     inet_series = SRC.prom_range('avg(probe_icmp_duration_seconds{job="blackbox_icmp", role="internet", phase="rtt"}) * 1000', hours=24)
+    if PROBES:
+        inet_series = [{"points": PROBES.internet_series()}]
     new = [M.public_node(n, light=True) for n in mdl.nodes.values() if n.get("new") and (not site or n.get("site") == site)]
     http_svc = services()["http"]
     return {
@@ -270,6 +280,7 @@ def setup_status():
     named = [n for n in devices if n.get("name") and n["name"] != n.get("ip")]
     vc = virt()
     return {
+        "light": C.LIGHT,
         "sites": [{"name": s["name"], "subnets": s["subnets"]} for s in CFG["sites"]],
         "auto_sites": any(s.get("auto") for s in CFG["sites"]),
         "site_word": CFG.get("site_word"),
@@ -326,8 +337,13 @@ def services():
         dur = SRC.prom_map(f'probe_duration_seconds{{job="blackbox_dns", instance="{ip}"}}').get(ip)
         dns.append({"name": d.get("name") or ip, "ip": ip, "up": ok, "duration_ms": round(dur * 1000) if dur else None})
     inet = []
+    seen = PROBES.internet_targets() if PROBES else {}
     for t in CFG["internet_targets"]:
         ip = str(t["ip"])
+        if PROBES:
+            ok, ms = seen.get(ip, (None, None))
+            inet.append({"name": t.get("name") or ip, "ip": ip, "up": ok, "latency_ms": round(ms, 1) if ms is not None else None})
+            continue
         rtt = SRC.prom_map(f'probe_icmp_duration_seconds{{job="blackbox_icmp", instance="{ip}", phase="rtt"}}').get(ip)
         ok = SRC.prom_map(f'probe_success{{job="blackbox_icmp", instance="{ip}"}}').get(ip)
         inet.append({"name": t.get("name") or ip, "ip": ip, "up": ok, "latency_ms": round(rtt * 1000, 1) if rtt else None})
@@ -551,6 +567,21 @@ def write_targets():
     for name, data in (("icmp", icmp), ("tcp", tcp), ("http", http), ("dns", dns), ("snmp", snmp_t)):
         write_json_atomic(C.TARGETS_DIR / f"{name}.json", data)
     log.info("cibles : %d ping, %d TCP, %d HTTP, %d DNS, %d SNMP", len(icmp), len(tcp), len(http), len(dns), len(snmp_t))
+
+
+def probe_targets():
+    """Ce que sonde l'installation légère : tout équipement qui a une adresse, plus les cibles Internet de la configuration."""
+    mdl, _ = current()
+    out = [{"ip": n["ip"], "node": n["id"], "name": n["name"] or n["ip"], "role": n["role"], "critical": n["critical"],
+            "alert": bool(n["alert"] and n["role"] != "isp" and n.get("vm_power") in (None, "poweredOn"))}
+           for n in mdl.nodes.values() if ipv4(n.get("ip")) and n["role"] not in ("subnet", "site", "internet")]
+    have = {t["ip"] for t in out}
+    return out + [{"ip": str(t["ip"]), "node": "internet", "name": t.get("name") or str(t["ip"]), "role": "internet",
+                   "critical": True, "alert": False}
+                  for t in CFG["internet_targets"] if ipv4(t["ip"]) and str(t["ip"]) not in have]
+
+
+PROBES = probes.Probes(C.DATA_DIR / "probes.json", probe_targets) if C.LIGHT else None
 
 
 # ---------------------------------------------------------------- scan
@@ -783,6 +814,10 @@ def probe_address(value):
         return bool(value)
     except ValueError:
         return False
+
+
+def ipv4(value):
+    return probe_address(value) and ":" not in str(value)      # nmap ne mélange pas IPv4 et IPv6 dans une même sonde
 
 
 def inventory_csv():
@@ -1071,7 +1106,11 @@ def main():
     except Exception:
         log.exception("écriture initiale des cibles")
     threading.Thread(target=scan_loop, daemon=True, name="scan").start()
-    FORECAST.get()                                   # first disk forecast in the background
+    if PROBES:
+        log.info("installation légère : cockpit, scan et carte ; une sonde par minute (./setup.sh --full pour tout ajouter)")
+        threading.Thread(target=PROBES.loop, daemon=True, name="probes").start()
+    else:
+        FORECAST.get()                               # first disk forecast in the background
     if VC or PVE:
         threading.Thread(target=vcenter_loop, daemon=True, name="vcenter").start()
     if ZBX:

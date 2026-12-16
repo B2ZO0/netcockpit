@@ -524,6 +524,9 @@ body.conn-lost .tv-lost { display: block; }
 [data-density="compact"] .panel { padding: 11px 13px; }
 [data-density="compact"] .panel > h2 { margin-bottom: 9px; }
 [data-density="compact"] .grid, [data-density="compact"] .stack, [data-density="compact"] .hero { gap: 11px; }
+/* light install: four or five gauges instead of six, on one full row */
+@media (min-width: 761px) { .gauges.few { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  [data-style="classic"] .gauges.few .gauge:nth-child(n+4) { border-top: 0; border-left: 1px solid var(--line); } }
 [data-density="compact"] .mt, [data-density="compact"] .gauges { margin-top: 11px; }
 [data-density="compact"] .gauge { padding: 10px 14px 11px; }
 [data-density="compact"] .gauge .val { font-size: 22px; }
