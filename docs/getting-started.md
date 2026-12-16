@@ -123,7 +123,7 @@ Open `http://<host IP>:8088`. The first scan takes **2 to 5 minutes**.
 | Screen | What you find there |
 |---|---|
 | Overview | One sentence saying whether all is well, the route to the Internet, a mini topology, open problems, what is coming up (disks filling up, certificates expiring), your buildings. |
-| Topology | The full tree: Internet → firewall → buildings → networks → switches → servers → VMs, with the traffic moving along the links. "Problems only" for a wall screen, "3D view" for the building in 3D. **Building** (beta, at the top of the screen) draws each building floor by floor (see below). |
+| Topology | The full tree: Internet → firewall → buildings → networks → switches → servers → VMs, with the traffic moving along the links. "Problems only" for a wall screen, **Export** to print it (see below), "3D view" for the building in 3D. **Building** (beta, at the top of the screen) draws each building floor by floor (see below). |
 | VMware | Every ESXi host, its VMs, datastores, alarms. |
 | Switches | What is plugged into which port (through ESXi hosts, Linux servers or SNMP). |
 | Inventory | Every device, filterable, CSV export. |
@@ -150,6 +150,17 @@ A disk emptied now and then (log rotation, a purge, backups kept a few days) onl
 Tested on simulated disks, 600 of each kind: no date for flat disks, nightly backups, weekly log rotations or one-off copies; the right date for steady growth. The same care went into the Prometheus alert **disk full within 24 h**: it no longer fires during nightly backups.
 
 **Brand and system**: each device sheet shows its brand and, when SNMP says it, its system ("Cisco · IOS", "Fortinet · FortiOS", "Synology · DSM"). It comes from the network card maker and from SNMP; nothing more is queried. You can search by brand.
+
+### The network diagram on paper
+
+On the Topology screen, **Export**:
+
+- **Print or PDF**: A4 landscape pages, ready for a binder or a handover. An overview (the route to the Internet, each building with its networks and what it holds), then each building: switches and hypervisors as boxes, the devices behind them in lists, with their address and their switch port when it is known. A large building takes several pages, and each one recalls where it hangs. With a building chosen at the top of the screen, only its pages. Choose "Save as PDF" in the print window for a file.
+- **SVG**: the same pages in one file, sharp at any size, for a document or for Inkscape.
+- **draw.io** (beta): the map as it is on screen, editable in draw.io / diagrams.net.
+- **PNG**: a picture of the map as it is on screen.
+
+The name of your organization (Customize) is printed at the top. The pages show what was seen on the network, without the state of the devices: check them before handing them over.
 
 ### Building view, floor by floor and room by room (beta)
 

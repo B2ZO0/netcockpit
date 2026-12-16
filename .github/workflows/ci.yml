@@ -211,6 +211,7 @@ jobs:
           sleep 15
           curl -fs http://localhost:8088/api/overview | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['stats']['total'] > 50, d['stats']; print(d['stats'])"
           curl -fs http://localhost:8088/api/graph | python3 -c "import json,sys; d=json.load(sys.stdin); assert any(n['role']=='esxi' for n in d['nodes']); print(len(d['nodes']), 'nodes')"
+          curl -fs http://localhost:8088/api/switches | python3 -c "import json,sys; d=json.load(sys.stdin); s=[x['name'] for x in d['switches'] if x['snmp']]; print('SNMP:', s); assert len(s) >= 4 and not d['snmp']['errors'], d['snmp']"
       - name: Discovery works with the capabilities of docker-compose.yml (host network, NET_RAW, no NET_ADMIN)
         run: |
           # The only target is a throwaway container on this runner's Docker bridge: nothing else is scanned.

@@ -278,6 +278,19 @@ a.chip:hover { text-decoration: none; color: var(--text); }
 .floating label input { accent-color: var(--magenta); }
 .floating button { background: transparent; border-color: transparent; }
 .floating button:hover { border-color: var(--line2); }
+.menu-wrap { position: relative; display: inline-flex; }
+.floating:has(.menu:not(.hidden)) { position: relative; z-index: 20; }       /* au-dessus des blocs voisins, qui ont leur propre couche (flou) */
+.menu { position: absolute; top: calc(100% + 8px); left: 0; z-index: 12; width: 290px; padding: 6px; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line2); border-radius: 10px; box-shadow: var(--shadow); }
+.menu button { display: grid; gap: 1px; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 7px; min-height: 44px; } .menu button:hover, .menu button:focus-visible { background: var(--raised); }
+.menu small { color: var(--muted); font-size: 12px; }
+/* schéma imprimé : les pages A4 seulement, rien de l'interface */
+#print-pages { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body:has(#print-pages) > :not(#print-pages) { display: none !important; }
+  #print-pages { display: block; } .print-page { break-after: page; width: 100%; } .print-page:last-child { break-after: auto; } .print-page svg { display: block; width: 100%; height: auto; max-height: 100vh; }
+}
 .topo-legend { position: absolute; left: 14px; bottom: 14px; z-index: 5; font-size: 12px; color: var(--muted); gap: 14px; padding: 8px 12px; flex-wrap: wrap; right: 14px; width: max-content; max-width: calc(100% - 28px); }
 .topo-legend span { display: flex; gap: 6px; align-items: center; }
 .topo-legend .ln { width: 18px; height: 0; border-top: 2px solid var(--violet); display: inline-block; }
@@ -750,6 +763,7 @@ button.ack-chip:hover { background: color-mix(in srgb, var(--violet) 26%, transp
   /* Setup copy buttons (the command keeps its own room under them) and Topology options: at least 40 px for a finger */
   .cmdbox .copy { min-height: 40px; min-width: 64px; } .cmdbox .cmd { padding-top: 54px; }
   .step summary { display: list-item; padding: 10px 0; line-height: 20px; }
+  .menu { left: -90px; width: min(290px, calc(100vw - 40px)); }
   .topo-bar .floating label { min-height: 40px; } .topo-bar [data-tview] { min-height: 40px; }
 }
 

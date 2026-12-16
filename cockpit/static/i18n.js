@@ -177,6 +177,8 @@ const I18n = (() => {
       "svc.dns": "Serveurs DNS", "svc.none": "Aucun", "svc.inet": "Cibles Internet",
 
       "tp.group": "Regrouper les postes", "tp.vms": "VM", "tp.ips": "IP", "tp.problems": "Problèmes seulement", "tp.fit": "Recentrer",
+      "tp.export": "Exporter", "tp.print": "Imprimer ou PDF", "tp.printHint": "Pages A4 : une vue d'ensemble, puis une par bâtiment", "tp.svg": "SVG", "tp.svgHint": "Les mêmes pages en un fichier, net à toutes les tailles", "tp.pngHint": "La carte telle qu'elle est à l'écran",
+      "pa.all": "Schéma du réseau", "pa.allSub_one": "{n} bâtiment, {d} équipements", "pa.allSub_other": "{n} bâtiments, {d} équipements", "pa.in": "dans {s}", "pa.port": "port {p}", "pa.again": "suite", "pa.next": "suite", "pa.devices_one": "{n} équipement", "pa.devices_other": "{n} équipements", "pa.more": "+ {n} autres", "pa.foot": "NetCockpit · d'après ce qui est observé sur le réseau", "pa.page": "Page {a} sur {b}",
       "tp.png": "Image PNG", "tp.3d": "Vue 3D", "tp.3dHint": "Le bâtiment en 3D, étage par étage : postes, switchs, baies de serveurs.", "tp.drawio": "draw.io (bêta)", "tp.drawioHint": "Schéma modifiable dans draw.io (diagrams.net), avec ce qui est affiché", "tp.legSeen": "lien observé (LLDP, CDP, SNMP)", "tp.legLan": "rattachement au réseau",
       "tp.hint": "Clic : fiche. Clic sur un groupe : déplier.", "tp.devices": "équipements", "tp.ok": "OK", "tp.down": "en panne",
       "tp.alerts": "alertes", "tp.absent": "absents ou éteints", "tp.site": "Site : {s}", "tp.legAbsent": "Absent ou éteint",
@@ -414,6 +416,8 @@ const I18n = (() => {
       "svc.dns": "DNS servers", "svc.none": "None", "svc.inet": "Internet targets",
 
       "tp.group": "Group workstations", "tp.vms": "VMs", "tp.ips": "IPs", "tp.problems": "Problems only", "tp.fit": "Fit",
+      "tp.export": "Export", "tp.print": "Print or PDF", "tp.printHint": "A4 pages: an overview, then one per building", "tp.svg": "SVG", "tp.svgHint": "The same pages in one file, sharp at any size", "tp.pngHint": "The map as it is on screen",
+      "pa.all": "Network diagram", "pa.allSub_one": "{n} building, {d} devices", "pa.allSub_other": "{n} buildings, {d} devices", "pa.in": "in {s}", "pa.port": "port {p}", "pa.again": "continued", "pa.next": "continued", "pa.devices_one": "{n} device", "pa.devices_other": "{n} devices", "pa.more": "+ {n} more", "pa.foot": "NetCockpit · from what is observed on the network", "pa.page": "Page {a} of {b}",
       "tp.png": "PNG image", "tp.3d": "3D view", "tp.3dHint": "The building in 3D, floor by floor: workstations, switches, server racks.", "tp.drawio": "draw.io (beta)", "tp.drawioHint": "Editable diagram for draw.io (diagrams.net), with what is on screen", "tp.legSeen": "observed link (LLDP, CDP, SNMP)", "tp.legLan": "attached to network",
       "tp.hint": "Click: details. Click a group: expand.", "tp.devices": "devices", "tp.ok": "OK", "tp.down": "down",
       "tp.alerts": "warnings", "tp.absent": "absent or off", "tp.site": "Site: {s}", "tp.legAbsent": "Absent or off",

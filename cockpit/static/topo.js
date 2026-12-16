@@ -9,6 +9,7 @@ const Topo = (() => {
   const opts = Object.assign({ group: true, vms: true, problems: false, ips: true }, store.get("topo", {}));
   const expanded = new Set();
   let cy = null, data = null, sig = "", blinkTimer = null, shown = null;
+  let closeMenu = null;
 
   // ------------------------------------------------------------ la carte ou le bâtiment (bêta) : le choix est gardé
   function viewMode() {
@@ -124,7 +125,8 @@ const Topo = (() => {
           <label><input type="checkbox" id="o-ips"> ${t("tp.ips")}</label>
           <label><input type="checkbox" id="o-problems"> ${t("tp.problems")}</label>
         </div>
-        <div class="floating"><button class="sm" id="o-fit">${t("tp.fit")}</button><button class="sm" id="o-png">${t("tp.png")}</button><button class="sm" id="o-drawio" title="${esc(t("tp.drawioHint"))}">${t("tp.drawio")}</button><button class="sm" id="o-3d" data-tview="building" title="${esc(t("tp.3dHint"))}">${t("tp.3d")}</button></div>
+        <div class="floating"><button class="sm" id="o-fit">${t("tp.fit")}</button><span class="menu-wrap"><button class="sm" id="o-export" aria-haspopup="true" aria-expanded="false">${t("tp.export")} ▾</button><div class="menu hidden" id="o-menu" role="menu">
+          ${[["print", "tp.print", "tp.printHint"], ["svg", "tp.svg", "tp.svgHint"], ["drawio", "tp.drawio", "tp.drawioHint"], ["png", "tp.png", "tp.pngHint"]].map(([k, a, b]) => `<button type="button" role="menuitem" id="o-${k}"><b>${t(a)}</b><small>${esc(t(b))}</small></button>`).join("")}</div></span><button class="sm" id="o-3d" data-tview="building" title="${esc(t("tp.3dHint"))}">${t("tp.3d")}</button></div>
         <div class="floating topo-stats" id="topo-stats"></div>
       </div>
       <div class="floating topo-legend">
@@ -137,6 +139,30 @@ const Topo = (() => {
       el.addEventListener("change", () => { opts[k] = el.checked; store.set("topo", opts); sig = ""; draw(); });
     }
     $("#o-fit").addEventListener("click", () => cy && cy.animate({ fit: { padding: 50 } }, { duration: 400 }));
+    const menu = $("#o-menu"), eb = $("#o-export"), show = (on) => { menu.classList.toggle("hidden", !on); eb.setAttribute("aria-expanded", on); };
+    eb.addEventListener("click", (e) => { e.stopPropagation(); show(menu.classList.contains("hidden")); });
+    menu.addEventListener("click", () => show(false));
+    if (closeMenu) { document.removeEventListener("click", closeMenu); document.removeEventListener("keydown", closeMenu); }
+    closeMenu = (e) => { if (e.type === "click" || e.key === "Escape") show(false); };
+    document.addEventListener("click", closeMenu); document.addEventListener("keydown", closeMenu);
+    // pour le papier : pas ce qui est à l'écran, mais tout le bâtiment choisi (ou tous), mis en page en A4
+    const paper = () => Paper.pages(data, { t, name: App.nm, role: App.roleLabel, icon: (r) => App.ICONS[App.ROLE_ICON[r]] || App.ICONS.monitor, site: App.state.site || "",
+      sites: (data.features && data.features.sites) || [], org: typeof Look !== "undefined" ? Look.get().org : "", date: new Date().toLocaleDateString(I18n.locale, { dateStyle: "long" }) });
+    $("#o-svg").addEventListener("click", () => {
+      const pg = paper(); if (!pg.length) return;
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([Paper.file(pg)], { type: "image/svg+xml" }));
+      a.download = `network-diagram-${new Date().toISOString().slice(0, 10)}.svg`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
+    $("#o-print").addEventListener("click", () => {
+      const pg = paper(); if (!pg.length) return;
+      const box = document.createElement("div"); box.id = "print-pages";
+      box.innerHTML = pg.map((p) => `<div class="print-page">${p.svg}</div>`).join("");
+      const old = $("#print-pages"); if (old) old.remove();
+      document.body.appendChild(box);
+      window.addEventListener("afterprint", () => box.remove(), { once: true });
+      window.print();
+    });
     $("#o-png").addEventListener("click", () => {
       const a = document.createElement("a"); a.href = cy.png({ full: true, scale: 2, bg: COLORS.bg });
       a.download = `topology-${new Date().toISOString().slice(0, 10)}.png`; a.click();
