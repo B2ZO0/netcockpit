@@ -14,7 +14,7 @@ IGNORED_IFACES = re.compile(r"^(lo|docker\d*|br-|veth|virbr|cni|flannel|cali|tun
 def _run(cmd, timeout):
     log.debug("exec: %s", " ".join(cmd))
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        res = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout)   # un nom NetBIOS peut contenir n'importe quoi
     except subprocess.TimeoutExpired:
         log.warning("délai dépassé : %s", " ".join(cmd[:5]))
         return ""
@@ -44,6 +44,15 @@ def local_networks():
     return [str(n) for n in nets]
 
 
+def own_addresses():
+    """Adresses IPv4 de cette machine (sans les interfaces Docker ni VPN)."""
+    try:
+        return [a["local"] for i in json.loads(_run(["ip", "-j", "-4", "addr"], 10) or "[]") if not IGNORED_IFACES.match(i.get("ifname", ""))
+                for a in i.get("addr_info", []) if a.get("local")]
+    except (ValueError, KeyError, TypeError):
+        return []
+
+
 def default_gateway():
     out = _run(["ip", "-j", "-4", "route", "show", "default"], 10)
     try:
@@ -67,11 +76,24 @@ def system_dns_servers():
 
 # ---------------------------------------------------------------- nmap
 
+# Caractères interdits dans un document XML, tels quels ou sous forme &#x1; : un nom d'équipement ou une bannière qui en
+# contient rendait tout le scan illisible.
+_BAD_CHARS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+_BAD_REFS = re.compile(r"&#(?:x([0-9a-fA-F]{1,6})|([0-9]{1,7}));")
+
+
+def _ref(m):
+    c = int(m.group(1), 16) if m.group(1) else int(m.group(2))
+    ok = c in (9, 10, 13) or 0x20 <= c <= 0xD7FF or 0xE000 <= c <= 0xFFFD or 0x10000 <= c <= 0x10FFFF
+    return m.group(0) if ok else "\ufffd"
+
+
 def _xml(text):
     """nmap's own XML output. Device names and banners inside it are escaped by nmap, but refuse any
     entity declaration anyway: no entity expansion is ever needed to read a scan."""
     if "<!ENTITY" in text:
         raise ET.ParseError("entity declaration refused")
+    text = _BAD_REFS.sub(_ref, _BAD_CHARS.sub("\ufffd", text))
     return ET.fromstring(text)  # nosec B314 - local nmap output, entities refused above
 
 

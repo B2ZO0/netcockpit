@@ -117,6 +117,7 @@ docker compose down -v     # stop and delete all data (volumes)
 | Port | Service |
 |---|---|
 | 8088 | Cockpit (host network); the only one with the light install |
+| 8443 | Cockpit over HTTPS, certificate made by the cockpit (`COCKPIT_HTTPS_PORT`, `0` for none; skipped if another program of the host uses the port) |
 | 3000 | Grafana |
 | 8081 | Zabbix web (`ZABBIX_WEB_PORT`) |
 | 9090 | Agent gateway: metrics pushed by the agents, forwarded to Prometheus; nothing else is accepted |

@@ -2,8 +2,11 @@
 
 Utilisé seulement si une communauté SNMP est fournie (lecture seule, réglée sur les switchs ou demandée à qui gère le réseau)."""
 import logging
+import os
 import re
 import subprocess
+import tempfile
+import threading
 
 log = logging.getLogger("cockpit.snmp")
 
@@ -39,13 +42,51 @@ def _clean(v):
     return v
 
 
-def walk(ip, community, oid, timeout=60):
+_confs = {}
+_confs_lock = threading.Lock()
+
+
+def conf_text(community):
+    """snmp.conf lu par snmpwalk. None si la valeur contient un retour à la ligne ou un caractère de contrôle : elle
+    pourrait ajouter une autre directive au fichier."""
+    if not community or re.search(r"[\x00-\x1f\x7f]", community):
+        return None
+    quoted = community.replace("\\", "\\\\").replace('"', '\\"')
+    return f'defVersion 2c\ndefCommunity "{quoted}"\n'
+
+
+def conf_dir(community):
+    """Dossier privé (700) qui contient ce snmp.conf. La communauté passe par lui et non par la ligne de commande : les
+    arguments d'un processus se lisent avec « ps » par tous les comptes de la machine (le cockpit partage son réseau, pas
+    ses processus, mais une autre installation peut partager les deux)."""
+    with _confs_lock:
+        d = _confs.get(community)
+        if d and os.path.isfile(os.path.join(d, "snmp.conf")):
+            return d
+        text = conf_text(community)
+        if text is None:
+            log.warning("communauté SNMP refusée : elle contient un caractère de contrôle")
+            return None
+        d = tempfile.mkdtemp(prefix="nc-snmp-")           # créé en 700
+        fd = os.open(os.path.join(d, "snmp.conf"), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        _confs[community] = d
+        return d
+
+
+def walk(ip, community, oid, timeout=60, tool="snmpwalk"):
     """snmpwalk -> {suffixe_index: valeur}."""
-    cmd = ["snmpwalk", "-v2c", "-c", community, "-On", "-Oq", "-t", "2", "-r", "1", ip, oid]
+    conf = conf_dir(community)
+    if conf is None:
+        return {}
+    cmd = [tool, "-On", "-Oq", "-t", "2", "-r", "1", ip, oid]
+    env = dict(os.environ, SNMPCONFPATH=conf, SNMP_PERSISTENT_DIR=conf, MIBS="")
+    env.pop("SNMP_COMMUNITY", None)
     try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+        out = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout, env=env).stdout
     except (subprocess.TimeoutExpired, FileNotFoundError) as e:
-        log.debug("snmpwalk %s %s : %s", ip, oid, type(e).__name__)   # pas le message : il contient la commande et la communauté
+        log.debug("%s %s %s : %s", tool, ip, oid, type(e).__name__)
         return {}
     res = {}
     base = oid.rstrip(".") + "."
@@ -65,7 +106,7 @@ def walk(ip, community, oid, timeout=60):
 
 
 def get(ip, community, oid):
-    return walk(ip, community, oid).get("")
+    return walk(ip, community, oid, timeout=15, tool="snmpget").get("")
 
 
 def _hexmac(v):

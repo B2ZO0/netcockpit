@@ -40,18 +40,36 @@ $ip = (Find-NetRoute -RemoteIPAddress $target -ErrorAction SilentlyContinue |
   Where-Object { $_.IPAddress } | Select-Object -First 1).IPAddress
 Write-Host "==> $Name ($ip) -> supervision $Server"
 
-# 1. Téléchargement et installation silencieuse d'Alloy (dernière version GitHub)
-$tmp = Join-Path $env:TEMP "alloy-install"
+# 1. Téléchargement et installation silencieuse d'Alloy : la version testée avec NetCockpit, vérifiée par son empreinte
+#    (SHA256SUMS de la version sur github.com/grafana/alloy). Une version déjà installée, la même ou plus récente, est gardée.
+$alloyVersion = "1.22.0"
+$alloySha256 = "b3de884e65e8400cef1ee3079e99c6f2c125745723b40cb33236c63dd8029252"
+$installed = $null
+$alloyExe = Join-Path $env:ProgramFiles "GrafanaLabs\Alloy\alloy-windows-amd64.exe"
+if (Test-Path $alloyExe) {
+  try { if ((& $alloyExe --version 2>$null | Select-Object -First 1) -match 'v(\d+\.\d+\.\d+)') { $installed = [version]$Matches[1] } } catch { }
+}
+$tmp = Join-Path $env:TEMP ("alloy-install-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+if ($installed -and $installed -ge [version]$alloyVersion) {
+  Write-Host "==> Alloy $installed déjà installé."
+} else {
 $zip = Join-Path $tmp "alloy.zip"
-Write-Host "==> Téléchargement d'Alloy..."
+Write-Host "==> Téléchargement d'Alloy $alloyVersion..."
 Invoke-WebRequest -UseBasicParsing -OutFile $zip `
-  -Uri "https://github.com/grafana/alloy/releases/latest/download/alloy-installer-windows-amd64.exe.zip"
+  -Uri "https://github.com/grafana/alloy/releases/download/v$alloyVersion/alloy-installer-windows-amd64.exe.zip"
+$got = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash
+if ($got -ne $alloySha256) {
+  Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  Write-Error "Le fichier d'Alloy téléchargé n'est pas celui attendu (empreinte $got) : rien n'a été installé."
+  exit 1
+}
 Expand-Archive -Path $zip -DestinationPath $tmp -Force
 $exe = Get-ChildItem $tmp -Filter "alloy-installer-windows-amd64.exe" -Recurse | Select-Object -First 1
 Write-Host "==> Installation..."
 $p = Start-Process -FilePath $exe.FullName -ArgumentList "/S", "/DISABLEREPORTING=yes" -Wait -PassThru
 if ($p.ExitCode -ne 0) { Write-Error "Installation d'Alloy échouée (code $($p.ExitCode))"; exit 1 }
+}
 
 # 2. Jeton d'agent : dans un fichier lisible par SYSTEM (le service Alloy) et les administrateurs seulement
 $tokenDir = Join-Path $env:ProgramData "NetCockpit"

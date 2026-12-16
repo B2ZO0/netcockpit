@@ -102,7 +102,7 @@ Ce que chaque réponse change :
 |---|---|
 | Bâtiment, site ou agence | Le mot affiché partout dans l'interface (« Tous les bâtiments »). |
 | Bâtiments et réseaux | Ce qui est scanné, et comment l'inventaire et la topologie sont regroupés. Un bâtiment peut avoir plusieurs réseaux. Un réseau s'écrit `192.168.20.0/24` (ou `192.168.20.0` : le `/24` est ajouté). |
-| DNS internes | Les noms des machines (Active Directory) au lieu des adresses IP. Laisse vide si tu n'en as pas : les contrôleurs de domaine sont détectés tout seuls. |
+| DNS internes | Les noms des machines (Active Directory) au lieu des adresses IP. Laisse vide si tu n'en as pas : l'écran Mise en route propose alors les contrôleurs de domaine qu'il trouve, sans s'en servir tant que tu n'as pas confirmé. |
 | Passerelle / firewall | Surveillée en critique : si elle tombe, tout le reste est grisé au lieu de déclencher 80 alertes. |
 | VMware, SNMP, Telegram | Optionnels : Entrée pour passer, tu pourras les ajouter plus tard. |
 
@@ -290,7 +290,7 @@ iwr http://<IP de la VM>:8088/agents/windows/install.ps1 -OutFile $env:TEMP\inst
 curl -fsSL http://<IP de la VM>:8088/agents/linux/install.sh | sudo bash -s <IP de la VM> --token '<AGENT_TOKEN>'
 ```
 
-Remplace `<AGENT_TOKEN>` par le **jeton des agents** : il est affiché à la fin de `./setup.sh`, ou sur la VM de supervision avec `grep AGENT_TOKEN= .env`. La supervision refuse les métriques et les journaux envoyés sans lui : une autre machine du réseau ne peut pas envoyer de fausses données. L'écran « Mise en route » du cockpit donne ces commandes avec ton adresse.
+Remplace `<AGENT_TOKEN>` par le **jeton des agents** : il est affiché à la fin de `./setup.sh`, ou sur la VM de supervision avec `grep AGENT_TOKEN= .env`. La supervision refuse les métriques et les journaux envoyés sans lui : une autre machine du réseau ne peut pas envoyer de fausses données. L'écran « Mise en route » du cockpit donne ces commandes avec ton adresse, et avec un contrôle de l'empreinte du script : prends plutôt celles-là.
 
 Le serveur apparaît dans « Serveurs avec agent » en une minute. Si l'installation se termine par « La supervision refuse cet agent », le jeton manque ou il est faux. Détails : [agents.md](agents.md).
 

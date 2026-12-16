@@ -15,12 +15,16 @@ Réglage COCKPIT_IMAGE (dans .env) :
 Bibliothèque standard uniquement.
 """
 import os
+import re
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_REPO = "ghcr.io/b2zo0/netcockpit"
+# Publié avec chaque version par .github/workflows/release.yml : l'empreinte de l'image construite pour ce code
+PIN_URL = "https://github.com/B2ZO0/netcockpit/releases/download/{version}/cockpit-image.txt"
 BUILD_WORDS = {"build", "local", "off", "no", "false", "0"}
 
 
@@ -46,12 +50,36 @@ def cockpit_unchanged(root=ROOT):
     return status == ""
 
 
+def _download(url):
+    with urllib.request.urlopen(url, timeout=10) as r:  # nosec B310 - fixed https address above
+        return r.read(2000).decode("utf-8", "replace")
+
+
+def released_digest(root=ROOT, download=_download):
+    """Sur une version publiée (étiquette vX.Y.Z) : l'empreinte de son image, « sha256:… », écrite dans la version sur GitHub.
+    L'image est alors désignée par son contenu : une étiquette déplacée sur ghcr.io n'y change rien.
+    None entre deux versions, pour une version d'avant la 1.3, ou sans accès à github.com : l'étiquette sert, comme avant."""
+    tags = [t for t in (_git(root, "tag", "--points-at", "HEAD") or "").split() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+    tree = cockpit_tag(root)
+    if not tags or not tree:
+        return None
+    try:
+        text = download(PIN_URL.format(version=sorted(tags)[-1]))
+    except (OSError, ValueError):
+        return None
+    m = re.fullmatch(r"(tree-[0-9a-f]{12}) (sha256:[0-9a-f]{64})", text.strip())
+    return m.group(2) if m and m.group(1) == tree else None
+
+
 def choose(setting, root=ROOT):
     """Image à télécharger pour ce réglage COCKPIT_IMAGE, ou "" pour construire sur place."""
     value = (setting or "").strip() or "auto"
     if value.lower() in BUILD_WORDS:
         return ""
     if value.lower() == "auto":
+        digest = released_digest(root) if cockpit_unchanged(root) else None
+        if digest:
+            return f"{DEFAULT_REPO}@{digest}"
         repo = DEFAULT_REPO
     else:
         last = value.rsplit("/", 1)[-1]

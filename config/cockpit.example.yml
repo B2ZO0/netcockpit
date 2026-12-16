@@ -30,14 +30,14 @@ scan:
 
 # Name resolution
 names:
-  dns_servers: [10.10.0.10, 10.10.0.11]   # internal DNS (Active Directory). Empty = domain controllers auto-detected
+  dns_servers: [10.10.0.10, 10.10.0.11]   # internal DNS (Active Directory). Empty = the host's own DNS only; domain controllers found are suggested on the Setup screen
   strip_domain: true                       # show FILESRV01 instead of filesrv01.example.local
 
 # Switch topology through SNMP (read-only). Fill in once you have access.
 snmp:
   community: ""          # or SNMP_COMMUNITY in .env
   devices: []            # IPs of switches / firewalls / routers to poll, e.g. [10.10.0.250, 10.10.0.251]
-  try_discovered: false  # true = also try every discovered network device
+  try_discovered: false  # true = also the switches announced over LLDP/CDP (by ESXi hosts, Linux servers, switches already read)
 
 # Path to the Internet and "Internet" targets
 traceroute_targets: [1.1.1.1]

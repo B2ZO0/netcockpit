@@ -33,6 +33,11 @@ done
 
 command -v docker >/dev/null || die "Docker manque : curl -fsSL https://get.docker.com | sh" "Docker is missing: curl -fsSL https://get.docker.com | sh"
 docker compose version >/dev/null 2>&1 || die "Le plugin « docker compose » manque." "The docker compose plugin is missing."
+# Docker doit répondre avant toute décision : juste après son installation ou sa mise à jour il redémarre, et les garde-fous
+# plus bas ne verraient pas une installation déjà en place.
+for i in $(seq 1 "${NETCOCKPIT_DOCKER_WAIT:-30}"); do docker ps >/dev/null 2>&1 && break; sleep 1; done
+docker ps >/dev/null 2>&1 || die "Docker ne répond pas, je ne touche à rien. Vérifie : systemctl status docker (et lance ce script en root, ou avec un compte du groupe docker)." \
+                                 "Docker does not answer, nothing was changed. Check: systemctl status docker (and run this script as root, or with an account in the docker group)."
 command -v python3 >/dev/null || die "python3 manque : apt install python3" "python3 is missing: apt install python3"
 
 # ------------------------------------------------------------------ --update : passe à la dernière version publiée, puis relance ce script (nouvelle version)

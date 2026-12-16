@@ -14,6 +14,23 @@ except ImportError:  # pragma: no cover
     HAVE_PYVMOMI = False
 
 
+TIMEOUT = 60            # secondes sans réponse de vCenter
+
+
+def _each(kind, rows, read):
+    """Lit chaque objet à part : un hôte ou une VM aux propriétés inattendues est passé, pas toute la collecte."""
+    out = []
+    for r in rows:
+        try:
+            x = read(r)
+        except Exception as e:
+            log.warning("vCenter : %s « %s » illisible, ignoré (%s)", kind, str(r.get("name"))[:80], e)
+            continue
+        if x is not None:
+            out.append(x)
+    return out
+
+
 class VCenter:
     def __init__(self, url, user, password, verify_tls=False):
         u = urlparse(url if "://" in url else f"https://{url}")
@@ -38,7 +55,9 @@ class VCenter:
         # Par défaut le certificat n'est pas vérifié (vCenter est souvent en auto-signé).
         # VCENTER_VERIFY_TLS=true le vérifie avec les autorités de confiance du système.
         ctx = ssl.create_default_context() if self.verify_tls else ssl._create_unverified_context()  # nosec B323 - opt-in VCENTER_VERIFY_TLS, see above
-        self.si = SmartConnect(host=self.host, port=self.port, user=self.user, pwd=self.password, sslContext=ctx)
+        # un vCenter qui accepte la connexion puis ne répond plus ne doit pas bloquer la collecte pour toujours
+        self.si = SmartConnect(host=self.host, port=self.port, user=self.user, pwd=self.password, sslContext=ctx,
+                               httpConnectionTimeout=TIMEOUT)
         log.info("connecté à vCenter %s", self.host)
 
     def close(self):
@@ -81,16 +100,16 @@ class VCenter:
             self._connect()
             clusters = {c["_obj"]._moId: c.get("name") for c in
                         self._collect(vim.ClusterComputeResource, ["name"])}
-            hosts = []
-            host_names = {}
-            for h in self._collect(vim.HostSystem, [
+            rows = self._collect(vim.HostSystem, [
                     "name", "runtime.connectionState", "runtime.inMaintenanceMode", "runtime.powerState",
                     "config.network.vnic", "summary.hardware.vendor", "summary.hardware.model",
                     "summary.hardware.cpuMhz", "summary.hardware.numCpuCores", "summary.hardware.memorySize",
                     "summary.quickStats.overallCpuUsage", "summary.quickStats.overallMemoryUsage",
-                    "summary.quickStats.uptime", "summary.overallStatus", "config.product.fullName", "parent"]):
+                    "summary.quickStats.uptime", "summary.overallStatus", "config.product.fullName", "parent"])
+            host_names = {h["_obj"]._moId: h.get("name") for h in rows}
+
+            def read_host(h):
                 moid = h["_obj"]._moId
-                host_names[moid] = h.get("name")
                 ips = []
                 for vnic in h.get("config.network.vnic") or []:
                     try:
@@ -103,7 +122,7 @@ class VCenter:
                 mem_mb = (h.get("summary.hardware.memorySize") or 0) / 1048576
                 cpu_used = h.get("summary.quickStats.overallCpuUsage") or 0
                 mem_used = h.get("summary.quickStats.overallMemoryUsage") or 0
-                hosts.append({
+                return {
                     "moid": moid, "name": h.get("name"), "ips": ips,
                     "state": str(h.get("runtime.connectionState")),
                     "maintenance": bool(h.get("runtime.inMaintenanceMode")),
@@ -119,17 +138,19 @@ class VCenter:
                     "mem_pct": round(mem_used / mem_mb * 100, 1) if mem_mb else None,
                     "uptime_s": h.get("summary.quickStats.uptime"),
                     "_cpu_mhz_core": h.get("summary.hardware.cpuMhz") or 0,
-                })
+                }
+            hosts = _each("ESXi", rows, read_host)
             core_mhz = {h["name"]: h["_cpu_mhz_core"] for h in hosts}
-            vms = []
-            for v in self._collect(vim.VirtualMachine, [
+            rows = self._collect(vim.VirtualMachine, [
                     "name", "runtime.powerState", "runtime.host", "guest.ipAddress", "guest.net",
                     "guest.hostName", "guest.toolsRunningStatus", "config.guestFullName", "config.template",
                     "config.hardware.numCPU", "config.hardware.memoryMB",
                     "summary.quickStats.overallCpuUsage", "summary.quickStats.guestMemoryUsage",
-                    "summary.quickStats.uptimeSeconds", "summary.storage.committed", "summary.overallStatus"]):
+                    "summary.quickStats.uptimeSeconds", "summary.storage.committed", "summary.overallStatus"])
+
+            def read_vm(v):
                 if v.get("config.template"):
-                    continue
+                    return None
                 ips, macs = [], []
                 for nic in v.get("guest.net") or []:
                     if nic.macAddress:
@@ -146,7 +167,7 @@ class VCenter:
                 cpu_used = v.get("summary.quickStats.overallCpuUsage") or 0
                 cap = vcpu * core_mhz.get(hname, 0)
                 gmem = v.get("summary.quickStats.guestMemoryUsage") or 0
-                vms.append({
+                return {
                     "moid": v["_obj"]._moId, "name": v.get("name"), "ips": ips, "macs": macs,
                     "power": str(v.get("runtime.powerState")), "host": hname,
                     "hostname": v.get("guest.hostName"), "os": v.get("config.guestFullName"),
@@ -157,20 +178,27 @@ class VCenter:
                     "mem_pct": round(gmem / mem_mb * 100, 1) if mem_mb else None,
                     "disk_gb": round((v.get("summary.storage.committed") or 0) / 1073741824, 1),
                     "uptime_s": v.get("summary.quickStats.uptimeSeconds"),
-                })
-            datastores = []
-            for d in self._collect(vim.Datastore, ["name", "summary.capacity", "summary.freeSpace",
-                                                   "summary.type", "summary.accessible", "host"]):
+                }
+            vms = _each("VM", rows, read_vm)
+            rows = self._collect(vim.Datastore, ["name", "summary.capacity", "summary.freeSpace",
+                                                   "summary.type", "summary.accessible", "host"])
+
+            def read_store(d):
                 cap = d.get("summary.capacity") or 0
                 free = d.get("summary.freeSpace") or 0
-                datastores.append({
+                return {
                     "name": d.get("name"), "type": d.get("summary.type"),
                     "accessible": bool(d.get("summary.accessible")),
                     "capacity_gb": round(cap / 1073741824), "free_gb": round(free / 1073741824),
                     "used_pct": round((cap - free) / cap * 100, 1) if cap else None,
                     "hosts": sorted({host_names.get(m.key._moId, "") for m in (d.get("host") or []) if getattr(m, "key", None) is not None}),
-                })
-            alarms = self._alarms(host_names, {v["moid"]: v["name"] for v in vms})
+                }
+            datastores = _each("datastore", rows, read_store)
+            try:
+                alarms = self._alarms(host_names, {v["moid"]: v["name"] for v in vms})
+            except Exception as e:
+                log.warning("vCenter : alarmes illisibles (%s)", e)
+                alarms = self.state["alarms"]
             for h in hosts:
                 h.pop("_cpu_mhz_core", None)
             self.state.update(up=True, error="", hosts=hosts, vms=vms, datastores=datastores, alarms=alarms, updated=time.time())

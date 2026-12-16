@@ -10,6 +10,8 @@ COCKPIT_METRICS_KEY        clé de Prometheus et Grafana (générée par setup.s
                            setup.sh), ils répondent aux réseaux Docker locaux comme avant.
 COCKPIT_METRICS_NETWORKS   réseaux autorisés à lire /metrics sans connexion ni clé, ex. "127.0.0.1/32" pour un
                            Prometheus installé directement sur la machine (une clé est préférable)
+COCKPIT_TRUSTED_PROXIES    adresses de ton reverse proxy, ex. "192.0.2.20/32" : la limite d'essais de connexion compte alors chaque
+                           personne (X-Forwarded-For) et non le proxy. Vide : l'en-tête est ignoré, n'importe qui peut l'écrire.
 COCKPIT_HOSTNAMES          autres noms sous lesquels on ouvre le cockpit sans mot de passe (écran mural, COCKPIT_AUTH=off),
                            ex. "supervision.example.local". Les adresses IP, localhost, le nom de la machine et celui de
                            PUBLIC_HOST (COCKPIT_PUBLIC_URL) sont toujours acceptés (voir known_host). "*" : n'importe quel
@@ -29,6 +31,9 @@ import time
 from urllib.parse import urlparse
 
 COOKIE = "nc_session"
+# En HTTPS direct (port 8443), un autre nom : les cookies ne distinguent pas les ports, et un navigateur refuse qu'une page HTTP
+# remplace un cookie « Secure » du même nom. Sans ça, qui s'est connecté en HTTPS ne pourrait plus le faire sur le port 8088.
+COOKIE_TLS = "nc_session_tls"
 PASSWORD = os.environ.get("COCKPIT_PASSWORD", "")
 ENABLED = os.environ.get("COCKPIT_AUTH", "on").strip().lower() not in ("off", "0", "false", "no")
 SECRET = (os.environ.get("COCKPIT_SECRET") or secrets.token_hex(32)).encode()
@@ -77,6 +82,7 @@ TRUSTED = _networks(os.environ.get("COCKPIT_TRUSTED_NETWORKS"))
 HOSTNAMES = _hostnames(os.environ.get("COCKPIT_HOSTNAMES"), os.environ.get("COCKPIT_PUBLIC_URL"),
                        os.environ.get("GRAFANA_PUBLIC_URL"))
 _own = {"names": None}
+PROXIES = _networks(os.environ.get("COCKPIT_TRUSTED_PROXIES"))
 METRICS_NETWORKS = _networks(os.environ.get("COCKPIT_METRICS_NETWORKS"))
 METRICS_KEY = (os.environ.get("COCKPIT_METRICS_KEY") or "").strip()
 DOCKER_IFACES = re.compile(r"^(docker\d*|br-)")
@@ -156,11 +162,11 @@ def revoke(token: str | None) -> None:
 
 
 def cookie_value(cookie_header: str | None) -> str | None:
+    found = {}
     for part in (cookie_header or "").split(";"):
         k, _, v = part.strip().partition("=")
-        if k == COOKIE:
-            return v
-    return None
+        found.setdefault(k, v)
+    return found.get(COOKIE_TLS) or found.get(COOKIE)
 
 
 def trusted(ip: str) -> bool:
@@ -169,6 +175,32 @@ def trusted(ip: str) -> bool:
     except ValueError:
         return False
     return any(a in n for n in TRUSTED)
+
+
+def client_ip(peer: str, forwarded_for: list[str] | None) -> str:
+    """Adresse de la personne, pour la limite d'essais de connexion. Derrière un proxy déclaré (COCKPIT_TRUSTED_PROXIES), c'est la
+    dernière adresse de X-Forwarded-For qui n'est pas un proxy : celle que notre proxy a vue lui-même. Ce qui est plus à gauche
+    vient du client et peut être inventé, donc ne compte jamais."""
+    def ours(ip):
+        try:
+            a = ipaddress.ip_address(ip)
+        except ValueError:
+            return False
+        return any(a in n for n in PROXIES)
+    if not PROXIES or not ours(peer):
+        return peer
+    last = peer
+    for part in reversed(",".join(forwarded_for or []).split(",")[-20:]):
+        ip = part.strip().strip('"').removeprefix("[").split("]")[0]
+        if ip.count(":") == 1:
+            ip = ip.split(":")[0]                 # « 192.0.2.7:51234 »
+        try:
+            last = str(ipaddress.ip_address(ip))
+        except ValueError:
+            return last
+        if not ours(last):
+            return last
+    return last
 
 
 def is_public(path: str) -> bool:

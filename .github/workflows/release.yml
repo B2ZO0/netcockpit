@@ -44,3 +44,20 @@ jobs:
     permissions:
       contents: read
       packages: write
+
+  # ./setup.sh on this version downloads that exact image: a tag moved on ghcr.io later changes nothing
+  pin:
+    needs: [release, image]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write the image's digest in the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.release.outputs.version }}
+          TREE: ${{ needs.image.outputs.tree }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$TREE" =~ ^tree-[0-9a-f]{12}$ ]]
+          echo "$TREE $DIGEST" | tee cockpit-image.txt
+          gh release upload "v${VERSION}" cockpit-image.txt --clobber

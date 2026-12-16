@@ -102,7 +102,7 @@ What each answer changes:
 |---|---|
 | Building, site or branch | The word shown everywhere in the interface ("All buildings"). |
 | Buildings and networks | What gets scanned, and how inventory and topology are grouped. A building can have several networks. Write a network as `192.168.20.0/24` (or `192.168.20.0`: `/24` is added). |
-| Internal DNS | Machine names (Active Directory) instead of IP addresses. Leave empty if you have none: domain controllers are detected anyway. |
+| Internal DNS | Machine names (Active Directory) instead of IP addresses. Leave empty if you have none: the Setup screen then suggests the domain controllers it finds, without using them until you confirm. |
 | Gateway / firewall | Monitored as critical: if it goes down, everything behind it turns grey instead of firing 80 alerts. |
 | VMware, SNMP, Telegram | Optional: press Enter to skip, you can add them later. |
 
@@ -290,7 +290,7 @@ iwr http://<host IP>:8088/agents/windows/install.ps1 -OutFile $env:TEMP\install.
 curl -fsSL http://<host IP>:8088/agents/linux/install.sh | sudo bash -s <host IP> --token '<AGENT_TOKEN>'
 ```
 
-Replace `<AGENT_TOKEN>` with the **agent token**: it is shown at the end of `./setup.sh`, or on the monitoring host with `grep AGENT_TOKEN= .env`. The monitoring host refuses metrics and logs sent without it, so another machine on the network cannot send fake data. The "Setup" screen of the cockpit shows these commands with your address.
+Replace `<AGENT_TOKEN>` with the **agent token**: it is shown at the end of `./setup.sh`, or on the monitoring host with `grep AGENT_TOKEN= .env`. The monitoring host refuses metrics and logs sent without it, so another machine on the network cannot send fake data. The "Setup" screen of the cockpit shows these commands with your address, and with a check of the script's fingerprint: prefer them.
 
 The server shows up in "Servers with agent" within a minute. If the installer ends with "the monitoring host refuses this agent", the token is missing or wrong. Details: [agents.md](agents.md).
 
