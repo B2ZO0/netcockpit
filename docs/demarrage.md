@@ -172,12 +172,14 @@ La carte reste la vue par défaut de l'écran Topologie ; le bouton Bâtiment pa
 
 Le bouton palette de la barre de gauche ouvre **Personnaliser**. Tout est gardé dans ton navigateur : chaque collègue garde ses réglages, rien à régler sur le serveur.
 
+- **Réglages tout prêts** : *Écran mural* (sombre, gros texte, pages de 30 s), *Portable* (compact) ou *Classique*, en un clic. Ils ne touchent ni à ton nom, ni à ton logo, ni à tes cartes.
 - **Style** : *Nouveau* (profondeur, lueur, trafic qui circule sur la carte, marque NetCockpit animée) ou *Classique* (l'apparence de la 1.2, à l'identique).
 - **Effets visuels** : coupés = plus de mouvement ni de lueur. Coupés tout seuls si l'ordinateur demande moins d'animations. Un deuxième interrupteur les coupe seulement sur l'écran télé, pour un écran mural branché sur un petit PC.
-- **Couleur d'accent** (violet, bleu, turquoise, rose, graphite), **thème** (sombre, clair, automatique) et **densité** (aérée ou compacte).
+- **Couleur d'accent** (violet, bleu, turquoise, vert, orange, bordeaux, rose, graphite ; avec l'orange et le bordeaux, « tout va bien » reste vert pour ne jamais ressembler à un problème), **thème** (sombre, clair, automatique) et **densité** (aérée ou compacte).
 - **Ton organisation** : un nom et un logo (200 Ko maximum) en haut de l'écran.
 - **Ton prénom**, pour « Je m'en occupe ».
-- **Cartes de la vue d'ensemble** : masque celles dont tu ne te sers pas.
+- **Cartes de la vue d'ensemble** : masque celles dont tu ne te sers pas, et mets les autres dans ton ordre (glisse-les, ou utilise les flèches).
+- **Plus d'options** : les pages du mode télé qui tournent, leur durée et la taille du texte pour un écran lointain ; les noms de bâtiments affichés dans ce navigateur.
 
 Si un encadré orange indique « Réseaux vus mais pas encore déclarés », le cockpit a croisé des équipements dans un réseau qui n'appartient à aucun bâtiment. Ajoute ce réseau avec l'étape suivante, ou ignore-le si ce n'est pas un bâtiment.
 
@@ -193,7 +195,7 @@ L'icône d'écran en bas de la barre de gauche ouvre `http://<IP>:8088/#/tv`. En
 | Alertes | La liste des problèmes, quand il y en a plus de trois |
 | Carte | La topologie en grand |
 
-Une page sans données (pas d'agent, pas de switch) n'apparaît pas. Les données se rechargent toutes les 20 secondes, et un bandeau rouge prévient si la télé perd le contact avec NetCockpit. Au clavier : **← →** pour changer de page, **Espace** pour figer, **Échap** pour sortir. Bouton **Plein écran** en bas à droite (il apparaît quand la souris bouge). Options dans l'adresse : `#/tv?every=30` pour 30 secondes par page, `#/tv?page=servers` pour n'afficher qu'une page.
+Une page sans données (pas d'agent, pas de switch) n'apparaît pas. Les données se rechargent toutes les 20 secondes, et un bandeau rouge prévient si la télé perd le contact avec NetCockpit. Au clavier : **← →** pour changer de page, **Espace** pour figer, **Échap** pour sortir. Bouton **Plein écran** en bas à droite (il apparaît quand la souris bouge). Les pages, leur durée et la taille du texte se règlent dans **Personnaliser**, « Plus d'options », sur le navigateur de la télé. Options dans l'adresse : `#/tv?every=30` pour 30 secondes par page, `#/tv?page=servers` pour n'afficher qu'une page.
 
 Pour que la télé (ou le mini-PC branché dessus) l'ouvre **sans mot de passe**, ajoute son adresse dans `.env`, puis `./setup.sh` :
 

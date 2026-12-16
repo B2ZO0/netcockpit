@@ -19,7 +19,7 @@
   function alertItem(a, withDesc, act = true) {
     return `<div class="aitem" ${a.node ? `data-node="${esc(a.node)}"` : ""} ${a.id ? `data-aid="${esc(a.id)}"` : ""}><span class="sev" style="background:${sevVar(a.severity)}"></span>
       <div><b>${App.alertText(a)}</b><div class="meta">${sevBadge(a.severity)}${a.node_name ? `<span>${esc(a.node_name)}${a.node_ip ? ` <span class="mono">${esc(a.node_ip)}</span>` : ""}</span>` : ""}
-      ${a.site ? `<span>${esc(a.site)}</span>` : ""}<span class="badge b-src">${esc(a.source)}</span></div>
+      ${a.site ? `<span>${esc(I18n.name(a.site))}</span>` : ""}<span class="badge b-src">${esc(a.source)}</span></div>
       ${withDesc && a.description ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(a.description)}</div>` : ""}</div>
       <div class="when">${a.since ? fmt.ago(a.since) : ""}<span class="when-act">${a.muted ? "" : ackHtml(a, act)}${muteBtn(a, act)}</span></div></div>`;
   }
@@ -94,6 +94,7 @@
   }, true);
   // écran ou carte sans rien à montrer : une icône, une phrase, et quoi faire
   const empty = (ic, txt, hint = "") => `<div class="empty">${icon(ic)}<b>${txt}</b>${hint ? `<span class="muted">${hint}</span>` : ""}</div>`;
+  const nothing = (ic, txt) => `<div class="nothing">${icon(ic)}<span>${txt}</span></div>`;       // la même chose dans une carte
   const calm = (txt) => `<div class="calm">${icon("check")}<b>${txt}</b></div>`;
 
   // ================================================================ VUE D'ENSEMBLE
@@ -200,15 +201,15 @@
       const cell = (v, w, c) => `<td style="width:21%">${bar(v, w, c)}<span class="muted" style="font-size:11px">${fmt.pct(v)}</span></td>`;
       const srvHtml = servers.length ? `<table class="t"><thead><tr><th>${t("col.server")}</th><th>CPU</th><th>RAM</th><th>${t("col.disk")}</th></tr></thead><tbody>${servers.map((x) =>
         `<tr class="row" data-node="${esc(x.id)}"><td><div class="namecell">${lamp(x.status)}<b>${esc(x.name)}</b></div></td>${cell(x.cpu, 75, 90)}${cell(x.mem, 85, 95)}${cell(x.disk, 80, 90)}</tr>`).join("")}</tbody></table>`
-        : `<div class="notice">${t("ov.noAgent")}</div>`;
+        : nothing("server", t("ov.noAgent"));
       const mutedLine = d.muted_count ? `<div class="muted-line">${icon("bellOff")}${t("mute.list", { n: d.muted_count })} <a href="#/alerts">${t("mute.see")}</a></div>` : "";
       const alerts = (d.alerts.length ? `<div class="alist">${d.alerts.slice(0, 7).map((a) => alertItem(a)).join("")}</div>` : calm(t("ov.noProblem"))) + mutedLine;
-      const upc = (d.upcoming || []).length ? `<div class="up-list">${d.upcoming.map(upItem).join("")}</div>` : `<div class="muted">${t("up.none")}</div>`;
-      const news = d.new_devices.length ? `<div class="alist">${d.new_devices.slice(0, 6).map((n) => `<div class="aitem" data-node="${esc(n.id)}"><span class="sev" style="background:var(--info)"></span><div><b>${esc(n.name)}</b><div class="meta"><span class="mono">${esc(n.ip)}</span><span>${esc(roleLabel(n))}</span><span>${esc(n.site || "")}</span></div></div><span></span></div>`).join("")}</div>`
-        : `<div class="muted">${t("ov.noNew")}</div>`;
+      const upc = (d.upcoming || []).length ? `<div class="up-list">${d.upcoming.map(upItem).join("")}</div>` : nothing("trend", t("up.none"));
+      const news = d.new_devices.length ? `<div class="alist">${d.new_devices.slice(0, 6).map((n) => `<div class="aitem" data-node="${esc(n.id)}"><span class="sev" style="background:var(--info)"></span><div><b>${esc(n.name)}</b><div class="meta"><span class="mono">${esc(n.ip)}</span><span>${esc(roleLabel(n))}</span><span>${esc(I18n.name(n.site || ""))}</span></div></div><span></span></div>`).join("")}</div>`
+        : nothing("check", t("ov.noNew"));
       const svc = d.services.length ? d.services.map((x) => `<div class="meter" style="grid-template-columns:1fr auto auto"><span>${lamp(x.up === 1 ? "up" : x.up === 0 ? "down" : "unknown")} ${esc(x.name)}</span>
         <span class="muted">${x.duration_ms != null ? x.duration_ms + " ms" : ""}</span><span class="${x.cert_days != null && x.cert_days < 15 ? "badge b-warning" : "muted"}">${x.cert_days != null ? t("ov.cert", { n: x.cert_days }) : ""}</span></div>`).join("")
-        : `<div class="muted">${t("ov.noWeb")}</div>`;
+        : nothing("globe", t("ov.noWeb"));
 
       // ce qui reste à déclarer : affiché tant que la config ne couvre pas ce que le cockpit voit
       const autoNets = d.features.auto_sites ? (d.sites[0] || {}).subnets || [] : [];
@@ -235,6 +236,7 @@
             ${light ? "" : `<div ${cardIn("web", "panel")}><h2>${t("ov.web")}</h2>${svc}</div>`}
           </div>
         </div>`;
+      if (typeof Look !== "undefined") Look.arrange(el);
       $$(".stack", el).forEach((st) => st.classList.toggle("off", ![...st.children].some((c) => !c.classList.contains("off"))));
       if (first && typeof Look !== "undefined") Look.enter(el);
       bindNodes(el);
@@ -270,9 +272,12 @@
     if (d.servers.some((x) => x.net_in != null) || (TV.sw && TV.sw.switches.length) || d.internet_series.length) p.push("network");
     if (d.alerts.length > 3) p.push("alerts");
     p.push("map");
+    const off = typeof Look !== "undefined" ? Look.get().tvOff : [];
     // le bâtiment en 3D, une fois que l'équipe a enregistré ses étages (vue Bâtiment) ; ou épinglé par #/tv?page=building
     if (TV.bld && TV.bld.floors.length && (TV.bld.saved || tvOpt().get("page") === "building")) p.push("building");
-    return p;
+    // pages retirées dans Personnaliser ; jamais toutes, et une page épinglée dans l'adresse se montre quand même
+    const keep = p.filter((x) => !off.includes(x) || x === tvOpt().get("page"));
+    return keep.length ? keep : ["overview"];
   };
   const tvBar = (v, warn, bad) => `<div class="tv-bar"><span style="width:${Math.max(0, Math.min(100, v || 0))}%;background:${v == null ? "var(--line2)" : v >= bad ? "var(--down)" : v >= warn ? "var(--warning)" : "var(--up)"}"></span></div>`;
 
@@ -280,12 +285,13 @@
   const tvList = (alerts, max) => `<div class="alist tv-alerts">${alerts.slice(0, max).map((a) => alertItem(a, false, false)).join("")}</div><div class="muted tv-more" data-total="${alerts.length}">${alerts.length > 1 ? t("tv.more", { n: alerts.length }) : ""}</div>`;
 
   function tvFit(root) {
+    const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tvz")) || 1;      // taille du texte : les mesures à l'écran en tiennent compte
     root.querySelectorAll(".tv-fit").forEach((box) => {
       const list = box.querySelector(".tv-alerts"), more = box.querySelector(".tv-more");
       if (!list || !more) return;
       const items = [...list.children], total = Number(more.dataset.total) || items.length;
       items.forEach((it) => { it.style.display = ""; });
-      const bottom = box.getBoundingClientRect().bottom - parseFloat(getComputedStyle(box).paddingBottom || 0) - more.offsetHeight - 8;
+      const bottom = box.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(box).paddingBottom || 0) + more.offsetHeight + 8) * z;
       let shown = items.length;
       while (shown > 1 && items[shown - 1].getBoundingClientRect().bottom > bottom) items[--shown].style.display = "none";
       more.textContent = total > shown ? t("tv.more", { n: total - shown }) : "";
@@ -412,7 +418,7 @@
       const o = tvOpt(), pin = o.get("page");
       if (pin && tvPages().includes(pin)) { TV.page = tvPages().indexOf(pin); TV.paused = true; }
       if (!TV.rot) {
-        const every = Math.max(10, Math.min(300, +o.get("every") || 20)) * 1000;
+        const every = Math.max(10, Math.min(300, +o.get("every") || (typeof Look !== "undefined" ? Look.get().tvEvery : 20))) * 1000;
         TV.rot = setInterval(() => { if (!TV.paused && !document.hidden) { TV.page = (TV.page + 1) % Math.max(1, tvPages().length); tvShow(); } }, every);
       }
       if (!TV.clock) TV.clock = setInterval(() => { const c = $("#tv-clock"); if (c) c.textContent = new Date().toLocaleTimeString(I18n.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" }); }, 5000);
@@ -443,7 +449,7 @@
     async render(el) {
       const d = await api("api/vmware");
       if (d.configured && !d.hosts.length && App.state.site) { el.innerHTML = `<div class="panel">${empty("layers", t("vm.noneHere", { s: esc(I18n.name(App.state.site)) }), t("flt.hint", { all: esc(App.allSites()) }))}</div>`; return; }
-      if (!d.configured) { el.innerHTML = `<div class="notice"><h3>${t("vm.notTitle")}</h3>${t("vm.notBody")}</div>`; return; }
+      if (!d.configured) { el.innerHTML = `<div class="panel">${empty("layers", t("vm.notTitle"), t("vm.notBody"))}</div>`; return; }
       const tot = d.hosts.reduce((a, h) => ({ vms: a.vms + h.vms.length, on: a.on + h.vms_on }), { vms: 0, on: 0 });
       $("#page-sub").textContent = t("vm.sub", { h: t("vm.hostsN", { n: d.hosts.length }), on: tot.on, n: tot.vms }) + (d.up ? "" : t("vm.unreach", { e: d.error }));
       const hosts = d.hosts.map((h) => {
@@ -469,7 +475,7 @@
       const alarms = d.alarms.length ? `<div class="alist">${d.alarms.map((a) => `<div class="aitem" style="cursor:default"><span class="sev" style="background:var(--${a.status === "red" ? "down" : "warning"})"></span><div><b>${esc(a.alarm)}</b><div class="meta"><span>${esc(a.entity)}</span>${a.acknowledged ? `<span>${t("vm.acked")}</span>` : ""}</div></div><span></span></div>`).join("")}</div>`
         : calm(t("vm.noAlarm"));
       el.innerHTML = `<div class="grid g-main"><div class="stack">${hosts}</div>
-        <div class="stack"><div class="panel"><h2>${t("vm.ds")}</h2>${ds || `<div class="muted">${t("vm.noDs")}</div>`}</div>
+        <div class="stack"><div class="panel"><h2>${t("vm.ds")}</h2>${ds || nothing("database", t("vm.noDs"))}</div>
         <div class="panel"><h2>${t("vm.alarms")}</h2>${alarms}</div></div></div>`;
       bindNodes(el);
     },
@@ -495,13 +501,13 @@
           <td class="muted">${esc(p.alias || "")}</td><td class="muted">${speed(p.speed_mbps)}</td>
           <td class="num muted">${p.in_bps != null ? `↓ ${fmt.bps(p.in_bps)} ↑ ${fmt.bps(p.out_bps)}` : ""}</td><td class="muted">${esc(p.via.join(", "))}</td></tr>`).join("");
         return `<div class="panel"><div class="sw-head"><div class="tile-ic" style="--c:var(--${esc(s.status || "unknown")})">${icon("switch")}</div>
-          <div style="flex:1"><h3 style="margin:0" class="click" data-node="${esc(s.id)}">${esc(s.name)}</h3><div class="muted" style="font-size:12.5px"><span class="mono">${esc(s.ip || t("sw.unknownIp"))}</span>${s.model ? ", " + esc(s.model) : ""}${s.site ? ", " + esc(s.site) : ""}</div></div>
+          <div style="flex:1"><h3 style="margin:0" class="click" data-node="${esc(s.id)}">${esc(s.name)}</h3><div class="muted" style="font-size:12.5px"><span class="mono">${esc(s.ip || t("sw.unknownIp"))}</span>${s.model ? ", " + esc(s.model) : ""}${s.site ? ", " + esc(I18n.name(s.site)) : ""}</div></div>
           <div style="text-align:right">${statusBadge(s.status)}<div class="muted" style="font-size:12px;margin-top:4px">${t("sw.connected", { n: s.connected })}, ${s.snmp ? "SNMP" : t("sw.seenBy", { s: esc(s.sources.join(", ")) })}</div></div></div>
           ${grid}${named ? `<div class="legend" style="margin-bottom:12px"><span><i class="sq" style="--c:var(--info)"></i>${t("sw.legDev")}</span><span><i class="sq" style="--c:var(--magenta)"></i>${t("sw.legUp")}</span><span><i class="sq" style="--c:var(--up)"></i>${t("sw.legActive")}</span><span><i class="sq" style="--c:var(--line2)"></i>${t("sw.legFree")}</span></div>` : ""}
           <div style="max-height:380px;overflow:auto"><table class="t"><thead><tr><th>${t("col.port")}</th><th>${t("col.plugged")}</th><th>${t("col.desc")}</th><th>${t("col.speed")}</th><th>${t("col.traffic")}</th><th>${t("col.source")}</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
       }).join("");
       const detected = d.detected.length ? `<div class="panel"><h2>${t("sw.detected")}</h2><table class="t"><tbody>${d.detected.map((n) =>
-        `<tr class="row" data-node="${esc(n.id)}"><td><div class="namecell">${lamp(n.status)}${roleIcon(n.role)}<b>${esc(n.name)}</b></div></td><td class="mono">${esc(n.ip || "")}</td><td class="muted">${esc(roleLabel(n))}</td><td class="muted">${esc(n.site || "")}</td></tr>`).join("")}</tbody></table></div>` : "";
+        `<tr class="row" data-node="${esc(n.id)}"><td><div class="namecell">${lamp(n.status)}${roleIcon(n.role)}<b>${esc(n.name)}</b></div></td><td class="mono">${esc(n.ip || "")}</td><td class="muted">${esc(roleLabel(n))}</td><td class="muted">${esc(I18n.name(n.site || ""))}</td></tr>`).join("")}</tbody></table></div>` : "";
       const errs = Object.entries(d.snmp.errors || {});
       const notice = !d.snmp.configured ? `<div class="notice"><h3>${t("sw.noticeTitle")}</h3>${t("sw.noticeBody")}
         ${errs.length ? `<div style="margin-top:8px;color:var(--warning)">${t("sw.snmpErr")}${errs.map(([k, v]) => esc(`${k} : ${v}`)).join(", ")}</div>` : ""}</div>` : "";
@@ -547,8 +553,9 @@
         $("#inv-t tbody").innerHTML = r.map((x) => `<tr class="row" data-node="${esc(x.id)}"><td>${statusBadge(x.status)}</td>
           <td><div class="namecell"><b>${esc(x.name)}</b>${x.new ? `<span class="badge b-info">${t("inv.newBadge")}</span>` : ""}${x.alerts ? `<span class="badge b-warning">${x.alerts}</span>` : ""}</div>${x.dns && x.dns !== x.name ? `<div class="muted" style="font-size:11.5px">${esc(x.dns)}</div>` : ""}</td>
           <td class="mono">${esc(x.ip || "")}</td><td class="mono muted">${esc(x.mac || "")}</td><td>${esc(x.vendor || "")}</td><td>${esc(x.type)}</td>
-          <td class="muted">${esc(x.os || "")}</td><td class="muted">${esc(x.site || "")}</td><td>${x.switch ? `${esc(x.switch)} <span class="muted mono">${esc(x.port || "")}</span>` : ""}</td>
+          <td class="muted">${esc(x.os || "")}</td><td class="muted">${esc(I18n.name(x.site || ""))}</td><td>${x.switch ? `${esc(x.switch)} <span class="muted mono">${esc(x.port || "")}</span>` : ""}</td>
           <td class="num">${x.latency_ms != null ? fmt.ms(x.latency_ms) : ""}</td><td class="muted">${x.last_seen ? fmt.ago(x.last_seen) : ""}</td></tr>`).join("");
+        if (!r.length) $("#inv-t tbody").innerHTML = `<tr><td colspan="11">${rows.length ? empty("search", t("inv.none"), t("inv.noneHint")) : empty("list", t("inv.noneYet"), t("inv.noneYetHint"))}</td></tr>`;
         bindNodes($("#inv-t"));
       }
       draw();
@@ -600,8 +607,8 @@
         <div class="panel"><h2>${t("svc.web")}</h2>${d.http.length ? `<table class="t"><thead><tr><th>${t("col.name")}</th><th>${t("col.status")}</th><th>${t("col.response")}</th><th>${t("col.code")}</th><th>${t("col.cert")}</th></tr></thead><tbody>${d.http.map((x) =>
           `<tr><td><b>${esc(x.name)}</b><div class="muted mono" style="font-size:11px">${esc(x.url)}</div></td><td>${st(x.up)}</td><td class="num">${x.duration_ms != null ? x.duration_ms + " ms" : "—"}</td><td>${x.code ?? "—"}</td>
            <td>${x.cert_days != null ? `<span class="badge ${x.cert_days < 15 ? "b-warning" : "b-up"}">${t("svc.days", { n: x.cert_days })}</span>` : "—"}</td></tr>`).join("")}</tbody></table>`
-          : `<div class="muted">${t("svc.noHttp")}</div>`}</div>
-        <div class="stack"><div class="panel"><h2>${t("svc.dns")}</h2><table class="t"><tbody>${d.dns.map((x) => `<tr><td><b>${esc(x.name)}</b> <span class="muted mono">${esc(x.ip)}</span></td><td>${st(x.up)}</td><td class="num">${x.duration_ms != null ? x.duration_ms + " ms" : "—"}</td></tr>`).join("") || `<tr><td class="muted">${t("svc.none")}</td></tr>`}</tbody></table></div>
+          : nothing("globe", t("svc.noHttp"))}</div>
+        <div class="stack"><div class="panel"><h2>${t("svc.dns")}</h2><table class="t"><tbody>${d.dns.map((x) => `<tr><td><b>${esc(x.name)}</b> <span class="muted mono">${esc(x.ip)}</span></td><td>${st(x.up)}</td><td class="num">${x.duration_ms != null ? x.duration_ms + " ms" : "—"}</td></tr>`).join("") || `<tr><td>${nothing("server", t("svc.none"))}</td></tr>`}</tbody></table></div>
         <div class="panel"><h2>${t("svc.inet")}</h2><table class="t"><tbody>${d.internet.map((x) => `<tr><td><b>${esc(x.name)}</b> <span class="muted mono">${esc(x.ip)}</span></td><td>${st(x.up)}</td><td class="num">${fmt.ms(x.latency_ms)}</td></tr>`).join("")}</tbody></table></div></div></div>`;
     },
   });
