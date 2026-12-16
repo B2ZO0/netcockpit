@@ -84,7 +84,12 @@ const I18n = (() => {
       "lk.theme": "Thème", "lk.th.night": "Sombre", "lk.th.day": "Clair", "lk.th.auto": "Auto", "lk.density": "Densité", "lk.lang": "Langue", "lk.d.comfy": "Aérée", "lk.d.compact": "Compacte",
       "lk.org": "Ton organisation", "lk.orgName": "Nom affiché en haut de l'écran", "lk.orgLogo": "Logo", "lk.logoPick": "Choisir un logo", "lk.logoDrop": "Retirer", "lk.logoBig": "Image trop lourde : 200 Ko maximum.",
       "lk.me": "Ton prénom", "lk.meSub": "Affiché à tes collègues quand tu cliques sur « Je m'en occupe ».",
-      "lk.cards": "Cartes de la vue d'ensemble", "lk.card.gauges": "Chiffres clés", "lk.card.sites": "Bâtiments et sites", "lk.reset": "Revenir aux réglages d'origine",
+      "lk.cards": "Cartes de la vue d'ensemble", "lk.cardsSub": "Décoche pour masquer. Glisse une carte, ou utilise les flèches, pour changer l'ordre.", "lk.up": "Monter {n}", "lk.down": "Descendre {n}", "lk.orderReset": "Ordre d'origine",
+      "lk.c.green": "Vert", "lk.c.orange": "Orange", "lk.c.red": "Bordeaux",
+      "lk.presets": "Réglages tout prêts", "lk.p.wall": "Écran mural", "lk.p.wallSub": "Sombre, gros texte, pages de 30 s", "lk.p.laptop": "Portable", "lk.p.laptopSub": "Compact, thème du système", "lk.p.classic": "Classique", "lk.p.classicSub": "L'apparence de la 1.2",
+      "lk.more": "Plus d'options", "lk.tv": "Mode télé", "lk.tvPages": "Pages qui tournent", "lk.tvEvery": "Durée d'une page", "lk.sec": "{n} s", "lk.tvScale": "Taille du texte", "lk.z.1": "Normale", "lk.z.115": "Grande", "lk.z.13": "Très grande",
+      "lk.names": "Noms affichés", "lk.namesSub": "Pour ce navigateur seulement. Le vrai nom se règle avec ./setup.sh --configure. Les étages se nomment dans la vue Bâtiment, « Modifier le plan », pour toute l'équipe.",
+      "inv.none": "Aucun équipement ne correspond", "inv.noneHint": "Efface le filtre, ou choisis un autre bâtiment.", "inv.noneYet": "Aucun équipement pour l'instant", "inv.noneYetHint": "Le premier scan prend 2 à 5 minutes.", "lk.card.gauges": "Chiffres clés", "lk.card.sites": "Bâtiments et sites", "lk.reset": "Revenir aux réglages d'origine",
       "rail.toDay": "Passer en thème jour", "rail.toNight": "Passer en thème nuit", "rail.toLang": "Switch to English", "rail.links": "Outils", "rail.logout": "Se déconnecter",
       "say.noAnswer": "{name} ne répond plus", "say.internet": "Accès Internet coupé",
       "su.full.t": "Ajouter métriques, historique et notifications", "su.full.s": "Installation légère : cockpit, scan et carte.",
@@ -316,7 +321,12 @@ const I18n = (() => {
       "lk.theme": "Theme", "lk.th.night": "Dark", "lk.th.day": "Light", "lk.th.auto": "Auto", "lk.density": "Density", "lk.lang": "Language", "lk.d.comfy": "Roomy", "lk.d.compact": "Compact",
       "lk.org": "Your organization", "lk.orgName": "Name shown at the top of the screen", "lk.orgLogo": "Logo", "lk.logoPick": "Choose a logo", "lk.logoDrop": "Remove", "lk.logoBig": "Image too heavy: 200 KB at most.",
       "lk.me": "Your first name", "lk.meSub": "Shown to your colleagues when you click \"I'm on it\".",
-      "lk.cards": "Overview cards", "lk.card.gauges": "Key figures", "lk.card.sites": "Buildings and sites", "lk.reset": "Back to the original settings",
+      "lk.cards": "Overview cards", "lk.cardsSub": "Untick to hide. Drag a card, or use the arrows, to change the order.", "lk.up": "Move {n} up", "lk.down": "Move {n} down", "lk.orderReset": "Original order",
+      "lk.c.green": "Green", "lk.c.orange": "Orange", "lk.c.red": "Burgundy",
+      "lk.presets": "Ready-made settings", "lk.p.wall": "Wall screen", "lk.p.wallSub": "Dark, large text, 30 s per page", "lk.p.laptop": "Laptop", "lk.p.laptopSub": "Compact, system theme", "lk.p.classic": "Classic", "lk.p.classicSub": "The 1.2 look",
+      "lk.more": "More options", "lk.tv": "TV mode", "lk.tvPages": "Pages that turn", "lk.tvEvery": "Time per page", "lk.sec": "{n} s", "lk.tvScale": "Text size", "lk.z.1": "Normal", "lk.z.115": "Large", "lk.z.13": "Very large",
+      "lk.names": "Names shown", "lk.namesSub": "In this browser only. The real name is set with ./setup.sh --configure. Floors are named in the Building view, \"Edit the plan\", for the whole team.",
+      "inv.none": "No device matches", "inv.noneHint": "Clear the filter, or pick another building.", "inv.noneYet": "No device yet", "inv.noneYetHint": "The first scan takes 2 to 5 minutes.", "lk.card.gauges": "Key figures", "lk.card.sites": "Buildings and sites", "lk.reset": "Back to the original settings",
       "rail.toDay": "Switch to day theme", "rail.toNight": "Switch to night theme", "rail.toLang": "Passer en français", "rail.links": "Tools", "rail.logout": "Sign out",
       "say.noAnswer": "{name} no longer answers", "say.internet": "Internet access down",
       "su.full.t": "Add metrics, history and notifications", "su.full.s": "Light install: cockpit, scan and map.",
@@ -488,7 +498,9 @@ const I18n = (() => {
   document.documentElement.lang = lang;
   // noms générés par le cockpit (« Opérateur (x) », « Passerelle x »…) : traduits à l'affichage
   const NAMES = [[/^Opérateur\b/, "ISP"], [/^Passerelle\b/, "Gateway"], [/^Routeur\b/, "Router"], [/^Autres réseaux$/, "Other networks"]];
-  const name = (s) => (lang === "fr" || !s ? s : NAMES.reduce((a, [re, en]) => a.replace(re, en), String(s)));
-  return { t, role, name, set, get lang() { return lang; }, get locale() { return lang === "fr" ? "fr-FR" : "en-GB"; }, langs: Object.keys(D) };
+  // noms de bâtiments choisis dans Personnaliser (ce navigateur seulement)
+  let alias = {};
+  const name = (s) => alias[s] || (lang === "fr" || !s ? s : NAMES.reduce((a, [re, en]) => a.replace(re, en), String(s)));
+  return { t, role, name, set, setAlias(a) { alias = Object.assign(Object.create(null), a); }, get lang() { return lang; }, get locale() { return lang === "fr" ? "fr-FR" : "en-GB"; }, langs: Object.keys(D) };
 })();
 const t = I18n.t;

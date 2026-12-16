@@ -325,7 +325,7 @@ const App = (() => {
     add("d.vendor", esc(n.vendor));
     add("d.type", esc(roleLabel(n)));
     add("d.os", esc(n.os));
-    add("d.site", esc(n.site)); add("d.subnet", esc(n.subnet));
+    add("d.site", esc(I18n.name(n.site))); add("d.subnet", esc(n.subnet));
     if (n.floor && typeof Building !== "undefined") {   // étages enregistrés par l'équipe (vue Bâtiment)
       const f = n.floor, use = f.use || (f.kind === "servers" ? t("bd.servers") : f.kind === "offices" ? t("bd.offices") : "");
       add("d.floor", `<a href="#/topology?view=building">${esc([Building.levelName(f), f.room || use].filter(Boolean).join(" · "))}</a>`);

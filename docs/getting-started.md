@@ -172,12 +172,14 @@ The map stays the default view of the Topology screen; the Building button switc
 
 The palette button in the left rail opens **Customize**. Everything is saved in your browser: each colleague keeps their own settings, nothing to set on the server.
 
+- **Ready-made settings**: *Wall screen* (dark, large text, 30 s per page), *Laptop* (compact) or *Classic*, in one click. They leave your name, logo and cards alone.
 - **Style**: *New* (depth, glow, the traffic moving on the map, the live NetCockpit mark) or *Classic* (the 1.2 look, exactly as it was).
 - **Visual effects**: off = no motion, no glow. Off by themselves when the computer asks for less motion. A second switch turns them off on the TV screen only, for a wall screen on a small PC.
-- **Accent color** (violet, blue, teal, rose, graphite), **theme** (dark, light, automatic) and **density** (roomy or compact).
+- **Accent color** (violet, blue, teal, green, orange, burgundy, rose, graphite; with orange and burgundy, "all good" stays green so that it never looks like a problem), **theme** (dark, light, automatic) and **density** (roomy or compact).
 - **Your organization**: a name and a logo (200 KB at most) at the top of the screen.
 - **Your first name**, for "I'm on it".
-- **Overview cards**: hide the ones you do not use.
+- **Overview cards**: hide the ones you do not use, and put the others in your order (drag them, or use the arrows).
+- **More options**: the TV pages that turn, the time each one stays and the size of the text for a far screen; the building names shown in this browser.
 
 If an orange box says "Networks seen but not declared yet", the cockpit met devices in a network that belongs to no building. Add it with the next step, or ignore it if it is not a building.
 
@@ -193,7 +195,7 @@ The screen icon at the bottom of the left rail opens `http://<IP>:8088/#/tv`. At
 | Alerts | The list of problems, when there are more than three |
 | Map | The topology, large |
 
-A page with no data (no agent, no switch) does not appear. Data reloads every 20 seconds, and a red banner shows if the TV loses contact with NetCockpit. Keyboard: **← →** to change page, **Space** to pause, **Esc** to leave. **Full screen** button at the bottom right (it shows when the mouse moves). Options in the address: `#/tv?every=30` for 30 seconds per page, `#/tv?page=servers` to show only one page.
+A page with no data (no agent, no switch) does not appear. Data reloads every 20 seconds, and a red banner shows if the TV loses contact with NetCockpit. Keyboard: **← →** to change page, **Space** to pause, **Esc** to leave. **Full screen** button at the bottom right (it shows when the mouse moves). The pages, their time and the text size are set in **Customize**, "More options", on the TV's own browser. Options in the address: `#/tv?every=30` for 30 seconds per page, `#/tv?page=servers` to show only one page.
 
 So that the TV (or the mini PC plugged into it) opens it **without a password**, add its address to `.env`, then run `./setup.sh`:
 

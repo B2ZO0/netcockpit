@@ -8,6 +8,6 @@
     root.dataset.style = look.style === "classic" ? "classic" : "new";
     root.dataset.fx = look.fx === false ? "off" : "on";
     root.dataset.tvfx = look.tvfx === false ? "off" : "on";
-    root.dataset.accent = /^(violet|blue|teal|rose|graphite)$/.test(look.accent || "") ? look.accent : "violet";
+    root.dataset.accent = /^(violet|blue|teal|green|orange|red|rose|graphite)$/.test(look.accent || "") ? look.accent : "violet";
     root.dataset.density = look.density === "compact" ? "compact" : "comfy";
   })();
