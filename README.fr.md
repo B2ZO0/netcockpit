@@ -124,7 +124,7 @@ flowchart LR
 | Traceroute | Passerelle → routeurs → opérateur → Internet | Rien |
 | vCenter / ESXi | Hôtes, VM, datastores, alarmes, **switch et port de chaque carte réseau des hôtes** | Un compte en lecture seule |
 | Agents | Ressources, logs, switch et port des serveurs Linux physiques | Une commande par serveur |
-| SNMP | Topologie complète port par port, trafic, erreurs | Une communauté en lecture seule, réglée sur tes switchs (ou demandée à qui les gère) |
+| SNMP | Topologie complète port par port, trafic, erreurs | Une communauté ou un compte SNMPv3 en lecture seule, réglé sur tes switchs (ou demandé à qui les gère) |
 
 ## 🚀 Installation
 
@@ -180,7 +180,7 @@ Ton `.env` et ton `config/cockpit.yml` ne sont **jamais versionnés ni écrasés
 
 Si tu gères toi-même tes switchs et ton firewall, voici les réglages à activer. Si c'est un prestataire, voici quoi lui demander :
 
-1. Un accès **SNMP v2c en lecture seule** sur les switchs, le firewall et les routeurs, depuis l'IP de la supervision : carte complète port par port, trafic et erreurs.
+1. Un accès **SNMP en lecture seule** (v2c ou v3) sur les switchs, le firewall et les routeurs, depuis l'IP de la supervision : carte complète port par port, trafic et erreurs.
 2. L'**envoi des logs syslog** vers la supervision, sur le port 514.
 3. **LLDP ou CDP activé** sur les ports des serveurs.
 4. Son **accord pour le scan interne** (ping et quelques ports toutes les 30 minutes), pour ne pas déclencher son IDS.
@@ -210,7 +210,7 @@ Ce que NetCockpit a vraiment rencontré. **En service** : utilisé par le mainte
 | Agents Linux | En service |
 | Debian 12, Ubuntu 24.04 pour la machine de supervision | Installé de zéro sur les deux à chaque changement (CI) |
 | Proxmox VE 7, 8, 9 | Simulé |
-| Switchs en SNMP (LLDP, CDP, tables MAC) | Simulé |
+| Switchs en SNMP v2c et v3 : Cisco IOS, IOS XE et CBS, HPE Aruba CX, 2530 et 2930, Netgear, TP-Link, MikroTik, Juniper EX, D-Link | Simulé, d'après la documentation des constructeurs |
 | Pare-feu, NAS, imprimantes, caméras, onduleurs | Marque reconnue ; rien de spécifique n'est lu |
 | Raspberry Pi, autres machines arm64 | Pas essayé (une image existe) |
 
@@ -232,7 +232,7 @@ Pour signaler une faille : [SECURITY.md](SECURITY.md).
 - [x] Proxmox VE (nœuds, VM, LXC, stockages, expérimental) et mise à jour en une commande
 - [ ] Des connecteurs à activer un par un (pare-feu, NAS, plus de switchs)
 - [ ] La configuration depuis le navigateur, avec un guide
-- [ ] Hyper-V, SNMPv3, plusieurs vCenter / ESXi
+- [ ] Hyper-V, plusieurs vCenter / ESXi
 
 Le plan complet, version par version, est dans [ROADMAP.md](ROADMAP.md).
 

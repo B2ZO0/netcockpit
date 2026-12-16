@@ -155,6 +155,27 @@ def metrics_key(env):
     return key
 
 
+def snmp_v3(env):
+    """Compte « v3 » de snmp-exporter, avec les mêmes réglages que le cockpit (cockpit/app/snmp.py, v3_account)."""
+    if not env.get("SNMP_V3_USER", "").strip():
+        return {}
+    clean = lambda v, d: re.sub(r"[^A-Z0-9]", "", (v or d).upper())
+    auth, priv = clean(env.get("SNMP_V3_AUTH_PROTOCOL"), "SHA"), clean(env.get("SNMP_V3_PRIV_PROTOCOL"), "AES")
+    auth, priv = {"SHA1": "SHA"}.get(auth, auth), {"AES128": "AES"}.get(priv, priv)
+    a, x = env.get("SNMP_V3_AUTH_PASSWORD", ""), env.get("SNMP_V3_PRIV_PASSWORD", "")
+    if auth not in ("MD5", "SHA", "SHA224", "SHA256", "SHA384", "SHA512") or priv not in ("DES", "AES", "AES192", "AES256", "AES192C", "AES256C") \
+            or (a and len(a) < 8) or (x and (len(x) < 8 or not a)):
+        print("! SNMPv3 ignoré : protocole inconnu, ou mot de passe de moins de 8 caractères (SNMP_V3_* dans .env). / "
+              "SNMPv3 ignored: unknown protocol, or a password under 8 characters (SNMP_V3_* in .env).", file=sys.stderr)
+        return {}
+    out = {"version": 3, "username": env["SNMP_V3_USER"].strip(), "security_level": "authPriv" if a and x else "authNoPriv" if a else "noAuthNoPriv"}
+    if a:
+        out.update(auth_protocol=auth, password=a)
+        if x:
+            out.update(priv_protocol=priv, priv_password=x)
+    return {"v3": out}
+
+
 def _write(path, text):
     path.write_text(text, encoding="utf-8")
     path.chmod(0o644)
@@ -173,7 +194,7 @@ def render(root):
     _write(secrets / "alertmanager.yml", "# Généré par scripts/render_config.py à partir du .env : ne pas modifier à la main\n"
            + json.dumps(config, indent=2, ensure_ascii=False) + "\n")
     print(f"Alertmanager configuré. Canaux : {', '.join(channels) if channels else 'aucun (renseigne le .env)'}")
-    auth = {"auths": {"site": {"version": 2, "community": env.get("SNMP_COMMUNITY") or "public"}}}
+    auth = {"auths": {"site": {"version": 2, "community": env.get("SNMP_COMMUNITY") or "public"}, **snmp_v3(env)}}
     _write(secrets / "snmp-auth.yml", "# Généré par scripts/render_config.py (SNMP_COMMUNITY du .env)\n" + json.dumps(auth, indent=2) + "\n")
     gateway, mode = agent_gateway(env)
     _write(secrets / "agent-gateway.conf", gateway)

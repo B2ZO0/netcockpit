@@ -6,6 +6,8 @@ from pathlib import Path
 
 import yaml
 
+import snmp as snmp_client
+
 log = logging.getLogger("cockpit.config")
 
 ENV = os.environ.get
@@ -107,6 +109,7 @@ def load():
 
     snmp = cfg.get("snmp") or {}
     snmp["community"] = str(snmp.get("community") or SNMP_COMMUNITY_ENV or "")
+    snmp["v3"] = snmp_client.v3_account(ENV)        # SNMP_V3_* du .env ; essayé avant la communauté
     snmp["devices"] = [str(x) for x in _list(snmp.get("devices"))]
     snmp.setdefault("try_discovered", False)
 

@@ -91,7 +91,7 @@ Gateway / firewall address [192.168.10.254]:
 VMware: vCenter or ESXi address (IP or name, Enter to skip): 192.168.10.5
 Read-only user: monitoring
 Password of that user (nothing is shown):
-Switches and firewall: read-only SNMP community (Enter to skip):
+Switches and firewall: read-only SNMP community, or v3 (Enter to skip):
 Telegram notifications: bot token (Enter to skip):
 Install Zabbix (native VMware, SNMP discovery, ~0.5 GB RAM)? y/n [y]:
 ```
@@ -346,11 +346,22 @@ The time is in the `TZ` time zone of `.env`. If the cockpit was stopped at that 
 
 Out of the box, the cockpit recognises switches seen by ESXi hosts (CDP/LLDP) and by Linux servers running the agent. For the **full port-by-port map** (what is plugged where, traffic, errors), it needs **read-only SNMP**:
 
-- **Switches managed by a provider**: ask for a read-only SNMP v2c community, allowed from the monitoring host's IP.
+- **Switches managed by a provider**: ask for a read-only SNMP v2c community or SNMPv3 account, allowed from the monitoring host's IP.
 - **Ubiquiti UniFi**: in *UniFi Network → Settings → CyberSecure → Traffic Logging*, enable **SNMP** v1/v2c and set a community (change `public`). **USW Flex and Ultra switches do not support SNMP** ([Ubiquiti documentation](https://help.ui.com/hc/en-us/articles/33502980942615-SNMP-Monitoring-in-UniFi-Network)). UniFi switches also announce their neighbours over LLDP, which the cockpit reads through the ESXi hosts. Without a UniFi gateway on the site, the page says so and the setting may not reach the switches: check with `snmpget -v2c -c 'community' switch-IP 1.3.6.1.2.1.1.5.0` (package `snmp`) before giving it to the assistant.
 - **Cisco**: `snmp-server community <community> RO` (ideally with an ACL limited to the monitoring host's IP).
+- **SNMPv3** (a name and passwords instead of a shared word, nothing readable on the network; often required with Cisco or Aruba): create a read-only account on the switches, then answer `v3` to the SNMP question of the assistant. It asks for the name, the authentication (SHA, SHA256…) and encryption (AES, AES256…) and their passwords, which stay in `.env`. On a Cisco Catalyst:
 
-Then `./setup.sh --configure`: answer the SNMP question with the community, then the switch and firewall IPs. The **Switches** screen shows every port within 5 minutes.
+  ```
+  snmp-server group NETCOCKPIT v3 priv
+  snmp-server group NETCOCKPIT v3 priv context vlan- match prefix
+  snmp-server user netcockpit NETCOCKPIT v3 auth sha <password> priv aes 128 <password>
+  ```
+
+  The second line lets NetCockpit read the MAC table of each VLAN; without it, the ports show but not what is plugged into them. With AES 192 or 256 on Cisco, choose `AES192C` or `AES256C`. If both a v3 account and a community are set, each device is asked with the v3 account first. Zabbix only uses the community.
+
+Then `./setup.sh --configure`: answer the SNMP question with the community (or `v3`), then the switch and firewall IPs. The **Switches** screen shows every port within 5 minutes.
+
+Cisco (IOS, IOS XE, CBS), HPE Aruba (CX, 2530, 2930), Netgear, TP-Link, MikroTik, Juniper EX and D-Link switches are recognised by brand and model, each with its own way of numbering ports. This is tested against simulated answers written from the makers' documentation, not on the hardware yet: if a port, a neighbour or a model is wrong on yours, [say so](https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml).
 
 ## 11. Upgrade without losing anything
 

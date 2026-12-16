@@ -59,7 +59,7 @@ In the cockpit, the **Setup** screen (the flag in the left rail) always tells yo
 - **Everything works without access**: scan, names, VMware, agents, alerts.
 - **Switches** are recognised through the ESXi hosts (CDP/LLDP of their NICs) and through Linux servers running the agent.
 - **To ask your provider** to go further:
-  1. a **read-only SNMP v2c community** from the monitoring host's IP: full port-by-port map, traffic, errors;
+  1. a **read-only SNMP v2c community or SNMPv3 account** from the monitoring host's IP: full port-by-port map, traffic, errors;
   2. **syslog forwarding** to the monitoring host (port 514);
   3. **LLDP or CDP enabled** on server-facing ports;
   4. their **agreement for the scan** (ping and a few ports every 30 minutes).
@@ -98,11 +98,11 @@ In the cockpit, the **Setup** screen (the flag in the left rail) always tells yo
 | Hardware | How to enable read-only SNMP |
 |---|---|
 | Ubiquiti UniFi | *UniFi Network → Settings → CyberSecure → Traffic Logging*: enable SNMP v1/v2c, change the `public` community. USW Flex and Ultra do not support SNMP. Without a UniFi gateway on the site, the page says so and the setting may not reach the switches: check with `snmpget -v2c -c 'community' switch-IP 1.3.6.1.2.1.1.5.0` (package `snmp`) before giving it to the assistant. |
-| Cisco (IOS) | `snmp-server community <community> RO <ACL>`, with an ACL limited to the monitoring host's IP. |
-| HPE Aruba, Netgear, D-Link, TP-Link… | *SNMP* menu of the web interface: create a read-only v2c community. |
-| Managed by a provider | Ask for a read-only v2c community from the monitoring host's IP. |
+| Cisco (IOS) | `snmp-server community <community> RO <ACL>`, with an ACL limited to the monitoring host's IP. SNMPv3: the three lines of the [guide](getting-started.md#10-see-switch-ports-snmp-ubiquiti-unifi). |
+| HPE Aruba, Netgear, D-Link, TP-Link… | *SNMP* menu of the web interface: create a read-only v2c community or v3 user. |
+| Managed by a provider | Ask for a read-only v2c community or v3 account from the monitoring host's IP. |
 
-Then run the assistant again: enter the community, then the switch and firewall IPs. Without SNMP, switches stay visible through ESXi hosts (CDP/LLDP) and the Linux agent (lldpd).
+Then run the assistant again: enter the community (or `v3`), then the switch and firewall IPs. Without SNMP, switches stay visible through ESXi hosts (CDP/LLDP) and the Linux agent (lldpd).
 
 ## Changing addressing
 

@@ -322,6 +322,7 @@ const App = (() => {
     add("d.netbios", esc(n.netbios));
     add("d.mac", n.mac ? `<span class="mono">${esc(n.mac)}</span>` : null);
     add("d.brand", esc(n.brand));
+    add("d.model", esc(n.details && n.details["référence"]));
     add("d.vendor", esc(n.vendor));
     add("d.type", esc(roleLabel(n)));
     add("d.os", esc(n.os));

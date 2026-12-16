@@ -59,7 +59,7 @@ Dans le cockpit, l'écran **Mise en route** (le drapeau dans la barre de gauche)
 - **Tout fonctionne sans accès** : scan, noms, VMware, agents, alertes.
 - **Les switchs** sont reconnus via les ESXi (CDP/LLDP des cartes réseau) et via les serveurs Linux équipés de l'agent.
 - **À demander au prestataire** pour aller plus loin :
-  1. une communauté **SNMP v2c en lecture seule** depuis l'IP de la supervision : carte complète port par port, trafic, erreurs ;
+  1. une communauté **SNMP v2c ou un compte SNMPv3 en lecture seule** depuis l'IP de la supervision : carte complète port par port, trafic, erreurs ;
   2. l'envoi des **logs syslog** vers la supervision (port 514) ;
   3. **LLDP ou CDP actif** sur les ports des serveurs ;
   4. son **accord pour le scan** (ping et quelques ports toutes les 30 minutes).
@@ -98,11 +98,11 @@ Dans le cockpit, l'écran **Mise en route** (le drapeau dans la barre de gauche)
 | Matériel | Comment activer le SNMP en lecture seule |
 |---|---|
 | Ubiquiti UniFi | *UniFi Network → Settings → CyberSecure → Traffic Logging* : active SNMP v1/v2c, change la communauté `public`. Les USW Flex et Ultra ne gèrent pas le SNMP. Sans passerelle UniFi sur le site, la page l'indique et le réglage peut ne pas arriver aux switchs : vérifie avec `snmpget -v2c -c 'communauté' IP-du-switch 1.3.6.1.2.1.1.5.0` (paquet `snmp`) avant de le donner à l'assistant. |
-| Cisco (IOS) | `snmp-server community <communauté> RO <ACL>`, avec une ACL limitée à l'IP de la supervision. |
-| HPE Aruba, Netgear, D-Link, TP-Link… | Menu *SNMP* de l'interface web : crée une communauté v2c en lecture seule. |
-| Géré par un prestataire | Demande-lui une communauté v2c en lecture seule depuis l'IP de la supervision. |
+| Cisco (IOS) | `snmp-server community <communauté> RO <ACL>`, avec une ACL limitée à l'IP de la supervision. SNMPv3 : les trois lignes du [guide](demarrage.md#10-voir-les-ports-des-switchs-snmp-ubiquiti-unifi). |
+| HPE Aruba, Netgear, D-Link, TP-Link… | Menu *SNMP* de l'interface web : crée une communauté v2c ou un utilisateur v3 en lecture seule. |
+| Géré par un prestataire | Demande-lui une communauté v2c ou un compte v3 en lecture seule depuis l'IP de la supervision. |
 
-Puis relance l'assistant : donne la communauté, puis les IP des switchs et du firewall. Sans SNMP, les switchs restent visibles via les ESXi (CDP/LLDP) et l'agent Linux (lldpd).
+Puis relance l'assistant : donne la communauté (ou `v3`), puis les IP des switchs et du firewall. Sans SNMP, les switchs restent visibles via les ESXi (CDP/LLDP) et l'agent Linux (lldpd).
 
 ## Changement d'adressage
 

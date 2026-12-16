@@ -187,7 +187,7 @@ def features():
             "proxmox": None if not PVE else {"up": PVE.state["up"], "error": PVE.state["error"]},
             "virt": bool(VC or PVE), "virt_detected": detected_hypervisors(),
             "zabbix": None if not ZBX else {"up": ZBX.state["up"], "error": ZBX.state["error"], "url": C.ZABBIX_PUBLIC_URL},
-            "snmp": bool(CFG["snmp"]["community"]), "ai": ai.info(), "grafana_url": C.GRAFANA_URL,
+            "snmp": bool(S.accounts(CFG)), "ai": ai.info(), "grafana_url": C.GRAFANA_URL,
             "alertmanager_url": C.ALERTMANAGER_PUBLIC_URL,
             "sites": [s["name"] for s in CFG["sites"]], "site_word": CFG.get("site_word"),
             "auto_sites": any(s.get("auto") for s in CFG["sites"]), "last_scan": SCAN.get("last_scan"),
@@ -327,7 +327,7 @@ def setup_status():
         "notifications": SRC.alertmanager_channels(),
         "briefing": BRIEF.status(),
         "zabbix": {"enabled": bool(ZBX), "up": bool(ZBX and ZBX.state["up"]), "error": ZBX and ZBX.state["error"]},
-        "snmp": {"configured": bool(CFG["snmp"]["community"]), "devices": len(CFG["snmp"]["devices"]),
+        "snmp": {"configured": bool(S.accounts(CFG)), "devices": len(CFG["snmp"]["devices"]),
                  "errors": len(SNMP_STATE.get("errors") or {}) if isinstance(SNMP_STATE, dict) else 0,
                  "waiting": (SNMP_STATE.get("waiting") or [])[:8]},
         "http_checks": len(CFG["http_checks"]),
@@ -596,7 +596,8 @@ def write_targets():
                                                            "role": "internet", "critical": "true", "alert": "false"}})
     http = [{"targets": [h["url"]], "labels": {"name": h.get("name") or h["url"]}} for h in CFG["http_checks"] if h.get("url")]
     dns = [{"targets": [str(d["ip"])], "labels": {"name": d.get("name") or str(d["ip"])}} for d in CFG["dns_checks"] if d.get("ip")]
-    snmp_t = [{"targets": [d["ip"]], "labels": {"name": d["name"]}} for d in SNMP_STATE["devices"]]
+    snmp_t = [{"targets": [d["ip"]], "labels": dict({"name": d["name"]}, **({"__param_auth": "v3"} if d.get("version") == 3 else {}))}
+              for d in SNMP_STATE["devices"]]
     for name, data in (("icmp", icmp), ("tcp", tcp), ("http", http), ("dns", dns), ("snmp", snmp_t)):
         write_json_atomic(C.TARGETS_DIR / f"{name}.json", data)
     log.info("cibles : %d ping, %d TCP, %d HTTP, %d DNS, %d SNMP", len(icmp), len(tcp), len(http), len(dns), len(snmp_t))
@@ -750,8 +751,8 @@ def snmp_neighbors(d):
 
 
 def poll_snmp():
-    comm = CFG["snmp"]["community"]
-    if not comm:
+    creds = S.accounts(CFG)
+    if not creds:
         return
     targets = snmp_expected()
     seen = [ip for ip, d in list(SCAN["devices"].items()) if scanner.classify(d) in NETWORK_ROLES]
@@ -763,7 +764,14 @@ def poll_snmp():
         if len(devices) + len(errors) >= SNMP_MAX:
             break
         try:
-            d = S.poll_device(ip, comm)
+            # le compte qui a répondu la dernière fois d'abord : la communauté ne repart pas vers un équipement passé en v3
+            last = SNMP_STATE.setdefault("version", {}).get(ip)
+            d = None
+            for c in sorted(creds, key=lambda c: (3 if isinstance(c, S.V3) else 2) != last) if last else creds:
+                d = S.poll_device(ip, c)
+                if d:
+                    SNMP_STATE["version"][ip] = d.get("version", 2)
+                    break
             if d:
                 devices.append(d)
                 if CFG["snmp"].get("try_discovered"):
@@ -897,7 +905,7 @@ def metrics_text():
         for p in ZBX.state["problems"]:
             out.append(_line("cockpit_zabbix_problem", {"host": p["host"], "problem": p["problem"], "severity": p["severity"],
                                                        "priority": p["priority"]}, 1))
-    if CFG["snmp"]["community"]:
+    if S.accounts(CFG):
         out.append(_line("cockpit_snmp_devices", {}, len(SNMP_STATE["devices"])))
     return "\n".join(out) + "\n"
 
@@ -1058,7 +1066,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/switches":
                 mdl, _ = current()
                 v = M.switches_view(mdl, traffic(), site)
-                v["snmp"] = {"configured": bool(CFG["snmp"]["community"]), "errors": SNMP_STATE["errors"], "waiting": SNMP_STATE.get("waiting") or []}
+                v["snmp"] = {"configured": bool(S.accounts(CFG)), "errors": SNMP_STATE["errors"], "waiting": SNMP_STATE.get("waiting") or []}
                 return self._send(200, v)
             if p == "/api/alerts":
                 mdl, live = current()
@@ -1230,7 +1238,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     log.info("cockpit démarré sur le port %d · sites : %s · vCenter : %s · Zabbix : %s · SNMP : %s · IA : %s",
              C.PORT, ", ".join(s["name"] for s in CFG["sites"]) or "auto", " + ".join(n for n, x in (("vCenter", VC), ("Proxmox", PVE)) if x) or "non",
-             "oui" if ZBX else "non", "oui" if CFG["snmp"]["community"] else "non", (ai.info() or {}).get("provider", "non"))
+             "oui" if ZBX else "non", "oui" if S.accounts(CFG) else "non", (ai.info() or {}).get("provider", "non"))
     if auth.misconfigured():
         log.error("connexion activée mais COCKPIT_PASSWORD est vide : l'interface reste fermée. Lance ./setup.sh")
     elif not auth.active():

@@ -129,6 +129,12 @@ jobs:
           pip install pyyaml requests
           python3 tests/silence_check.py
 
+      - name: Common switches over the network, SNMP v2c and v3 (simulated), read by snmpwalk and by the SNMP exporter
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq snmp
+          pip install pyyaml snmpsim cryptography
+          SNMP_EXPORTER_IMAGE=$(docker compose config --images | grep snmp-exporter) python3 tests/snmp_check.py
+
       - name: Prometheus and Grafana read the cockpit with its key; other containers of the host cannot
         run: |
           pip install pyyaml requests

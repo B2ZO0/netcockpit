@@ -7,6 +7,9 @@ import re
 import subprocess
 import tempfile
 import threading
+from typing import NamedTuple
+
+import brands
 
 log = logging.getLogger("cockpit.snmp")
 
@@ -14,6 +17,11 @@ OID = {
     "sysName": ".1.3.6.1.2.1.1.5.0",
     "sysDescr": ".1.3.6.1.2.1.1.1.0",
     "sysObjectID": ".1.3.6.1.2.1.1.2.0",
+    "ifDescr": ".1.3.6.1.2.1.2.2.1.2",
+    "ifType": ".1.3.6.1.2.1.2.2.1.3",
+    "entClass": ".1.3.6.1.2.1.47.1.1.1.1.5",
+    "entModel": ".1.3.6.1.2.1.47.1.1.1.1.13",
+    "vtpVlanState": ".1.3.6.1.4.1.9.9.46.1.3.1.1.2.1",
     "ifName": ".1.3.6.1.2.1.31.1.1.1.1",
     "ifAlias": ".1.3.6.1.2.1.31.1.1.1.18",
     "ifHighSpeed": ".1.3.6.1.2.1.31.1.1.1.15",
@@ -46,13 +54,69 @@ _confs = {}
 _confs_lock = threading.Lock()
 
 
-def conf_text(community):
-    """snmp.conf lu par snmpwalk. None si la valeur contient un retour à la ligne ou un caractère de contrôle : elle
-    pourrait ajouter une autre directive au fichier."""
-    if not community or re.search(r"[\x00-\x1f\x7f]", community):
+AUTH = {"MD5": "MD5", "SHA": "SHA", "SHA1": "SHA", "SHA224": "SHA-224", "SHA256": "SHA-256", "SHA384": "SHA-384", "SHA512": "SHA-512"}
+# « C » : la variante de Cisco pour allonger la clé ; la même longueur ne suffit pas pour se comprendre
+PRIV = {"DES": "DES", "AES": "AES", "AES128": "AES", "AES192": "AES-192", "AES256": "AES-256", "AES192C": "AES-192-C", "AES256C": "AES-256-C"}
+
+
+class V3(NamedTuple):
+    """Compte SNMPv3 en lecture seule. Sans mot de passe de chiffrement : authentifié mais lisible ; sans aucun : nom seul."""
+    user: str
+    auth: str = "SHA"
+    auth_pass: str = ""
+    priv: str = "AES"
+    priv_pass: str = ""
+    context: str = ""
+
+    def level(self):
+        return "authPriv" if self.auth_pass and self.priv_pass else "authNoPriv" if self.auth_pass else "noAuthNoPriv"
+
+
+def protocol(table, value, default):
+    """« sha-256 », « SHA256 » -> « SHA-256 » ; None si ce n'est pas un protocole connu."""
+    k = re.sub(r"[^A-Z0-9]", "", str(value or default).upper())
+    return table.get(k)
+
+
+def v3_account(env):
+    """Compte SNMPv3 du .env (SNMP_V3_*), ou None. Un réglage inutilisable est dit dans le journal, sans le mot de passe."""
+    user = (env("SNMP_V3_USER", "") or "").strip()
+    if not user:
         return None
-    quoted = community.replace("\\", "\\\\").replace('"', '\\"')
-    return f'defVersion 2c\ndefCommunity "{quoted}"\n'
+    auth, priv = protocol(AUTH, env("SNMP_V3_AUTH_PROTOCOL"), "SHA"), protocol(PRIV, env("SNMP_V3_PRIV_PROTOCOL"), "AES")
+    a, x = env("SNMP_V3_AUTH_PASSWORD", "") or "", env("SNMP_V3_PRIV_PASSWORD", "") or ""
+    why = "protocole d'authentification inconnu (MD5, SHA, SHA224, SHA256, SHA384, SHA512)" if not auth else \
+        "protocole de chiffrement inconnu (DES, AES, AES192, AES256, AES192C, AES256C)" if not priv else \
+        "un mot de passe SNMPv3 fait au moins 8 caractères" if (a and len(a) < 8) or (x and len(x) < 8) else \
+        "le chiffrement demande aussi un mot de passe d'authentification" if x and not a else None
+    if why:
+        log.error("SNMPv3 ignoré : %s", why)
+        return None
+    return V3(user, auth, a, priv, x)
+
+
+def accounts(cfg):
+    """Comptes à essayer, dans l'ordre : SNMPv3 s'il est réglé, puis la communauté v2c."""
+    return [c for c in (cfg["snmp"].get("v3"), cfg["snmp"].get("community")) if c]
+
+
+def conf_text(cred):
+    """snmp.conf lu par snmpwalk. None si une valeur contient un retour à la ligne ou un caractère de contrôle : elle pourrait
+    ajouter une autre directive au fichier."""
+    values = [cred.user, cred.auth_pass, cred.priv_pass, cred.context] if isinstance(cred, V3) else [cred]
+    if not values[0] or any(re.search(r"[\x00-\x1f\x7f]", v) for v in values):
+        return None
+    q = lambda v: '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    if not isinstance(cred, V3):
+        return f"defVersion 2c\ndefCommunity {q(cred)}\n"
+    out = ["defVersion 3", f"defSecurityName {q(cred.user)}", f"defSecurityLevel {cred.level()}"]
+    if cred.auth_pass:
+        out += [f"defAuthType {cred.auth}", f"defAuthPassphrase {q(cred.auth_pass)}"]
+        if cred.priv_pass:
+            out += [f"defPrivType {cred.priv}", f"defPrivPassphrase {q(cred.priv_pass)}"]
+    if cred.context:
+        out.append(f"defContext {q(cred.context)}")
+    return "\n".join(out) + "\n"
 
 
 def conf_dir(community):
@@ -65,7 +129,7 @@ def conf_dir(community):
             return d
         text = conf_text(community)
         if text is None:
-            log.warning("communauté SNMP refusée : elle contient un caractère de contrôle")
+            log.warning("compte SNMP refusé : il contient un caractère de contrôle")
             return None
         d = tempfile.mkdtemp(prefix="nc-snmp-")           # créé en 700
         fd = os.open(os.path.join(d, "snmp.conf"), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -75,14 +139,16 @@ def conf_dir(community):
         return d
 
 
-def walk(ip, community, oid, timeout=60, tool="snmpwalk"):
-    """snmpwalk -> {suffixe_index: valeur}."""
+def walk(ip, community, oid, timeout=60, tool="snmpwalk", octets=False):
+    """snmpwalk -> {suffixe_index: valeur}. octets : les chaînes en hexadécimal (« 41 42 »), pour une adresse MAC ou IP que
+    snmpwalk afficherait sinon comme du texte quand tous ses octets sont des lettres."""
     conf = conf_dir(community)
     if conf is None:
         return {}
-    cmd = [tool, "-On", "-Oq", "-t", "2", "-r", "1", ip, oid]
+    cmd = [tool, "-On", "-Oqx" if octets else "-Oq", "-t", "2", "-r", "1", ip, oid]
     env = dict(os.environ, SNMPCONFPATH=conf, SNMP_PERSISTENT_DIR=conf, MIBS="")
-    env.pop("SNMP_COMMUNITY", None)
+    for k in [k for k in env if k.startswith("SNMP_") and k != "SNMP_PERSISTENT_DIR"]:
+        del env[k]                                        # ni communauté ni mots de passe v3 dans l'environnement du processus
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout, env=env).stdout
     except (subprocess.TimeoutExpired, FileNotFoundError) as e:
@@ -127,40 +193,86 @@ def _hexip(v):
     return None
 
 
+def _text(hexa):
+    """Octets « 53 57 2D 31 » -> « SW-1 » ; inchangé si ce ne sont pas des octets."""
+    parts = [x for x in re.split(r"[\s:]+", (hexa or "").strip()) if x]
+    if not parts or not all(re.fullmatch(r"[0-9A-Fa-f]{2}", x) for x in parts):
+        return hexa
+    return bytes(int(x, 16) for x in parts).decode("utf-8", "replace").strip("\x00 ")
+
+
+# Types d'interface (ifType) qui ne sont pas des prises : boucles, VLAN, tunnels, interfaces internes…
+VIRTUAL_TYPES = {"1", "24", "53", "131", "135", "136", "142", "150", "209"}
+LAG = "161"
+
+
+def _ports(ip, cred):
+    """Interfaces du switch. Les interfaces virtuelles sont gardées à part : une table de MAC peut s'y référer."""
+    names, descr = walk(ip, cred, OID["ifName"]), walk(ip, cred, OID["ifDescr"])
+    alias, speed, oper, kind = (walk(ip, cred, OID[k]) for k in ("ifAlias", "ifHighSpeed", "ifOperStatus", "ifType"))
+    ports = {}
+    for idx in names or descr:
+        t = re.sub(r"\D", "", str(kind.get(idx, "")))
+        ports[idx] = {"ifindex": idx, "name": names.get(idx) or descr.get(idx) or f"if{idx}", "alias": alias.get(idx, ""),
+                      "speed_mbps": int(speed[idx]) if str(speed.get(idx, "")).isdigit() else 0,
+                      "up": str(oper.get(idx, "")).startswith(("1", "up")), "macs": [], "neighbors": [], "_type": t}
+    return ports
+
+
+def _physical(ports):
+    """{ifIndex: ifIndex de la prise}. Juniper range les MAC et les voisins sous « ge-0/0/1.0 », l'unité logique de ge-0/0/1."""
+    by_name = {p["name"]: k for k, p in ports.items()}
+    return {k: by_name.get(re.sub(r"\.\d+$", "", p["name"]), k) for k, p in ports.items()}
+
+
+def _mac_table(ip, cred, is_cisco):
+    """[(mac, port du pont, {port du pont: ifIndex})]. Avec VLAN (Q-BRIDGE), sinon classique (BRIDGE-MIB). Les Catalyst ne donnent
+    que le VLAN 1 par la méthode classique : il faut demander chaque VLAN, « communauté@10 » en v2c, contexte « vlan-10 » en v3."""
+    def rows(fdb, base):
+        out = []
+        for idx, bport in fdb.items():
+            o = idx.split(".")[-6:]
+            if len(o) == 6 and all(x.isdigit() and int(x) < 256 for x in o) and bport not in ("0", ""):
+                out.append((":".join(f"{int(x):02x}" for x in o), bport, base))
+        return out
+    base = walk(ip, cred, OID["basePortIfIndex"])            # port du pont -> ifIndex
+    found = rows(walk(ip, cred, OID["qFdbPort"]), base)
+    if found:
+        return found, base
+    found = rows(walk(ip, cred, OID["dFdbPort"]), base)
+    if is_cisco:
+        vlans = [v for v, st in walk(ip, cred, OID["vtpVlanState"]).items() if v.isdigit() and v != "1" and not 1002 <= int(v) <= 1005 and st.startswith(("1", "operational"))]
+        for v in vlans[:64]:
+            c = cred._replace(context=f"vlan-{v}") if isinstance(cred, V3) else f"{cred}@{v}"
+            fdb = walk(ip, c, OID["dFdbPort"])
+            if fdb:
+                found += rows(fdb, walk(ip, c, OID["basePortIfIndex"]))
+    return found, base
+
+
+def model_of(ip, cred, descr):
+    """Référence du châssis (ENTITY-MIB), sinon tirée de la description."""
+    kind, model = walk(ip, cred, OID["entClass"]), walk(ip, cred, OID["entModel"])
+    for want in ("3", "11", None):                           # châssis, pile, puis le premier composant qui en donne une
+        for idx in sorted(model, key=lambda k: int(k) if k.isdigit() else 0):
+            if (want is None or re.sub(r"\D", "", kind.get(idx, "")) == want) and model[idx].strip(' "'):
+                return model[idx].strip(' "')[:60]
+    return brands.model(descr)
+
+
 def poll_device(ip, community):
-    """Lit un équipement réseau. Retourne None s'il ne répond pas en SNMP."""
+    """Lit un équipement réseau, avec une communauté v2c ou un compte V3. Retourne None s'il ne répond pas en SNMP."""
     name = get(ip, community, OID["sysName"])
     if name is None:
         return None
     descr = get(ip, community, OID["sysDescr"]) or ""
     oid = get(ip, community, OID["sysObjectID"]) or ""
-    if_name = walk(ip, community, OID["ifName"])
-    if_alias = walk(ip, community, OID["ifAlias"])
-    if_speed = walk(ip, community, OID["ifHighSpeed"])
-    if_oper = walk(ip, community, OID["ifOperStatus"])
-    base = walk(ip, community, OID["basePortIfIndex"])           # bridgePort -> ifIndex
-
-    ports = {}
-    for idx, n in if_name.items():
-        ports[idx] = {"ifindex": idx, "name": n, "alias": if_alias.get(idx, ""),
-                      "speed_mbps": int(if_speed.get(idx, "0") or 0) if str(if_speed.get(idx, "0")).isdigit() else 0,
-                      "up": str(if_oper.get(idx, "")).startswith(("1", "up")),
-                      "macs": [], "neighbors": []}
-
-    # Table des MAC (VLAN-aware puis classique)
-    fdb = walk(ip, community, OID["qFdbPort"])
-    entries = []
-    for idx, bport in fdb.items():
-        octets = idx.split(".")[-6:]
-        if len(octets) == 6:
-            entries.append((":".join(f"{int(o):02x}" for o in octets), bport))
-    if not entries:
-        for idx, bport in walk(ip, community, OID["dFdbPort"]).items():
-            octets = idx.split(".")[-6:]
-            if len(octets) == 6:
-                entries.append((":".join(f"{int(o):02x}" for o in octets), bport))
-    for mac, bport in entries:
-        ifidx = base.get(bport, bport)
+    ports = _ports(ip, community)
+    phys = _physical(ports)
+    entries, base = _mac_table(ip, community, brands.from_oid(oid) == "Cisco" or "Cisco" in descr)
+    for mac, bport, bmap in entries:
+        ifidx = bmap.get(bport, bport)
+        ifidx = phys.get(ifidx, ifidx)
         if ifidx in ports and mac not in ports[ifidx]["macs"]:
             ports[ifidx]["macs"].append(mac)
 
@@ -170,7 +282,7 @@ def poll_device(ip, community):
     rem_name = walk(ip, community, OID["lldpRemSysName"])
     rem_port = walk(ip, community, OID["lldpRemPortId"])
     rem_pdesc = walk(ip, community, OID["lldpRemPortDesc"])
-    rem_chassis = walk(ip, community, OID["lldpRemChassisId"])
+    rem_chassis = {k: _hexmac(v) or _text(v) for k, v in walk(ip, community, OID["lldpRemChassisId"], octets=True).items()}
     by_name = {p["name"]: k for k, p in ports.items()}
     for idx in set(rem_name) | set(rem_chassis):
         parts = idx.split(".")
@@ -178,7 +290,9 @@ def poll_device(ip, community):
             continue
         lport = parts[1]
         pname = loc_id.get(lport) or loc_desc.get(lport)
-        key = by_name.get(pname) or (lport if lport in ports else None)
+        # numéro de port LLDP : le nom du port, sinon l'ifIndex, sinon le port du pont (selon les constructeurs)
+        key = by_name.get(pname) or (pname if pname in ports else None) or (lport if lport in ports else None) or base.get(lport)
+        key = phys.get(key, key) if key in ports else None
         if key is None:
             key = f"lldp{lport}"
             ports[key] = {"ifindex": key, "name": pname or f"port {lport}", "alias": "", "speed_mbps": 0,
@@ -191,7 +305,7 @@ def poll_device(ip, community):
     # CDP : index = ifIndex.deviceIndex
     cdp_id = walk(ip, community, OID["cdpDeviceId"])
     cdp_port = walk(ip, community, OID["cdpDevicePort"])
-    cdp_addr = walk(ip, community, OID["cdpAddress"])
+    cdp_addr = walk(ip, community, OID["cdpAddress"], octets=True)
     cdp_plat = walk(ip, community, OID["cdpPlatform"])
     for idx, dev in cdp_id.items():
         ifidx = idx.split(".")[0]
@@ -206,15 +320,19 @@ def poll_device(ip, community):
 
     # ARP (routeurs / switchs L3 / firewalls) : IP -> MAC, utile pour les réseaux distants
     arp = {}
-    for idx, mac in walk(ip, community, OID["arpPhys"]).items():
+    for idx, mac in walk(ip, community, OID["arpPhys"], octets=True).items():
         parts = idx.split(".")
         if len(parts) >= 5:
             m = _hexmac(mac)
             if m:
                 arp[".".join(parts[-4:])] = m
 
-    return {"ip": ip, "name": name, "descr": descr.splitlines()[0][:160] if descr else "", "oid": str(oid)[:120],
-            "ports": list(ports.values()), "arp": arp}
+    # à l'écran : les prises, et un agrégat ou une interface virtuelle seulement si quelque chose s'y rattache
+    shown = [p for k, p in ports.items() if phys.get(k, k) == k and (p["macs"] or p["neighbors"] or p.get("_type", "") not in VIRTUAL_TYPES | {LAG})]
+    for p in shown:
+        p.pop("_type", None)
+    return {"ip": ip, "version": 3 if isinstance(community, V3) else 2, "model": model_of(ip, community, descr), "name": name, "descr": descr.splitlines()[0][:160] if descr else "", "oid": str(oid)[:120],
+            "ports": shown, "arp": arp}
 
 
 def build_links(switches, mac_to_node, switch_ids):

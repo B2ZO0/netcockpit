@@ -21,9 +21,10 @@ ENTERPRISE = {
 
 # description SNMP -> (marque, système) ; la première règle qui correspond gagne
 DESCR = [
-    (r"Cisco IOS[ -]XE|IOS-XE", "Cisco", "IOS XE"), (r"Cisco NX-OS", "Cisco", "NX-OS"), (r"Cisco Adaptive Security", "Cisco", "ASA"),
+    (r"Cisco IOS[ -]XE|IOS-XE|IOSXE|CAT9K|CAT3K_CAA", "Cisco", "IOS XE"), (r"Cisco NX-OS", "Cisco", "NX-OS"), (r"Cisco Adaptive Security", "Cisco", "ASA"),
     (r"Cisco IOS", "Cisco", "IOS"), (r"Meraki", "Cisco Meraki", None), (r"Cisco", "Cisco", None),
-    (r"ArubaOS-CX|AOS-CX", "Aruba", "AOS-CX"), (r"ArubaOS|Aruba", "Aruba", "ArubaOS"),
+    (r"ArubaOS-CX|AOS-CX|Aruba \w+ +(?:[\w.-]+ +)*[A-Z]{2}\.1\d\.", "Aruba", "AOS-CX"),
+    (r"(?:Aruba|HPE?|ProCurve) J\w+ .*revision [A-Z]{1,2}\.\d\d", "HPE Aruba", "AOS-S"), (r"ArubaOS|Aruba", "Aruba", "ArubaOS"),
     (r"ProCurve|HP[E]? (?:J\d|Switch|OfficeConnect|1920|19\d\d|2530|2930|5130)|Comware", "HPE", None),
     (r"FortiGate|FortiOS|FortiSwitch|FortiAP", "Fortinet", "FortiOS"), (r"PAN-OS|Palo Alto", "Palo Alto Networks", "PAN-OS"),
     (r"Stormshield|NETASQ", "Stormshield", "SNS"), (r"Sophos|XG Firewall|SFOS", "Sophos", "SFOS"),
@@ -67,6 +68,21 @@ VENDOR = [
 VENDOR = [(re.compile(rx, re.I), b) for rx, b in VENDOR]
 
 _OID = re.compile(r"^\.?1\.3\.6\.1\.4\.1\.(\d+)")
+
+
+# référence du modèle dans la description SNMP, quand le switch ne la donne pas ailleurs
+MODEL = [re.compile(rx) for rx in (
+    r"^(?:Aruba|HPE?|ProCurve) (J\w{4,6} [\w+-]+)", r"^Aruba (J\w{4,6})\b", r"\b((?:CBS|SG|SF|SX)\d{3}[\w-]*)", r"^RouterOS (\S+)",
+    r"Juniper Networks, Inc\. (\S+)", r"\b((?:GS|XS|MS|GC|FS|JGS)M?\d{3}[\w-]*)", r"\b(D[GEX]S-\d{3,4}[\w-]*)", r"\b(T\d{4}G?-[\w-]+|TL-S\w+|SG\d{4}\w*)",
+    r"Cisco IOS Software.*?, (\w+) Software", r"\b(USW-[\w-]+|USW [\w ]{2,20}\d\w*)")]
+
+
+def model(descr):
+    for rx in MODEL:
+        m = rx.search(str(descr or ""))
+        if m:
+            return m.group(1)[:60]
+    return None
 
 
 def from_oid(oid):

@@ -418,6 +418,8 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
             sid = ensure_switch(d["name"], d["ip"], d.get("descr"), "SNMP")
             m.nodes[sid]["snmp"] = True
             m.nodes[sid]["sys_oid"] = d.get("oid")
+            if d.get("model"):
+                m.nodes[sid]["details"]["référence"] = d["model"]
             for p in d["ports"]:
                 add_port(sid, p["name"], None, "SNMP", {"alias": p.get("alias"), "up": p.get("up"),
                                                         "speed_mbps": p.get("speed_mbps"), "mac_count": len(p.get("macs") or [])})
@@ -724,7 +726,7 @@ def switches_view(m, traffic, site=None):
                                        "role": d["role"], "role_label": d["role_label"]} for d in devs]})
         plist.sort(key=lambda p: port_sort_key(p["name"]))
         out.append({"id": sid, "name": n["name"], "ip": n.get("ip"), "status": n["status"], "role": n["role"],
-                    "model": n["details"].get("modèle"), "snmp": bool(n.get("snmp")), "sources": n["sources"],
+                    "model": n["details"].get("référence") or n["details"].get("modèle"), "snmp": bool(n.get("snmp")), "sources": n["sources"],
                     "site": n.get("site"), "ports": plist,
                     "connected": sum(len(p["devices"]) for p in plist), "depth": depth(m, sid)})
     out.sort(key=lambda s: (s["depth"], -s["connected"], s["name"] or ""))

@@ -15,6 +15,8 @@ from pathlib import Path
 
 import yaml
 
+import snmp as snmp_client
+
 ROOT = Path.cwd()
 CONFIG = ROOT / "config" / "cockpit.yml"
 ENVF = ROOT / ".env"
@@ -29,7 +31,7 @@ T = {
         "h_dns": "Astuce : ipconfig /all sur un PC du domaine, ligne « Serveurs DNS ». Sans Active Directory, laisse vide.",
         "h_gw": "Astuce : ipconfig, ligne « Passerelle par défaut ». C'est souvent le firewall ou la box.",
         "h_vc": "L'adresse que tu ouvres dans le navigateur pour gérer ton vCenter ou ton ESXi. Il faut un compte en lecture seule (guide docs/demarrage.md, section 6). Pas de VMware : Entrée.",
-        "h_snmp": "La communauté SNMP est un mot de passe partagé en lecture seule, réglé sur tes switchs (ou demandé à qui gère ton réseau). Teste-la d'abord : snmpget -v2c -c <communauté> <IP-switch> 1.3.6.1.2.1.1.5.0. Pas de SNMP : Entrée.",
+        "h_snmp": "La communauté SNMP est un mot de passe partagé en lecture seule, réglé sur tes switchs (ou demandé à qui gère ton réseau). Teste-la d'abord : snmpget -v2c -c <communauté> <IP-switch> 1.3.6.1.2.1.1.5.0. Compte SNMPv3 (souvent avec Cisco ou Aruba) : réponds v3. Pas de SNMP : Entrée.",
         "h_tg": "Jeton donné par @BotFather dans Telegram (commande /newbot). Détails : docs/demarrage.md, section 9.",
         "h_zbx": "Zabbix ajoute la supervision VMware native et la découverte SNMP. Si cette machine a moins de 4 Go de RAM, réponds n.",
         "intro": "Valeur proposée entre crochets : Entrée pour l'accepter.",
@@ -62,7 +64,14 @@ T = {
         "vc_keep": "VMware déjà configuré ({v}). Entrée pour garder, ou nouvelle adresse",
         "vcu": "Utilisateur en lecture seule (ex. supervision ou supervision@vsphere.local)",
         "vcp": "Mot de passe de cet utilisateur (rien ne s'affiche) : ",
-        "snmp": "Switchs et firewall : communauté SNMP en lecture seule (Entrée pour passer)",
+        "snmp": "Switchs et firewall : communauté SNMP en lecture seule, ou v3 (Entrée pour passer)",
+        "v3u": "  Nom du compte SNMPv3 (lecture seule)",
+        "v3a": "  Authentification : SHA, SHA256, SHA512, MD5…",
+        "v3ap": "  Mot de passe d'authentification (rien ne s'affiche) : ",
+        "v3p": "  Chiffrement : AES, AES256 (Cisco : AES256C), DES…",
+        "v3pp": "  Mot de passe de chiffrement (rien ne s'affiche, Entrée s'il n'y en a pas) : ",
+        "v3c": "  Communauté v2c pour les équipements qui n'ont pas ce compte (Entrée s'il n'y en a pas)",
+        "v3bad": "protocole inconnu, choisis parmi {l}", "v3short": "un mot de passe SNMPv3 fait au moins 8 caractères",
         "snmpd": "Adresses IP des switchs / firewall à interroger en SNMP, séparées par des virgules",
         "tg": "Notifications Telegram : jeton du bot (Entrée pour passer)",
         "tgc": "Telegram : identifiant de la conversation (chat id)",
@@ -83,7 +92,7 @@ T = {
         "h_dns": "Tip: ipconfig /all on a domain PC, line \"DNS Servers\". No Active Directory: leave empty.",
         "h_gw": "Tip: ipconfig, line \"Default Gateway\". Usually your firewall or router.",
         "h_vc": "The address you open in your browser to manage vCenter or ESXi. A read-only account is needed (docs/getting-started.md, section 6). No VMware: press Enter.",
-        "h_snmp": "The SNMP community is a shared read-only password, set on your switches (or asked from whoever manages your network). Test it first: snmpget -v2c -c <community> <switch-IP> 1.3.6.1.2.1.1.5.0. No SNMP: press Enter.",
+        "h_snmp": "The SNMP community is a shared read-only password, set on your switches (or asked from whoever manages your network). Test it first: snmpget -v2c -c <community> <switch-IP> 1.3.6.1.2.1.1.5.0. An SNMPv3 account (often with Cisco or Aruba): answer v3. No SNMP: press Enter.",
         "h_tg": "Token given by @BotFather in Telegram (/newbot command). Details: docs/getting-started.md, section 9.",
         "h_zbx": "Zabbix adds native VMware monitoring and SNMP discovery. If this machine has less than 4 GB of RAM, answer n.",
         "intro": "Suggested value in brackets: press Enter to accept it.",
@@ -116,7 +125,14 @@ T = {
         "vc_keep": "VMware already configured ({v}). Enter to keep, or a new address",
         "vcu": "Read-only user (e.g. monitoring or monitoring@vsphere.local)",
         "vcp": "Password of that user (nothing is shown): ",
-        "snmp": "Switches and firewall: read-only SNMP community (Enter to skip)",
+        "snmp": "Switches and firewall: read-only SNMP community, or v3 (Enter to skip)",
+        "v3u": "  Name of the SNMPv3 account (read-only)",
+        "v3a": "  Authentication: SHA, SHA256, SHA512, MD5…",
+        "v3ap": "  Authentication password (nothing is shown): ",
+        "v3p": "  Encryption: AES, AES256 (Cisco: AES256C), DES…",
+        "v3pp": "  Encryption password (nothing is shown, Enter if there is none): ",
+        "v3c": "  v2c community for the devices without this account (Enter if there is none)",
+        "v3bad": "unknown protocol, choose one of {l}", "v3short": "an SNMPv3 password has at least 8 characters",
         "snmpd": "IP addresses of the switches / firewall to poll over SNMP, comma-separated",
         "tg": "Telegram notifications: bot token (Enter to skip)",
         "tgc": "Telegram: chat id",
@@ -297,6 +313,32 @@ class Ask:
                 print("  " + self.s["badchars"])
 
 
+def ask_v3(ask, env):
+    """Compte SNMPv3 -> lignes du .env. Entrée à un mot de passe garde celui déjà enregistré."""
+    def proto(key, table, default):
+        while True:
+            value = ask(key, default)
+            if snmp_client.protocol(table, value, default):
+                return value.upper()
+            print("  " + ask.s["v3bad"].format(l=", ".join(table)))
+
+    def password(key):
+        while True:
+            value = ask.secret(key)
+            if not value or len(value) >= 8:
+                return value
+            print("  " + ask.s["v3short"])
+
+    out = {"SNMP_V3_USER": ask("v3u", env.get("SNMP_V3_USER", ""))}
+    for kind, table, default in (("AUTH", snmp_client.AUTH, "SHA"), ("PRIV", snmp_client.PRIV, "AES")):
+        k = kind[0].lower()
+        out[f"SNMP_V3_{kind}_PROTOCOL"] = proto("v3" + k, table, env.get(f"SNMP_V3_{kind}_PROTOCOL") or default)
+        pw = password(f"v3{k}p")
+        if pw:
+            out[f"SNMP_V3_{kind}_PASSWORD"] = pw
+    return out
+
+
 def parse_nets(text, s):
     out, bad = [], []
     for x in re.split(r"[,\s;]+", text or ""):
@@ -445,9 +487,17 @@ def main():
             env_new["PROXMOX_TOKEN_SECRET"] = pw
     snmp_cfg = cfg.get("snmp") or {}
     ask.hint("h_snmp")
-    community = ask("snmp", env.get("SNMP_COMMUNITY", "") or str(snmp_cfg.get("community") or ""))
-    if community:
-        if community != env.get("SNMP_COMMUNITY"):
+    had = env.get("SNMP_COMMUNITY", "") or str(snmp_cfg.get("community") or "")
+    had_v3 = env.get("SNMP_V3_USER", "")
+    community = ask("snmp", "v3" if had_v3 else had)
+    v3 = community.lower() == "v3"
+    if v3:
+        env_new.update(ask_v3(ask, env))
+        community = ask("v3c", had)
+    elif had_v3:
+        env_new["SNMP_V3_USER"] = ""        # une communauté à la place du compte v3
+    if community or v3:
+        if community and community != env.get("SNMP_COMMUNITY"):
             env_new["SNMP_COMMUNITY"] = community
         snmp_cfg["community"] = ""          # le secret reste dans .env
         snmp_cfg["devices"] = parse_ips(ask("snmpd", ", ".join(map(str, snmp_cfg.get("devices") or []))))

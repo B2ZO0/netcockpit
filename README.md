@@ -124,7 +124,7 @@ flowchart LR
 | Traceroute | Gateway → routers → ISP → Internet | Nothing |
 | vCenter / ESXi | Hosts, VMs, datastores, alarms, **switch and port of each host NIC** | A read-only account |
 | Agents | Resources, logs, switch and port of physical Linux servers | One command per server |
-| SNMP | Complete port-by-port topology, traffic, errors | A read-only community, set on your switches (or asked from whoever manages them) |
+| SNMP | Complete port-by-port topology, traffic, errors | A read-only community or SNMPv3 account, set on your switches (or asked from whoever manages them) |
 
 ## 🚀 Installation
 
@@ -180,7 +180,7 @@ Your `.env` and `config/cockpit.yml` are **never versioned and never overwritten
 
 If you manage your switches and firewall yourself, these are the settings to turn on. If a provider manages them, this is what to ask for:
 
-1. **Read-only SNMP v2c** on switches, firewall and routers, from the monitoring host's IP: full port-by-port map, traffic and errors.
+1. **Read-only SNMP** (v2c or v3) on switches, firewall and routers, from the monitoring host's IP: full port-by-port map, traffic and errors.
 2. **Syslog forwarding** to the monitoring host, port 514.
 3. **LLDP or CDP enabled** on server-facing ports.
 4. Their **agreement for the internal scan** (ping and a few ports every 30 minutes), so it does not trigger their IDS.
@@ -210,7 +210,7 @@ What NetCockpit has really met. **Runs it**: used by the maintainer on a real ne
 | Linux agents | Runs it |
 | Debian 12, Ubuntu 24.04 as the monitoring host | Installed from nothing on both at every change (CI) |
 | Proxmox VE 7, 8, 9 | Simulated |
-| Switches over SNMP (LLDP, CDP, MAC tables) | Simulated |
+| Switches over SNMP v2c and v3: Cisco IOS, IOS XE and CBS, HPE Aruba CX, 2530 and 2930, Netgear, TP-Link, MikroTik, Juniper EX, D-Link | Simulated, from the makers' documentation |
 | Firewalls, NAS, printers, cameras, UPS | Recognised by brand; nothing specific is read |
 | Raspberry Pi, other arm64 machines | Not tried (an image exists) |
 
@@ -262,7 +262,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 - [x] Proxmox VE (nodes, VMs, LXC, storages, experimental) and one-command update
 - [ ] Connectors you switch on one by one (firewalls, NAS, more switches)
 - [ ] Setup from the browser, with a guide
-- [ ] Hyper-V, SNMPv3, several vCenter / ESXi endpoints
+- [ ] Hyper-V, several vCenter / ESXi endpoints
 
 The full plan, version by version, is in [ROADMAP.md](ROADMAP.md).
 

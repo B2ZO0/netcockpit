@@ -7,7 +7,7 @@ The cockpit merges every source into one model, keyed by IP address, then by MAC
 3. **Path to the Internet** (`traceroute`): private hops become gateway/firewall/router nodes, the first public hop becomes the ISP node.
 4. **vCenter / ESXi** (pyVmomi, read-only): hosts, VMs (IPs from VMware Tools), datastores, triggered alarms, quick stats, and `QueryNetworkHint` on every physical NIC. That gives the **CDP/LLDP neighbour of each host uplink**: switch name, port, management IP.
 5. **Agents**: `lldp_neighbor_info` from lldpd on physical Linux servers.
-6. **SNMP** (when you have read access): `ifName`, `ifOperStatus`, `ifHighSpeed`, LLDP-MIB and CISCO-CDP-MIB neighbours, Q-BRIDGE/BRIDGE MAC tables, ARP tables of L3 devices. Switch-to-switch links come from LLDP/CDP. Device-to-port links come from MAC tables, ignoring uplinks (ports with neighbours or more than 6 MACs).
+6. **SNMP** (when you have read access): `ifName`, `ifOperStatus`, `ifHighSpeed`, LLDP-MIB and CISCO-CDP-MIB neighbours, Q-BRIDGE/BRIDGE MAC tables (on Cisco Catalyst, one per VLAN: `community@10` in v2c, context `vlan-10` in v3), ARP tables of L3 devices. Switch-to-switch links come from LLDP/CDP. Device-to-port links come from MAC tables, ignoring uplinks (ports with neighbours or more than 6 MACs).
 
 ## The tree
 

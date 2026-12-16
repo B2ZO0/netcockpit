@@ -56,7 +56,7 @@
       "title": "",
       "options": {
         "mode": "markdown",
-        "content": "Ce tableau se remplit dès que tes switchs répondent en **SNMP v2c, en lecture seule** (à activer sur les switchs, ou à demander à qui gère ton réseau) : lance `./setup.sh --configure` et donne la communauté et les IP des équipements. Le détail port par port (qui est branché où) est dans le **cockpit**, vue *Switchs*."
+        "content": "Ce tableau se remplit dès que tes switchs répondent en **SNMP (v2c ou v3), en lecture seule** (à activer sur les switchs, ou à demander à qui gère ton réseau) : lance `./setup.sh --configure` et donne la communauté (ou le compte v3) et les IP des équipements. Le détail port par port (qui est branché où) est dans le **cockpit**, vue *Switchs*."
       },
       "id": 1,
       "gridPos": {

@@ -34,6 +34,18 @@ class EnvValues(unittest.TestCase):
              mock.patch("builtins.print"):
             self.assertEqual(ask.secret("vcp"), "fine$pass")
 
+    def test_snmpv3_account(self):
+        # unknown protocol and short password are asked again; Enter at the encryption password: none
+        with mock.patch("builtins.input", side_effect=["ro", "rot13", "sha256", "aes"]), mock.patch("builtins.print"), \
+             mock.patch.object(configure.getpass, "getpass", side_effect=["short", "authpass1", ""]):
+            got = configure.ask_v3(configure.Ask("en", True), {})
+        self.assertEqual(got, {"SNMP_V3_USER": "ro", "SNMP_V3_AUTH_PROTOCOL": "SHA256", "SNMP_V3_AUTH_PASSWORD": "authpass1", "SNMP_V3_PRIV_PROTOCOL": "AES"})
+
+    def test_snmpv3_account_is_kept_without_a_terminal(self):
+        env = {"SNMP_V3_USER": "ro", "SNMP_V3_AUTH_PROTOCOL": "SHA512", "SNMP_V3_AUTH_PASSWORD": "authpass1"}
+        got = configure.ask_v3(configure.Ask("fr", False), env)
+        self.assertEqual({k: got[k] for k in got if k in env}, {"SNMP_V3_USER": "ro", "SNMP_V3_AUTH_PROTOCOL": "SHA512"})
+
 
 if __name__ == "__main__":
     unittest.main()

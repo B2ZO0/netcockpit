@@ -145,7 +145,7 @@ PLUG = {"10.10.0.250": {1: "10.10.0.5", 2: "10.10.0.5", 3: "10.10.0.6", 4: "10.1
                            **{32 + k: f"10.20.0.{150 + k}" for k in range(4)}}}
 UPL = {"10.10.0.250": {24: ("SW-A-FLOOR1", "1/1/48"), 21: ("SW-A-FLOOR2", "1/1/24"), 22: ("SW-SITE-B", "1/1/48"), 23: ("FW-EDGE", "port1")},
        "10.10.0.251": {48: ("SW-CORE", "1/1/24")}, "10.10.0.252": {24: ("SW-CORE", "1/1/21")}, "10.20.0.250": {48: ("SW-CORE", "1/1/22")}}
-def fake_walk(ip, community, oid, timeout=60, tool="snmpwalk"):
+def fake_walk(ip, community, oid, timeout=60, tool="snmpwalk", octets=False):
     if ip not in SW:
         return {}
     sw = SW[ip]; n = sw["n"]
