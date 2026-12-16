@@ -81,7 +81,7 @@ class Zabbix:
             self.call("action.create", body)
 
     # ------------------------------------------------------------ configuration automatique
-    def configure(self, cfg):
+    def configure(self, cfg, snmp_targets=()):
         self.login()
         # agent du conteneur pour l'hôte "Zabbix server"
         hosts = self.call("host.get", {"output": ["hostid"], "filter": {"host": "Zabbix server"},
@@ -121,13 +121,21 @@ class Zabbix:
 
         # Découverte SNMP des équipements réseau (utile dès que les équipements répondent en SNMP)
         if cfg["snmp"]["community"]:
-            subnets = ",".join(n for s in cfg["sites"] for n in s["subnets"])
+            # seulement les équipements attendus (main.snmp_expected), jamais tout le réseau : Zabbix envoie la communauté à
+            # chaque adresse de la plage. Aucun pour l'instant : la règle est désactivée. 2048 caractères au plus.
+            targets, size = [], 0
+            for ip in snmp_targets:
+                size += len(ip) + 1
+                if size > 2048:
+                    break
+                targets.append(ip)
+            subnets, off = ",".join(targets) or "127.0.0.1", 0 if targets else 1
             r = self.call("drule.get", {"output": ["druleid"], "filter": {"name": "Équipements SNMP"}})
             if r:
                 druleid = r[0]["druleid"]
-                self.call("drule.update", {"druleid": druleid, "iprange": subnets})
+                self.call("drule.update", {"druleid": druleid, "iprange": subnets, "status": off})
             else:
-                druleid = self.call("drule.create", {"name": "Équipements SNMP", "iprange": subnets, "delay": "1h",
+                druleid = self.call("drule.create", {"name": "Équipements SNMP", "iprange": subnets, "delay": "1h", "status": off,
                                                      "dchecks": [{"type": 11, "key_": "1.3.6.1.2.1.1.5.0",
                                                                   "snmp_community": "{$SNMP_COMMUNITY}", "ports": "161"}]})["druleids"][0]
             tpl = self._template("Network Generic Device by SNMP")

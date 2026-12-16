@@ -635,7 +635,7 @@
     const nm = d.names || {};
     add({ key: "names", essential: true, title: t("su.names.t"),
       state: !nm.total ? "todo" : nm.named / nm.total >= 0.6 ? "done" : "warn",
-      sum: t("su.names.s", { n: nm.named || 0, total: nm.total || 0 }), how: `<p>${t("su.names.how")}</p>${conf}` });
+      sum: t("su.names.s", { n: nm.named || 0, total: nm.total || 0 }) + ((nm.found || []).length && !(nm.dns || []).length ? ` ${t("su.names.found", { l: nm.found.join(", ") })}` : ""), how: `<p>${t("su.names.how")}</p>${conf}` });
     const vm = d.vmware || {};
     add({ key: "vmware", essential: !!vm.configured, optional: !vm.configured, title: t("su.vm.t"),
       state: vm.up ? "done" : vm.configured || ((vm.detected || {}).vmware || []).length || ((vm.detected || {}).proxmox || []).length ? "warn" : "todo",
@@ -648,10 +648,14 @@
     if (!d.light) add({ key: "agents", essential: true, title: t("su.ag.t"),
       state: !ag.total ? "todo" : ag.silent && ag.silent.length ? "warn" : "done",
       sum: !ag.total ? t("su.ag.none") : ag.silent && ag.silent.length ? t("su.ag.silent", { n: ag.silent.length, list: ag.silent.join(", "), host }) : t("su.ag.ok", { n: ag.alive }),
+      // la commande porte l'empreinte du script : modifié en route, il n'est pas lancé
       how: `${ag.token_view && !shownToken ? `<p><b>1.</b> ${esc(t("su.ag.s1"))}</p><p><button class="ai" type="button" id="show-token">${esc(t("su.ag.show"))}</button></p>`
             : shownToken ? `<p><b>1.</b> ${esc(t("su.ag.shown"))}</p>` : `<p><b>1.</b> ${t("su.ag.token")}</p>${cmd(`grep AGENT_TOKEN= ${dir}/.env`)}`}
-        <p><b>2.</b> ${t("su.ag.how")}</p>${cmd(`Set-ExecutionPolicy -Scope Process Bypass -Force\niwr http://${host}:8088/agents/windows/install.ps1 -OutFile $env:TEMP\\install.ps1 -UseBasicParsing\n& $env:TEMP\\install.ps1 -Server ${host} -Token '<AGENT_TOKEN>'`)}
-        <p><b>3.</b> ${t("su.ag.linux")}</p>${cmd(`curl -fsSL http://${host}:8088/agents/linux/install.sh | bash -s ${host} --token '<AGENT_TOKEN>'`)}
+        <p><b>2.</b> ${t("su.ag.how")}</p>${cmd((ag.scripts || {}).windows ? `Set-ExecutionPolicy -Scope Process Bypass -Force\n$f = "$env:TEMP\\netcockpit-agent.ps1"\niwr http://${host}:8088/agents/windows/install.ps1 -OutFile $f -UseBasicParsing\nif ((Get-FileHash $f).Hash -eq '${ag.scripts.windows}') { & $f -Server ${host} -Token '<AGENT_TOKEN>' } else { '${t("su.ag.altered")}' }`
+          : `Set-ExecutionPolicy -Scope Process Bypass -Force\niwr http://${host}:8088/agents/windows/install.ps1 -OutFile $env:TEMP\\install.ps1 -UseBasicParsing\n& $env:TEMP\\install.ps1 -Server ${host} -Token '<AGENT_TOKEN>'`)}
+        <p><b>3.</b> ${t("su.ag.linux")}</p>${cmd((ag.scripts || {}).linux ? `f=$(mktemp) && curl -fsSL http://${host}:8088/agents/linux/install.sh -o "$f" \\\n  && echo "${ag.scripts.linux}  $f" | sha256sum -c --quiet - \\\n  && bash "$f" ${host} --token '<AGENT_TOKEN>'`
+          : `curl -fsSL http://${host}:8088/agents/linux/install.sh | bash -s ${host} --token '<AGENT_TOKEN>'`)}
+        ${(ag.scripts || {}).linux ? `<p class="muted">${t("su.ag.sum")}${d.https && location.protocol === "http:" && !window.NETCOCKPIT_DEMO ? ` ${t("su.ag.https", { u: `<a href="https://${esc(host)}:${d.https}/#/setup">https://${esc(host)}:${d.https}</a>` })}` : ""}</p>` : ""}
         <p><b>4.</b> ${esc(t("su.ag.s4"))}</p><p class="muted">${t("su.ag.not")}</p>${window.NETCOCKPIT_DEMO ? `<p class="muted">${esc(t("su.demoCmd"))}</p>` : ""}` });
     // mise à jour depuis une version sans jeton : les agents déjà installés sont acceptés sans lui, le temps de les réinstaller
     if (!d.light && ag.token === "optional") add({ key: "token", essential: true, title: t("su.tk.t"), state: "warn", sum: t("su.tk.s"),
@@ -680,7 +684,7 @@
       sum: !zb.enabled ? t("su.zb.off") : zb.up ? t("su.zb.ok") : t("su.zb.err", { e: zb.error || "?" }), how: `<p>${t("su.zb.how")}</p>` });
     const sn = d.snmp || {};
     add({ key: "snmp", optional: true, title: t("su.sn.t"), state: sn.configured ? (sn.errors ? "warn" : "done") : "todo",
-      sum: sn.configured ? t("su.sn.ok", { n: sn.devices, e: sn.errors ? t("su.sn.errs", { n: sn.errors }) : "" }) : t("su.sn.none"),
+      sum: sn.configured ? t("su.sn.ok", { n: sn.devices, e: sn.errors ? t("su.sn.errs", { n: sn.errors }) : "" }) + ((sn.waiting || []).length ? ` ${t("su.sn.waiting", { l: sn.waiting.join(", ") })}` : "") : t("su.sn.none"),
       how: `<p>${t("su.sn.how")}</p>${conf}` });
     if (!d.light) add({ key: "web", optional: true, title: t("su.web.t"), state: d.http_checks ? "done" : "todo",
       sum: d.http_checks ? t("su.web.ok", { n: d.http_checks }) : t("su.web.none"),

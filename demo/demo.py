@@ -22,6 +22,7 @@ FAKE = "http://127.0.0.1:19090"
 # DEMO_AUTH=on (with COCKPIT_PASSWORD): the demo asks for the password, as a real install (used by CI)
 # Sample data only: the demo opens under any name (a real install only does under its own names, see auth.known_host)
 os.environ.setdefault("COCKPIT_HOSTNAMES", "*")
+os.environ.setdefault("COCKPIT_HTTPS_PORT", "0")
 os.environ.update(COCKPIT_AUTH=os.environ.get("DEMO_AUTH", "off"), COCKPIT_PORT=PORT, COCKPIT_CONFIG=f"{WORK}/cockpit.yml", COCKPIT_TARGETS_DIR=f"{WORK}/targets",
                   COCKPIT_DATA_DIR=f"{WORK}/data", PROMETHEUS_URL=FAKE, ALERTMANAGER_URL=FAKE, LOKI_URL=FAKE,
                   GRAFANA_PUBLIC_URL="http://localhost:3000", ZABBIX_URL=FAKE, ZABBIX_PUBLIC_URL="http://localhost:8081",

@@ -18,7 +18,7 @@ Written by the setup assistant (`./setup.sh --configure`), which covers the comm
 | `names.strip_domain` | Show `FILESRV01` instead of `filesrv01.example.local`. |
 | `snmp.community` | Read-only community (or `SNMP_COMMUNITY` in `.env`). |
 | `snmp.devices` | IPs of switches / firewalls / routers to poll. |
-| `snmp.try_discovered` | Also poll every discovered network device. |
+| `snmp.try_discovered` | Also poll the switches and firewalls announced over LLDP/CDP by the ESXi hosts, the Linux servers with an agent and the switches already read, and the network devices of `watch`. A device only seen by the scan never receives the community: add it to `snmp.devices` (the Setup screen lists them). |
 | `traceroute_targets` | Used to discover the path to the Internet. |
 | `internet_targets` | "Internet is down" = all of these stop answering. |
 | `watch[]` | Critical equipment: `name`, `ip`, `role`, optional `port` (TCP check). Critical alert when down. |
@@ -38,6 +38,8 @@ After any change: `./setup.sh`.
 | `PUBLIC_HOST` | IP or DNS name of the monitoring VM (links in alerts and between tools). |
 | `INSTALL_MODE` | `full` (default) or `light`: cockpit, scan and map only ([Light install](getting-started.md#light-install)). Change it with `./setup.sh --light` or `./setup.sh --full`. |
 | `COCKPIT_IMAGE` | `auto` (default): download the ready-made cockpit image matching your code from `ghcr.io/b2zo0/netcockpit`, build it on the host if unavailable. `build`: always build on the host. A registry mirror (`registry.example.local/netcockpit`): same automatic tag, from your registry. With a tag (`…/netcockpit:1.2`): that exact image. |
+| `COCKPIT_HTTPS_PORT` | HTTPS port of the cockpit (`8443` by default, `0` for none). |
+| `COCKPIT_TRUSTED_PROXIES` | Address of your reverse proxy (`192.0.2.20/32`): the sign-in limit then counts each person, not the proxy. Empty: `X-Forwarded-For` is ignored. |
 | `COCKPIT_METRICS_KEY` | Key with which Prometheus and Grafana read the cockpit's `/metrics` (the whole inventory) and the node graph. Created by `./setup.sh`; other containers of the host can no longer read them without it. To change it: delete the line, then `./setup.sh`. |
 | `COCKPIT_METRICS_NETWORKS` | Older way, without a key: addresses allowed to read `/metrics`, e.g. `127.0.0.1/32`. Prefer the key. |
 | `RETENTION` | Prometheus retention (default `30d`). Loki retention is in `loki/loki.yml`. |

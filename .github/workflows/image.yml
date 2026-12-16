@@ -20,6 +20,13 @@ on:
         description: "Version to tag (X.Y.Z)"
         type: string
         default: ""
+    outputs:
+      digest:
+        description: "sha256 of the published image (both platforms)"
+        value: ${{ jobs.image.outputs.digest }}
+      tree:
+        description: "Tag of the cockpit/ folder it was built from"
+        value: ${{ jobs.image.outputs.tree }}
 
 permissions:
   contents: read
@@ -32,6 +39,9 @@ concurrency:
 jobs:
   image:
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+      tree: ${{ steps.meta.outputs.tree }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -94,6 +104,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish (amd64 + arm64)
+        id: publish
         if: steps.meta.outputs.push == 'true'
         uses: docker/build-push-action@v6
         with:

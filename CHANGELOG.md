@@ -22,6 +22,15 @@
 - **Disk full within 24 h** (Prometheus alert): no longer fires during nightly backups; it needs the disk fuller than in the 2 days before, and a climb that is not the same as yesterday at that hour.
 - **Brand and system** of each device on its sheet and in the inventory, searchable: from SNMP (sysDescr and the maker's number, sysObjectID) and the network card maker. Cisco, HPE Aruba, Fortinet, Palo Alto, Stormshield, Sophos, MikroTik, Ubiquiti, Juniper, Netgear, TP-Link, Synology, QNAP, printers, cameras, UPS and more.
 - Phones: the copy buttons of the Setup screen, its "How it was done" lines and the Topology options (map or building, groups, VMs, IPs, problems) are at least 40 px high, and a copy button no longer covers its command.
+- Security: the cockpit runs as an ordinary user in its container, with raw packets (nmap, traceroute) as its only privilege. `./setup.sh --update` hands it the existing data by itself.
+- Security: the cockpit also answers over **HTTPS** on port 8443, with a certificate it makes itself (the browser warns once). Port already taken on the host: a message in the log, and port 8088 as before. `COCKPIT_HTTPS_PORT` in `.env`, `0` for none.
+- Security: the agent commands of the Setup screen check the script's SHA-256 before running it; the Windows agent installs one fixed, checked version of Grafana Alloy instead of the latest one.
+- Security: the SNMP community only goes to the devices of the configuration and to switches announced over LLDP/CDP, no longer to any machine that looks like a switch, and it left the process arguments. After an update, the devices that already answered stay. The Switches and Setup screens name the others. The Zabbix SNMP discovery follows the same list.
+- Security: domain controllers found by the scan are suggested on the Setup screen and used for names only once confirmed. An updated install keeps the ones it was using.
+- Security: behind a reverse proxy listed in `COCKPIT_TRUSTED_PROXIES`, the sign-in limit counts each person, not the proxy.
+- Security: from this version on, `./setup.sh` downloads the cockpit image of a published version by its digest.
+- `./setup.sh` waits for Docker when it is restarting (just after its own update) and stops if it does not answer: until now, the check that protects an existing installation could miss it at that moment.
+- Discovery keeps going when one step fails or when a device answers with characters that are not text; one ESXi host or VM with unexpected properties no longer hides the others; a vCenter that stops answering no longer blocks the collection.
 - Switches: a switch that announces its neighbours over CDP (Cisco) keeps its own name; it used to take the name of its last neighbour on the Switches screen and the map.
 - Changing screen quickly in the menu no longer leaves the previous screen on display under the new title: a screen that answers after you left it no longer replaces the one you chose.
 - Overview and TV mode: the absent and off counts agree with their number in French ("1 absent, 1 éteint" instead of "1 absents, 1 éteints").

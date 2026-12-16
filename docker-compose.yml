@@ -22,10 +22,12 @@ services:
     environment:
       TZ: ${TZ:-Europe/Paris}
       COCKPIT_PORT: "8088"
+      COCKPIT_HTTPS_PORT: "${COCKPIT_HTTPS_PORT:-8443}"   # 0 = HTTP only; skipped if the port is already taken
       COCKPIT_PASSWORD: ${COCKPIT_PASSWORD:-}
       COCKPIT_SECRET: ${COCKPIT_SECRET:-}
       COCKPIT_AUTH: ${COCKPIT_AUTH:-on}
       COCKPIT_TRUSTED_NETWORKS: ${COCKPIT_TRUSTED_NETWORKS:-}
+      COCKPIT_TRUSTED_PROXIES: ${COCKPIT_TRUSTED_PROXIES:-}
       COCKPIT_HOSTNAMES: ${COCKPIT_HOSTNAMES:-}       # other names it opens under without a password (see .env)
       COCKPIT_PUBLIC_URL: ${COCKPIT_PUBLIC_URL:-}     # written by setup.sh from PUBLIC_HOST
       COCKPIT_SESSION_HOURS: ${COCKPIT_SESSION_HOURS:-12}

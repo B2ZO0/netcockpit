@@ -54,4 +54,4 @@ jobs:
           bandit -q -r cockpit/app scripts -ll -ii
 
       - name: Shell scripts (ShellCheck)
-        run: shellcheck -S error setup.sh scripts/update.sh agents/linux/install.sh
+        run: shellcheck -S error setup.sh scripts/update.sh agents/linux/install.sh cockpit/entrypoint.sh

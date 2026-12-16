@@ -1,5 +1,6 @@
 """NetCockpit : découverte réseau, modèle unifié, API web, métriques Prometheus."""
 import csv
+import hashlib
 import io
 import ipaddress
 import json
@@ -23,6 +24,7 @@ import probes
 import scanner
 import snmp as S
 import sources as SRC
+import tls
 from proxmox import Proxmox, merge_states
 from vcenter import VCenter
 from zabbix import Zabbix
@@ -55,10 +57,16 @@ def load_state():
     for k, v in (("devices", {}), ("known_macs", {}), ("baseline_done", False), ("paths", {}), ("subnets", []),
                  ("gateway", None), ("last_scan", 0), ("scan_started", 0), ("scan_duration", 0), ("dcs", [])):
         st.setdefault(k, v)
+    # Avant la 1.3, les contrôleurs de domaine trouvés par le scan servaient d'office à résoudre les noms, et la communauté
+    # SNMP partait vers tout équipement réseau trouvé. Une installation mise à jour garde ce qui marchait (ces contrôleurs-là,
+    # et les équipements qui répondent à la première lecture) ; ce qui apparaît ensuite attend d'être confirmé.
+    st.setdefault("dns_ok", list(st["dcs"]))
+    st.setdefault("snmp_ok", None if st["last_scan"] else [])
     return st
 
 
 SCAN = load_state()
+HTTPS = {"port": None}
 SNMP_STATE = {"devices": [], "updated": 0, "errors": {}}
 
 
@@ -267,6 +275,20 @@ def overview(site=None):
     }
 
 
+def agent_scripts():
+    """Empreinte SHA-256 des scripts d'installation des agents : l'écran « Mise en route » la met dans la commande à coller, qui
+    refuse de lancer un script modifié en route."""
+    out = {}
+    for key, name in (("linux", "linux/install.sh"), ("windows", "windows/install.ps1")):
+        for base in (C.STATIC_DIR / "agents", C.STATIC_DIR.parent.parent / "agents"):
+            try:
+                out[key] = hashlib.sha256((base / name).read_bytes()).hexdigest()
+                break
+            except OSError:
+                continue
+    return out
+
+
 def agent_token_viewable():
     """Le jeton des agents ne se montre qu'à une personne connectée avec le mot de passe : jamais sans connexion
     (COCKPIT_AUTH=off), ni depuis un réseau de confiance qui entre sans mot de passe."""
@@ -294,17 +316,19 @@ def setup_status():
         "site_word": CFG.get("site_word"),
         "undeclared": undeclared(mdl),
         "scan": {"last": SCAN.get("last_scan"), "running": SCANNING.is_set(), "devices": len(devices)},
-        "names": {"total": len(devices), "named": len(named), "dns": CFG["names"]["dns_servers"]},
+        "names": {"total": len(devices), "named": len(named), "dns": CFG["names"]["dns_servers"], "found": unconfirmed_dns()[:6]},
         "vmware": {"configured": bool(VC or PVE), "detected": detected_hypervisors(), "platforms": [n for n, x in (("vmware", VC), ("proxmox", PVE)) if x], "up": bool(vc and vc["up"]), "error": vc and vc.get("error"),
                    "hosts": len(vc["hosts"]) if vc else 0, "vms": len(vc["vms"]) if vc else 0},
         "agents": {"total": len(live["agents"]), "alive": len(live["agents_alive"]),
                    "silent": sorted(a["instance"] for a in live["agents"] if not a["alive"])[:10],
-                   "token": C.AGENT_AUTH, "token_view": agent_token_viewable()},
+                   "token": C.AGENT_AUTH, "token_view": agent_token_viewable(), "scripts": agent_scripts()},
+        "https": HTTPS["port"],
         "notifications": SRC.alertmanager_channels(),
         "briefing": BRIEF.status(),
         "zabbix": {"enabled": bool(ZBX), "up": bool(ZBX and ZBX.state["up"]), "error": ZBX and ZBX.state["error"]},
         "snmp": {"configured": bool(CFG["snmp"]["community"]), "devices": len(CFG["snmp"]["devices"]),
-                 "errors": len(SNMP_STATE.get("errors") or {}) if isinstance(SNMP_STATE, dict) else 0},
+                 "errors": len(SNMP_STATE.get("errors") or {}) if isinstance(SNMP_STATE, dict) else 0,
+                 "waiting": (SNMP_STATE.get("waiting") or [])[:8]},
         "http_checks": len(CFG["http_checks"]),
         "ai": bool(ai.info()),
         "install_dir": C.INSTALL_DIR or None,
@@ -594,6 +618,27 @@ PROBES = probes.Probes(C.DATA_DIR / "probes.json", probe_targets) if C.LIGHT els
 
 # ---------------------------------------------------------------- scan
 
+def name_servers():
+    """DNS auxquels on demande le nom des équipements : ceux de la configuration. Un contrôleur de domaine seulement vu par
+    le scan n'en fait pas partie : n'importe quelle machine peut ouvrir ces trois ports pour se faire donner la liste des
+    adresses du réseau et répondre de faux noms."""
+    return CFG["names"]["dns_servers"] or SCAN.get("dns_ok") or []
+
+
+def unconfirmed_dns():
+    """Contrôleurs de domaine vus mais pas utilisés, à confirmer dans l'assistant (écran « Mise en route »)."""
+    return [ip for ip in SCAN.get("dcs") or [] if ip not in name_servers()]
+
+
+def step(label, fn, default):
+    """Une étape du scan qui échoue (réponse illisible, outil absent) laisse les autres se faire."""
+    try:
+        return fn()
+    except Exception:
+        log.exception("scan : %s", label)
+        return default
+
+
 def do_scan():
     scfg = CFG["scan"]
     enabled = scfg.get("enabled", True) if C.SCAN_OVERRIDE is None else C.SCAN_OVERRIDE == "1"
@@ -601,35 +646,38 @@ def do_scan():
     SCANNING.set()
     try:
         subnets = C.all_subnets(CFG) or scanner.local_networks()
-        dns_servers = CFG["names"]["dns_servers"] or SCAN.get("dcs") or []
+        dns_servers = name_servers()
         gateway = scanner.default_gateway()
         found = {}
         if enabled:
             for s in subnets:
                 log.info("scan de %s ...", s)
-                found.update(scanner.ping_sweep(s, scfg["exclude"], dns_servers))
+                found.update(step(f"ping {s}", lambda: scanner.ping_sweep(s, scfg["exclude"], dns_servers), {}))
             if found:
                 log.info("%d équipements actifs : ports ...", len(found))
-                for ip, p in scanner.port_scan(found.keys(), scfg["ports"]).items():
-                    found[ip]["ports"] = p
+                for ip, p in step("ports", lambda: scanner.port_scan(found.keys(), scfg["ports"]), {}).items():
+                    if ip in found:
+                        found[ip]["ports"] = p
                 if scfg.get("netbios", True):
                     log.info("noms NetBIOS ...")
-                    for ip, nb in scanner.netbios_scan(found.keys()).items():
+                    for ip, nb in step("NetBIOS", lambda: scanner.netbios_scan(found.keys()), {}).items():
+                        if ip not in found:
+                            continue
                         found[ip]["netbios"] = nb["netbios"]
                         if nb.get("mac") and not found[ip].get("mac"):
                             found[ip]["mac"] = nb["mac"]
                             found[ip]["netbios_vendor"] = nb.get("vendor")
             dcs = sorted(ip for ip, r in found.items() if {53, 88, 389} <= set(r.get("ports") or []))
             missing = [ip for ip, r in found.items() if not r.get("hostname")]
-            if missing and (dns_servers or dcs):
-                for ip, name in scanner.reverse_dns(missing, dns_servers or dcs).items():
+            if missing and dns_servers:
+                for ip, name in step("DNS", lambda: scanner.reverse_dns(missing, dns_servers), {}).items():
                     found[ip]["hostname"] = name
         else:
             dcs = SCAN.get("dcs") or []
-        paths = {t: scanner.traceroute(t) for t in CFG["traceroute_targets"]}
+        paths = {t: step("traceroute", lambda: scanner.traceroute(t), []) for t in CFG["traceroute_targets"]}
         if VC:
-            VC.network_links()
-        poll_snmp()
+            step("CDP/LLDP", VC.network_links, None)
+        step("SNMP", poll_snmp, None)
         now = time.time()
         with LOCK:
             baseline = SCAN["baseline_done"]
@@ -663,26 +711,73 @@ def do_scan():
     write_targets()
 
 
+NETWORK_ROLES = ("network", "firewall", "wifi")
+SNMP_MAX = 250
+
+
+def lan_address(ip):
+    """Une adresse IPv4 d'un réseau déclaré, ou au moins privée : la communauté ne part jamais vers Internet."""
+    return ipv4(ip) and (C.site_of(CFG, str(ip))[0] is not None or scanner.is_private(str(ip)))
+
+
+def snmp_expected():
+    """Équipements à qui la communauté SNMP peut être envoyée : ceux de la configuration (snmp.devices, et les équipements
+    réseau de watch), et avec try_discovered, les switchs que d'autres équipements annoncent en LLDP/CDP (ESXi, serveurs
+    Linux, switchs déjà lus) et ceux qui ont déjà répondu. Jamais une machine seulement vue par le scan : il suffirait
+    d'ouvrir le port 161 pour recevoir la communauté."""
+    out = list(dict.fromkeys(CFG["snmp"]["devices"]))
+    if not CFG["snmp"].get("try_discovered"):
+        return out
+    more = [str(w.get("ip")) for w in CFG["watch"] if w.get("role") in ("switch", "network", "firewall", "router", "gateway", "wifi")]
+    more += [link.get("switch_ip") for link in (VC.state.get("links") if VC else None) or []]
+    more += [r["metric"].get("mgmt_ip") for r in SRC.prom("lldp_neighbor_info") or []]
+    more += SCAN.get("snmp_ok") or []
+    return out + [ip for ip in dict.fromkeys(more) if ip and ip not in out and lan_address(ip)]
+
+
+def snmp_neighbors(d):
+    """Voisins LLDP/CDP d'un switch qui a répondu : seulement ceux que le scan voit comme équipements réseau (pas un téléphone
+    ni un serveur branché dessus)."""
+    by_mac = {r.get("mac"): ip for ip, r in list(SCAN["devices"].items()) if r.get("mac")}
+    out = []
+    for p in d["ports"]:
+        for n in p["neighbors"]:
+            ip = n.get("ip") or by_mac.get(n.get("chassis_mac"))
+            if ip in SCAN["devices"] and lan_address(ip) and scanner.classify(SCAN["devices"][ip]) in NETWORK_ROLES + ("device",):
+                out.append(ip)
+    return out
+
+
 def poll_snmp():
     comm = CFG["snmp"]["community"]
     if not comm:
         return
-    targets = list(CFG["snmp"]["devices"])
-    if CFG["snmp"].get("try_discovered"):
-        for ip, d in SCAN["devices"].items():
-            if scanner.classify(d) in ("network", "firewall", "wifi") and ip not in targets:
-                targets.append(ip)
+    targets = snmp_expected()
+    seen = [ip for ip, d in list(SCAN["devices"].items()) if scanner.classify(d) in NETWORK_ROLES]
+    first = CFG["snmp"].get("try_discovered") and SCAN.get("snmp_ok") is None      # mise à jour : une dernière fois comme avant
+    if first:
+        targets += [ip for ip in seen if ip not in targets]
     devices, errors = [], {}
-    for ip in targets:
+    for ip in targets:                           # s'allonge en route : les voisins LLDP/CDP de ceux qui répondent
+        if len(devices) + len(errors) >= SNMP_MAX:
+            break
         try:
             d = S.poll_device(ip, comm)
             if d:
                 devices.append(d)
+                if CFG["snmp"].get("try_discovered"):
+                    targets += [n for n in snmp_neighbors(d) if n not in targets]
             else:
                 errors[ip] = "pas de réponse SNMP"
         except Exception as e:
             errors[ip] = str(e)[:150]
-    SNMP_STATE.update(devices=devices, errors=errors, updated=time.time())
+    if CFG["snmp"].get("try_discovered"):
+        SCAN["snmp_ok"] = sorted(set(SCAN.get("snmp_ok") or []) | {d["ip"] for d in devices})[:SNMP_MAX]
+        if first:                                # ceux qui n'ont jamais répondu ne sont pas en erreur : ils attendent d'être déclarés
+            errors = {ip: e for ip, e in errors.items() if ip in snmp_expected()}
+    asked = {d["ip"] for d in devices} | set(errors)
+    SNMP_STATE.update(devices=devices, errors=errors, updated=time.time(),
+                      waiting=[ip for ip in seen if ip not in asked])
     log.info("SNMP : %d équipement(s) lus, %d en erreur", len(devices), len(errors))
 
 
@@ -713,7 +808,7 @@ def zabbix_loop():
     while True:
         if time.time() - last_conf > 6 * 3600 or not ZBX.state["configured"]:
             try:
-                ZBX.configure(CFG)
+                ZBX.configure(CFG, snmp_expected())
                 last_conf = time.time()
             except Exception as e:
                 log.warning("configuration Zabbix impossible pour l'instant : %s", e)
@@ -962,7 +1057,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/switches":
                 mdl, _ = current()
                 v = M.switches_view(mdl, traffic(), site)
-                v["snmp"] = {"configured": bool(CFG["snmp"]["community"]), "errors": SNMP_STATE["errors"]}
+                v["snmp"] = {"configured": bool(CFG["snmp"]["community"]), "errors": SNMP_STATE["errors"], "waiting": SNMP_STATE.get("waiting") or []}
                 return self._send(200, v)
             if p == "/api/alerts":
                 mdl, live = current()
@@ -1043,20 +1138,27 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/login":
             if auth.misconfigured():
                 return self._send(503, {"error": "no password set: run ./setup.sh"})
-            ok, wait = auth.check_password(self.client_address[0], str(body.get("password") or ""))
+            who = auth.client_ip(self.client_address[0], self.headers.get_all("X-Forwarded-For"))
+            ok, wait = auth.check_password(who, str(body.get("password") or ""))
             if wait:
                 return self._send(429, {"error": "too many attempts", "retry_after": wait})
             if not ok:
-                log.warning("connexion refusée depuis %s", self.client_address[0])
+                log.warning("connexion refusée depuis %s", who)
                 return self._send(401, {"error": "wrong password"})
             token, age = auth.new_session()
-            # Derrière un reverse proxy HTTPS, le cookie ne doit jamais repartir en clair.
-            secure = "; Secure" if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" else ""
+            # En HTTPS, direct ou derrière un reverse proxy, le cookie ne doit jamais repartir en clair.
+            direct = getattr(self.server, "tls", False)
+            secure = "; Secure" if direct or (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" else ""
             return self._send(200, {"ok": True}, headers={
-                "Set-Cookie": f"{auth.COOKIE}={token}; Max-Age={age}; Path=/; HttpOnly; SameSite=Lax{secure}"})
+                "Set-Cookie": f"{auth.COOKIE_TLS if direct else auth.COOKIE}={token}; Max-Age={age}; Path=/; HttpOnly; SameSite=Lax{secure}"})
         if url.path == "/api/logout":
-            auth.revoke(auth.cookie_value(self.headers.get("Cookie")))
-            return self._send(200, {"ok": True}, headers={"Set-Cookie": f"{auth.COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax"})
+            cookies = self.headers.get("Cookie")
+            for _ in range(2):                   # la session HTTPS, puis celle du port 8088 si ce navigateur a les deux
+                auth.revoke(auth.cookie_value(cookies))
+                cookies = (cookies or "").replace(auth.COOKIE_TLS + "=", "_=")
+            direct = getattr(self.server, "tls", False)
+            name, secure = (auth.COOKIE_TLS, "; Secure") if direct else (auth.COOKIE, "")
+            return self._send(200, {"ok": True}, headers={"Set-Cookie": f"{name}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax{secure}"})
         try:
             if url.path == "/api/rescan":
                 RESCAN.set()
@@ -1149,6 +1251,8 @@ def main():
     if BRIEF.schedule:
         log.info("brief du matin : %s, jours %s", BRIEF.schedule.label(), ",".join(map(str, sorted(BRIEF.schedule.days))))
         threading.Thread(target=BRIEF.loop, daemon=True, name="briefing").start()
+    names = ["localhost", "127.0.0.1", *sorted(auth.own_names()), auth.host_name(C.ENV("COCKPIT_PUBLIC_URL", "")) or "", *scanner.own_addresses()]
+    HTTPS["port"] = tls.start(tls.port(C.ENV("COCKPIT_HTTPS_PORT", "8443")), Handler, C.DATA_DIR / "tls", [n for n in names if n])
     ThreadingHTTPServer(("0.0.0.0", C.PORT), Handler).serve_forever()  # nosec B104 - runs in its container, published by docker-compose
 
 

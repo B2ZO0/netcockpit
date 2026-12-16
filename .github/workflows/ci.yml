@@ -31,7 +31,7 @@ jobs:
         run: for f in cockpit/static/*.js; do node --check "$f"; done
 
       - name: Shell
-        run: bash -n setup.sh scripts/update.sh agents/linux/install.sh
+        run: for f in setup.sh scripts/update.sh agents/linux/install.sh cockpit/entrypoint.sh; do bash -n "$f"; done
 
       - name: YAML and dashboards
         run: |
@@ -167,6 +167,14 @@ jobs:
           if docker images --format '{{.Repository}}' | grep -E 'prometheus|grafana|loki|zabbix'; then echo "the light install downloaded the full stack"; exit 1; fi
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8088/health && break; sleep 2; done
           python3 tests/light_check.py TARGET up 60
+
+      - name: The cockpit is not root, keeps raw packets only, and also answers over HTTPS
+        run: |
+          docker compose exec -T cockpit cat /proc/1/status | grep -E 'Uid|CapEff|CapBnd' | tee status.txt
+          grep -qE '^Uid:\s+[1-9]' status.txt
+          [ "$(grep -cE '0000000000002000$' status.txt)" = 2 ]        # NET_RAW, nothing else
+          curl -fsSk https://127.0.0.1:8443/health
+          if curl -fs https://127.0.0.1:8443/health; then echo "self-signed certificate accepted without -k?"; exit 1; fi
 
       - name: A device that stops answering becomes an alert, without Prometheus
         run: |
