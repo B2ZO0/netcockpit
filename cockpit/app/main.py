@@ -109,7 +109,7 @@ def collect_live():
 
 def collect_alerts():
     out = []
-    am = SRC.alertmanager_alerts()
+    am = SRC.alertmanager_alerts(MUTES.silences())
     if am is None:   # repli : ALERTS de Prometheus (sans annotations)
         am = [{"labels": r["metric"], "annotations": {}, "startsAt": None, "fingerprint": None}
               for r in (SRC.prom('ALERTS{alertstate="firing"}') or [])]
@@ -215,7 +215,7 @@ def upcoming(mdl, site=None, http=None, vc=None):
         if h.get("cert_days") is not None and h["cert_days"] <= 30:
             out.append({"kind": "cert", "node": None, "name": h["name"], "what": h.get("url"), "days": h["cert_days"], "pct": None})
     for d in (vc or {}).get("datastores") or []:
-        if (d.get("used_pct") or 0) >= 80 and not site:
+        if (d.get("used_pct") or 0) >= 80:
             out.append({"kind": "datastore", "node": None, "name": d.get("name"), "what": None, "days": None, "pct": round(d["used_pct"], 1)})
     out.sort(key=lambda x: (x["days"] is None, x["days"] if x["days"] is not None else -x["pct"]))
     return out[:6]
@@ -232,6 +232,13 @@ def overview(site=None):
                             "cpu": mt.get("cpu"), "mem": mt.get("mem"), "disk": mt.get("disk"),
                             "net_in": mt.get("net_in"), "net_out": mt.get("net_out")})
     vc = virt()
+    if vc and site:                              # le bâtiment choisi seulement ; rien à montrer s'il n'a pas d'hyperviseur
+        here = M.vmware_view(mdl, vc, site)
+        vc = dict(vc, hosts=here["hosts"], vms=[v for h in here["hosts"] for v in h["vms"]], datastores=here["datastores"],
+                  alarms=here["alarms"]) if here["hosts"] else None
+    seen_virt = detected_hypervisors()
+    if site:
+        seen_virt = {k: [ip for ip in ips if C.site_of(CFG, ip)[0] == site] for k, ips in seen_virt.items()}
     inet_series = SRC.prom_range('avg(probe_icmp_duration_seconds{job="blackbox_icmp", role="internet", phase="rtt"}) * 1000', hours=24)
     if PROBES:
         inet_series = [{"points": PROBES.internet_series()}]
@@ -246,13 +253,14 @@ def overview(site=None):
         "agents": ({"total": len(live["agents"]), "alive": len(live["agents_alive"])} if not site else
                    {"total": len(servers), "alive": sum(1 for x in servers if x["status"] not in ("down", "unknown"))}),
         "virt_detected": ", ".join(f"{lab} {ip}" for lab, k in (("VMware ESXi", "vmware"), ("Proxmox", "proxmox"))
-                                   for ip in detected_hypervisors()[k][:2]) or None,
+                                   for ip in seen_virt[k][:2]) or None,
         "vmware": None if not vc else {"up": vc["up"], "hosts": len(vc["hosts"]),
                                        "hosts_ok": sum(1 for h in vc["hosts"] if h["state"] == "connected"),
                                        "vms": len(vc["vms"]), "vms_on": sum(1 for v in vc["vms"] if v["power"] == "poweredOn"),
                                        "alarms": len(vc.get("alarms") or []),
                                        "datastore_max": max((d.get("used_pct") or 0 for d in vc.get("datastores") or []), default=None)},
-        "zabbix": None if not ZBX else {"up": ZBX.state["up"], "problems": len(ZBX.state["problems"])},
+        "zabbix": None if not ZBX else {"up": ZBX.state["up"], "problems": len(ZBX.state["problems"]) if not site else
+                                           sum(1 for a in alerts + muted if a.get("source") == "Zabbix")},
         "new_devices": new, "services": http_svc,
         "upcoming": upcoming(mdl, site, http_svc, vc),
         "undeclared": undeclared(mdl),
@@ -852,6 +860,25 @@ UNKNOWN_HOST_PAGE = ("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>
 MAX_BODY = 1_000_000
 
 
+def quiet_mute(alert, old=None):
+    """« Masquer » coupe aussi Telegram, Discord et l'e-mail : un silence Alertmanager de la même durée.
+    True si les notifications se taisent, False si Alertmanager n'a pas répondu, None s'il n'y en a pas (installation légère)."""
+    if C.LIGHT:
+        return None
+    lab = dict(alert.get("labels") or {})
+    if alert.get("source") == "Zabbix":       # ces problèmes passent par la règle ZabbixProbleme (prometheus/rules/zabbix-snmp.yml)
+        lab = {"alertname": "ZabbixProbleme", "host": lab.get("host"), "problem": alert.get("name"), "severity": alert.get("severity")}
+    lab = {k: v for k, v in lab.items() if k not in ("__name__", "alertstate")}
+    m = MUTES.info(alert["id"]) or {}
+    sid = SRC.silence(lab, m.get("until"), m.get("by"))
+    if sid:
+        MUTES.link(alert["id"], sid)
+    if old:
+        SRC.unsilence(old)                    # masquée à nouveau, pour une autre durée : l'ancien silence ne sert plus
+    _cache["t"] = 0
+    return bool(sid)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "cockpit/2.0"
     timeout = 30   # a silent client frees its thread after 30 s instead of holding it forever
@@ -931,10 +958,10 @@ class Handler(BaseHTTPRequestHandler):
                                   {"Content-Disposition": 'attachment; filename="inventaire-reseau.csv"'})
             if p == "/api/vmware":
                 mdl, _ = current()
-                return self._send(200, M.vmware_view(mdl, virt()))
+                return self._send(200, M.vmware_view(mdl, virt(), site))
             if p == "/api/switches":
                 mdl, _ = current()
-                v = M.switches_view(mdl, traffic())
+                v = M.switches_view(mdl, traffic(), site)
                 v["snmp"] = {"configured": bool(CFG["snmp"]["community"]), "errors": SNMP_STATE["errors"]}
                 return self._send(200, v)
             if p == "/api/alerts":
@@ -1049,8 +1076,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(aid, str) or not aid or len(aid) > 200:
                     return self._send(400, {"error": "id must be text"})
                 if body.get("unmute"):
+                    sid = MUTES.silence_of(aid)
                     MUTES.unmute(aid)
-                    return self._send(200, {"ok": True})
+                    quiet = bool(sid) and not SRC.unsilence(sid)
+                    _cache["t"] = 0
+                    return self._send(200, {"ok": True, "quiet": quiet})
                 dur = body.get("for")
                 if isinstance(dur, str) and dur in MUTE_FOR:
                     seconds = MUTE_FOR[dur]
@@ -1063,9 +1093,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not alert:
                     return self._send(404, {"error": "this alert is over"})
                 by = body.get("by") if isinstance(body.get("by"), str) else ""
+                old = MUTES.silence_of(aid)
                 if not MUTES.mute(aid, by, seconds, alert.get("severity")):
                     return self._send(400, {"error": "a first name and a duration from 1 minute to 90 days are needed"})
-                return self._send(200, {"ok": True})
+                return self._send(200, {"ok": True, "quiet": quiet_mute(alert, old)})
             if url.path == "/api/building":
                 code, out = building_post(body)
                 return self._send(code, out)

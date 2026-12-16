@@ -124,6 +124,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
 
+      - name: Muting an alert stops its notifications in the real Alertmanager, and only its own
+        run: |
+          pip install pyyaml requests
+          python3 tests/silence_check.py
+
       - name: Prometheus and Grafana read the cockpit with its key; other containers of the host cannot
         run: |
           pip install pyyaml requests

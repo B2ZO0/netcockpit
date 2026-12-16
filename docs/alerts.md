@@ -23,7 +23,9 @@ Every weekday at 8:00 (`MORNING_BRIEFING`, `MORNING_BRIEFING_DAYS`, `NOTIFY_LANG
 
 ## Silences
 
-Alertmanager only listens on the monitoring host (nobody on the network can silence alerts). Open its UI through an SSH tunnel, then *New silence*:
+The simplest way is the **Mute** button of the cockpit: it creates a silence for that one alert, with the same end, and "Show again" ends it.
+
+For anything wider (a whole maintenance window), use Alertmanager itself. It only listens on the monitoring host (nobody on the network can silence alerts). Open its UI through an SSH tunnel, then *New silence*:
 
 ```bash
 ssh -L 9093:127.0.0.1:9093 user@monitoring-host   # then open http://localhost:9093

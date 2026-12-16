@@ -184,6 +184,18 @@ kbd { font: 11px "B612", sans-serif; color: var(--dim); border: 1px solid var(--
 .aitem .sev { align-self: stretch; border-radius: 2px; }
 .aitem b { font-weight: 700; } .aitem .meta { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .aitem .when { font-size: 12px; color: var(--muted); white-space: nowrap; text-align: right; }
+.empty { display: grid; justify-items: center; gap: 6px; padding: 34px 16px; text-align: center; color: var(--muted); }
+.empty > i, .empty > svg { width: 34px; height: 34px; color: var(--violet); opacity: .75; margin-bottom: 4px; }
+.empty b { color: var(--text); font-size: 15px; }
+.empty .muted { max-width: 52ch; }
+/* phone menu: building, language, theme and the buttons of the left rail */
+.pm-sites { display: flex; flex-wrap: wrap; gap: 8px; }
+.pm-sites button, .pm-act, .pm .lk-seg button { min-height: 44px; }
+.pm-sites button { border: 1px solid var(--line2); border-radius: 999px; background: transparent; color: var(--muted); padding: 0 16px; }
+.pm-sites button.on { border-color: var(--violet); color: var(--text); background: color-mix(in srgb, var(--violet) 14%, transparent); }
+.pm-acts { display: grid; gap: 8px; }
+.pm-act { display: flex; align-items: center; gap: 12px; padding: 0 14px; text-align: left; border-radius: 10px; }
+.pm-act i { width: 18px; height: 18px; }
 .calm { display: flex; gap: 12px; align-items: center; color: var(--up); padding: 6px 0; }
 .calm i { width: 20px; height: 20px; }
 
@@ -524,7 +536,7 @@ body.conn-lost .tv-lost { display: block; }
 [data-density="compact"] .panel { padding: 11px 13px; }
 [data-density="compact"] .panel > h2 { margin-bottom: 9px; }
 [data-density="compact"] .grid, [data-density="compact"] .stack, [data-density="compact"] .hero { gap: 11px; }
-/* light install: four or five gauges instead of six, on one full row */
+/* four or five gauges instead of six (light install, a building without hypervisor): one full row */
 @media (min-width: 761px) { .gauges.few { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
   [data-style="classic"] .gauges.few .gauge:nth-child(n+4) { border-top: 0; border-left: 1px solid var(--line); } }
 [data-density="compact"] .mt, [data-density="compact"] .gauges { margin-top: 11px; }
@@ -689,6 +701,11 @@ button.ack-chip:hover { background: color-mix(in srgb, var(--violet) 26%, transp
   [data-style="new"] .verdict { padding: 18px; border-radius: 18px; }
   [data-style="new"] .verdict h2 { font-size: 23px; }
   .ack-btn, .ack-chip { min-height: 40px; }
+  /* top bar: the search is a magnifier until it is tapped, so the title and the building stay readable */
+  #top { gap: 10px; } .top-tools { gap: 8px; } .title { flex: 1 1 auto; overflow: hidden; } .title h1 { overflow: hidden; text-overflow: ellipsis; }
+  #search { width: 40px; height: 40px; padding-right: 0; transition: width .2s; } #search:not(:focus)::placeholder { color: transparent; }
+  #search:focus, #search:not(:placeholder-shown) { width: 148px; padding-right: 10px; }
+  .search-wrap > i { left: 12px; pointer-events: none; } .site-chip { max-width: 116px; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
   /* Setup copy buttons (the command keeps its own room under them) and Topology options: at least 40 px for a finger */
   .cmdbox .copy { min-height: 40px; min-width: 64px; } .cmdbox .cmd { padding-top: 54px; }
   .step summary { display: list-item; padding: 10px 0; line-height: 20px; }

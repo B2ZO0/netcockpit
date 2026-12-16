@@ -130,11 +130,11 @@ Open `http://<host IP>:8088`. The first scan takes **2 to 5 minutes**.
 | Alerts | Everything that is wrong, whatever the source (Prometheus, logs, Zabbix). |
 | TV mode | For the screen on the wall of the IT office: everything on one screen, large, no menu (see below). |
 
-At the bottom of the left rail: the **sources light** (green = connected, red = error, with the reason), the rescan button, **Customize**, the day/night theme and the language.
+At the bottom of the left rail: the **sources light** (green = connected, red = error, with the reason), the rescan button, **Customize**, the day/night theme and the language. On a phone, the sliders button at the top opens the same choices, and the building to show.
 
 **"I'm on it"**: each alert has this button. Your first name then shows next to it for your colleagues ("Taken by Léa · 08:12"), so two people do not work on the same outage. Click your name to give it back. It disappears by itself an hour after the alert ends.
 
-**Mute** (bell button next to "I'm on it"): hide an alert for 1 hour, 24 hours, a time you choose or for good, for the whole team. It leaves the overview, the counters, the TV screen and the morning briefing, and waits in "Muted alerts" at the bottom of the Alerts screen, with who muted it and until when, and "Show again". If it gets worse (warning to critical), it comes back by itself. Telegram and e-mail notifications still go out.
+**Mute** (bell button next to "I'm on it"): hide an alert for 1 hour, 24 hours, a time you choose or for good, for the whole team. It leaves the overview, the counters, the TV screen and the morning briefing, and waits in "Muted alerts" at the bottom of the Alerts screen, with who muted it and until when, and "Show again". If it gets worse (warning to critical), it comes back by itself. Its notifications (Telegram, Discord, e-mail) stay quiet for the same time, and start again with "Show again" or if it gets worse; if Alertmanager does not answer, the cockpit says so.
 
 **Coming up** (overview): the disks of servers with an agent that will really be full within 30 days, the website certificates that expire within 30 days, and the virtualization storage above 80 %.
 

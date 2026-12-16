@@ -659,10 +659,13 @@ def inventory(m):
     return rows
 
 
-def vmware_view(m, vc):
+def vmware_view(m, vc, site=None):
+    """site : les hôtes de ce bâtiment avec toutes leurs VM, plus les VM du bâtiment hébergées ailleurs ; les stockages et les
+    alarmes suivent ce qui reste."""
     if not vc:
         return {"configured": False}
     hosts = []
+    place = {id(n["vm"]): n.get("site") for n in m.nodes.values() if n.get("vm")} if site else {}
     for h in vc.get("hosts") or []:
         nid = next((n["id"] for n in m.nodes.values() if n.get("esxi") is h), None)
         vms = []
@@ -672,16 +675,28 @@ def vmware_view(m, vc):
             vn = next((n for n in m.nodes.values() if n.get("vm") is v), None)
             vms.append(dict(v, id=vn["id"] if vn else None, status=vn["status"] if vn else "unknown",
                             agent=vn.get("agent") if vn else None, alerts=len(vn["alerts"]) if vn else 0,
-                            name=v["name"], ip=v["ips"][0] if v.get("ips") else None))
+                            name=v["name"], ip=v["ips"][0] if v.get("ips") else None, _key=id(v)))
         vms.sort(key=lambda x: (x["power"] != "poweredOn", x["name"].lower()))
         node = m.nodes.get(nid) or {}
+        if site and node.get("site") != site:
+            vms = [x for x in vms if place.get(x.pop("_key", None)) == site]
+            if not vms:
+                continue
+        for x in vms:
+            x.pop("_key", None)
         hosts.append(dict(h, id=nid, status=node.get("status", "unknown"), vms=vms,
                           alerts=[a.get("summary") for a in node.get("alerts", [])],
                           vms_on=sum(1 for v in vms if v["power"] == "poweredOn")))
     orphans = [v for v in vc.get("vms") or [] if not any(v.get("host") == h["name"] for h in vc.get("hosts") or [])]
+    stores, alarms = vc.get("datastores") or [], vc.get("alarms") or []
+    if site:
+        names = {h["name"] for h in hosts}
+        stores = [d for d in stores if names & set(d.get("hosts") or [])]
+        seen = names | {v["name"] for h in hosts for v in h["vms"]} | {d["name"] for d in stores}
+        alarms = [a for a in alarms if a.get("entity") in seen]
+        orphans = []
     return {"configured": True, "up": vc.get("up"), "error": vc.get("error"), "hosts": hosts,
-            "datastores": sorted(vc.get("datastores") or [], key=lambda d: -(d.get("used_pct") or 0)),
-            "alarms": vc.get("alarms") or [], "orphans": len(orphans)}
+            "datastores": sorted(stores, key=lambda d: -(d.get("used_pct") or 0)), "alarms": alarms, "orphans": len(orphans)}
 
 
 def depth(m, nid):
@@ -692,11 +707,11 @@ def depth(m, nid):
     return d
 
 
-def switches_view(m, traffic):
+def switches_view(m, traffic, site=None):
     out = []
     for sid, ports in m.switch_ports.items():
         n = m.nodes.get(sid)
-        if not n:
+        if not n or (site and n.get("site") != site):
             continue
         plist = []
         for pname, p in ports.items():
@@ -714,7 +729,8 @@ def switches_view(m, traffic):
                     "connected": sum(len(p["devices"]) for p in plist), "depth": depth(m, sid)})
     out.sort(key=lambda s: (s["depth"], -s["connected"], s["name"] or ""))
     detected = [public_node(n, light=True) for n in m.nodes.values()
-                if n["role"] in ("network", "wifi", "switch", "firewall", "router", "gateway") and n["id"] not in m.switch_ports]
+                if n["role"] in ("network", "wifi", "switch", "firewall", "router", "gateway") and n["id"] not in m.switch_ports
+                and (not site or n.get("site") == site)]
     return {"switches": out, "detected": detected}
 
 
