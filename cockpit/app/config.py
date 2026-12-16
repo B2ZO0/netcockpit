@@ -37,6 +37,11 @@ PROXMOX_URL = ENV("PROXMOX_URL", "")
 PROXMOX_TOKEN_ID = ENV("PROXMOX_TOKEN_ID", "")          # ex. netcockpit@pve!cockpit
 PROXMOX_TOKEN_SECRET = ENV("PROXMOX_TOKEN_SECRET", "")
 PROXMOX_VERIFY_TLS = ENV("PROXMOX_VERIFY_TLS", "").lower() in ("1", "true", "yes", "on")
+UNIFI_URL = ENV("UNIFI_URL", "")                        # https://unifi.example.local:8443, ou l'adresse de la passerelle
+UNIFI_USER = ENV("UNIFI_USER", "")
+UNIFI_PASSWORD = ENV("UNIFI_PASSWORD", "")
+UNIFI_SITE = ENV("UNIFI_SITE", "")                      # vide = tous les sites que le compte peut voir
+UNIFI_VERIFY_TLS = ENV("UNIFI_VERIFY_TLS", "").lower() in ("1", "true", "yes", "on")
 
 SNMP_COMMUNITY_ENV = ENV("SNMP_COMMUNITY", "")
 

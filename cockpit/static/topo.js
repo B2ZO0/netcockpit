@@ -67,6 +67,7 @@ const Topo = (() => {
       { selector: 'edge[kind="site"]', style: { width: 3, "line-color": C.violet } },
       { selector: 'edge[kind="switch"]', style: { width: 2.6, "line-color": C.violet, "line-opacity": 0.75 } },
       { selector: 'edge[kind="lan"]', style: { "line-style": "dashed", "line-dash-pattern": [4, 4], "line-color": C.line2 } },
+      { selector: 'edge[kind="wifi"]', style: { width: 1.6, "line-style": "dotted", "line-color": C.violet, "line-opacity": 0.75 } },
       { selector: 'edge[kind="vm"]', style: { width: 1.2, "line-color": C.line2 } },
       { selector: 'edge[kind="extra"]', style: { "line-style": "dotted", "line-color": C.violet, "curve-style": "bezier" } },
       { selector: "edge.flow", style: { "line-style": "dashed", "line-dash-pattern": [16, 6] } },

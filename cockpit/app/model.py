@@ -7,6 +7,7 @@ from datetime import datetime
 import config as C
 import snmp as S
 import brands
+from unifi import port_name
 from scanner import ROLE_LABELS, VENDOR_ROLES, classify, is_private
 
 RETAIN_SECONDS = 7 * 86400
@@ -203,7 +204,7 @@ def twins(devices, scan_start, site_of=lambda ip: None):
     return stale, first
 
 
-def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
+def build(cfg, scan, vc, snmp_state, agents, lldp, now=None, unifi=None):
     """Construit le modèle (sans les états en direct)."""
     now = now or time.time()
     m = Model(cfg)
@@ -412,6 +413,10 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
             if m.nodes[sid]["role"] != "phone":
                 links.append((sid, l.get("port_descr") or l.get("port_id"), t, f"{l.get('protocol') or 'LLDP'} ({l.get('interface')})"))
 
+    uni = _Unifi(m, cfg, unifi, switch_id, add_port) if (unifi or {}).get("devices") else None
+    if uni:
+        links = uni.merge(links)
+
     snmp_devices = (snmp_state or {}).get("devices") or []
     if snmp_devices:
         for d in snmp_devices:
@@ -420,7 +425,7 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
             m.nodes[sid]["sys_oid"] = d.get("oid")
             if d.get("model"):
                 m.nodes[sid]["details"]["référence"] = d["model"]
-            for p in d["ports"]:
+            for p in d["ports"] if not (uni and sid in uni.switches) else ():      # ports déjà lus dans UniFi, sous un autre nom
                 add_port(sid, p["name"], None, "SNMP", {"alias": p.get("alias"), "up": p.get("up"),
                                                         "speed_mbps": p.get("speed_mbps"), "mac_count": len(p.get("macs") or [])})
         mac_to_node = {}
@@ -437,6 +442,8 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
                 mac_to_node.setdefault(mac, nid if nid in m.nodes else None)
         mac_to_node = {k: v for k, v in mac_to_node.items() if v}
         for sid, port, tid, proto in S.build_links(snmp_devices, mac_to_node, switch_id):
+            if uni and (sid in uni.switches or (proto == "MAC" and tid in uni.placed)):
+                continue                          # le contrôleur UniFi l'a déjà dit, au port près
             links.append((sid, port, tid, f"SNMP ({proto})"))
 
     # Arbre des switchs : liens switch-switch, racine = le plus connecté
@@ -452,9 +459,12 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
             sw_adj.setdefault(sid, set()).add(tid)
             sw_adj.setdefault(tid, set()).add(sid)
     placed = set()
-    for root in sorted(sw_adj, key=lambda s: -len(sw_adj[s])):
+    order = sorted(sw_adj, key=lambda s: -len(sw_adj[s]))
+    for root in order:
         if root in placed:
             continue
+        if uni:
+            root = uni.root(root, order, sw_adj)
         m.set_parent(root, m.subnet_node(m.nodes[root].get("ip") or ""), kind="lan")
         queue = [root]
         placed.add(root)
@@ -502,6 +512,131 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None):
         if n["role"] in ("internet", "isp"):
             n["site"] = None
     return m
+
+
+class _Unifi:
+    """Ce que dit le contrôleur UniFi, ajouté au modèle : ses switchs et leurs ports, ses bornes, sa passerelle, et où
+    chaque appareil est branché. Ses appareils absents du scan ne sont pas ajoutés à l'inventaire, seulement nommés sur leur port."""
+
+    def __init__(self, m, cfg, state, switch_id, add_port):
+        self.m, self.add_port = m, add_port
+        self.switches, self.placed, self.tops = set(), set(), set()
+        self.nodes = {}                                # MAC de l'équipement UniFi -> nœud
+        by_mac = {}
+        for n in m.nodes.values():
+            for mac in [n.get("mac"), *((n.get("vm") or {}).get("macs") or [])]:
+                if mac:
+                    by_mac.setdefault(str(mac).lower(), n["id"])
+        self.kinds = {d["mac"]: d["kind"] for d in state["devices"]}
+        for d in state["devices"]:
+            found = by_mac.get(d["mac"]) or next((m.by_ip(i) for i in (d["ip"], *d["lan_ips"]) if i and m.by_ip(i) in m.nodes), None)
+            ip = (m.nodes[found].get("ip") if found else None) or d["ip"]
+            name = d["name"] or f"UniFi {d['model'] or d['mac']}"
+            if d["kind"] == "gateway":                 # son adresse dans UniFi est souvent celle d'Internet : jamais un nœud de plus
+                if not found:
+                    continue
+                nid = found
+                m.node(nid, source="unifi")
+            else:
+                seen = switch_id(name, None)           # déjà annoncé à un ESXi ou à un serveur, sous son nom et sans adresse
+                seen = seen if seen and not m.nodes[seen].get("ip") else None
+                nid = found or seen or (m.by_ip(ip) if ip else f"sw:{norm(name)}")
+                if nid in self.nodes.values():         # deux équipements du même nom : jamais confondus
+                    nid = f"sw:{d['mac']}"
+                site, subnet = C.site_of(cfg, ip) if ip else (None, None)
+                new = nid not in m.nodes
+                m.node(nid, ip=ip, source="unifi", site=site, subnet=subnet, alert=d["kind"] != "other")
+                if not cfg["overrides"].get(ip or "", {}).get("role"):
+                    role = {"switch": "switch", "ap": "wifi"}.get(d["kind"]) or ("network" if new else None)
+                    m.nodes[nid]["role"] = role or m.nodes[nid]["role"]
+                if d["kind"] == "switch":
+                    self.switches.add(nid)
+            n = m.nodes[nid]
+            if d["name"] and not (n.get("override_name") or n.get("watch_name")):
+                n["name"] = d["name"]
+            n["mac"] = n.get("mac") or d["mac"]
+            n["vendor"] = n.get("vendor") or "Ubiquiti"
+            n["unifi"] = {"up": d["up"], "clients": d["clients"] if d["kind"] == "ap" else None}
+            n["os"] = n.get("os") or f"UniFi {d['version']}".strip()
+            if d["model"]:
+                n["details"]["référence"] = d["model"]
+            n["name"] = n.get("name") or name
+            self.nodes[d["mac"]] = by_mac[d["mac"]] = nid
+        self.by_mac, self.state = by_mac, state
+        for d in state["devices"]:
+            nid = self.nodes.get(d["mac"])
+            if nid and d["kind"] in ("switch", "gateway"):
+                for p in d["ports"]:
+                    add_port(nid, port_name(p["n"]), None, "UniFi", {"alias": p["alias"], "up": p["up"], "speed_mbps": p["speed_mbps"],
+                                                                     "poe_w": p["poe_w"] if p["up"] else None, "off": p["off"], "uplink": p["uplink"]})
+
+    def merge(self, links):
+        """Liens des ESXi et des serveurs Linux vers un switch UniFi : même port, mais nommé « 0/3 » ; puis ceux d'UniFi."""
+        m, out = self.m, []
+        for sid, port, tid, via in links:
+            n = re.search(r"(\d+)\D*$", str(port or "")) if sid in self.switches else None
+            out.append((sid, port_name(int(n[1])) if n else port, tid, via))
+        parents = {}
+        for d in self.state["devices"]:
+            nid, up = self.nodes.get(d["mac"]), d["uplink"]
+            par = self.nodes.get(up["mac"])
+            if not nid or not par or par == nid:
+                continue
+            parents[nid] = par
+            if up["wireless"]:
+                m.set_parent(nid, par, label="Wi-Fi", kind="wifi")       # borne reliée par radio à une autre
+                self.placed.add(nid)
+            else:
+                self.plug(out, par, up["port"], nid)
+                mine = next((p["n"] for p in d["ports"] if p["uplink"]), None)
+                if mine and nid in self.switches:
+                    if par in self.switches:
+                        out.append((nid, port_name(mine), par, "UniFi"))
+                    else:
+                        self.add_port(nid, port_name(mine), par, "UniFi")
+        self.tops = {s for s in self.switches if parents.get(s) not in self.switches}
+        for c in self.state["clients"]:
+            on, tid = self.nodes.get(c["on"]), self.by_mac.get(c["mac"])
+            if tid is None and c["ip"] and m.by_ip(c["ip"]) in m.nodes:
+                tid = m.by_ip(c["ip"])
+                if not m.nodes[tid].get("mac"):                           # réseau routé : le scan ne voit pas son adresse MAC
+                    m.nodes[tid]["mac"] = c["mac"]
+            if not on or tid == on or c["mac"] in self.kinds:
+                continue
+            if not c["wired"]:
+                if tid and m.nodes[tid]["role"] != "vm":
+                    m.set_parent(tid, on, label="Wi-Fi", kind="wifi")
+                    self.placed.add(tid)
+            elif tid:
+                self.plug(out, on, c["port"], tid)
+            elif c["port"] and (on in self.switches or on in m.switch_ports):
+                self.add_port(on, port_name(c["port"]), None, "UniFi")
+                others = m.switch_ports[on][port_name(c["port"])].setdefault("others", [])
+                others.append(c["name"] or c["ip"] or c["mac"])
+        return out
+
+    def plug(self, out, on, port, tid):
+        """tid est branché sur ce port. Sur la passerelle, le port est noté sans déplacer l'appareil sur la carte : il reste
+        rangé sous son réseau."""
+        if self.m.nodes[tid]["role"] == "vm" and on not in self.switches:
+            return
+        self.placed.add(tid)
+        if on in self.switches:
+            out.append((on, port_name(port) if port else None, tid, "UniFi"))
+        elif self.m.nodes[on]["role"] == "wifi":
+            self.m.set_parent(tid, on, label=port_name(port) if port else None, kind="switch")
+        elif port:
+            self.add_port(on, port_name(port), tid, "UniFi")
+
+    def root(self, default, order, adj):
+        """Entre switchs UniFi seulement, le contrôleur sait lequel est en haut : celui relié à la passerelle."""
+        group, todo = {default}, [default]
+        while todo:
+            for nb in adj.get(todo.pop(), ()):
+                if nb not in group:
+                    group.add(nb)
+                    todo.append(nb)
+        return next((s for s in order if s in group and s in self.tops), default) if group <= self.switches else default
 
 
 # ---------------------------------------------------------------- état en direct
@@ -560,8 +695,10 @@ def apply_live(m, live):
                 st = "down"
             else:
                 st = "absent"      # poste éteint, portable parti... : pas une panne
-        elif alive_agent is False:
+        elif alive_agent is False or (n.get("unifi") or {}).get("up") is False:
             st = "down"
+        elif (n.get("unifi") or {}).get("up"):
+            st = "up"                  # hors de portée du ping, mais le contrôleur UniFi l'entend
         elif n.get("present"):
             st = "up"
         elif n.get("last_seen"):
@@ -649,7 +786,7 @@ def inventory(m):
             continue
         sw, port = None, None
         p = m.nodes.get(n.get("parent") or "")
-        if p and n.get("link_kind") == "switch":
+        if p and n.get("link_kind") in ("switch", "wifi"):
             sw, port = p["name"], n.get("link")
         rows.append({"id": n["id"], "status": n["status"], "name": n["name"], "dns": n.get("dns"), "netbios": n.get("netbios"),
                      "ip": n.get("ip"), "mac": n.get("mac"), "vendor": n.get("vendor"), "brand": n.get("brand"), "type": n["role_label"], "role": n["role"],
@@ -720,13 +857,13 @@ def switches_view(m, traffic, site=None):
             devs = [m.nodes[d] for d in p["devices"] if d in m.nodes]
             t = traffic.get((n.get("ip"), pname), {})
             plist.append({"name": pname, "alias": p.get("alias"), "up": p.get("up", True if devs else None), "vms": p.get("vms", 0),
-                          "speed_mbps": p.get("speed_mbps"), "mac_count": p.get("mac_count"),
+                          "speed_mbps": p.get("speed_mbps"), "mac_count": p.get("mac_count"), "poe_w": p.get("poe_w"), "off": bool(p.get("off")), "uplink": bool(p.get("uplink")), "others": (p.get("others") or [])[:6],
                           "via": sorted(v for v in p["via"] if v != "SNMP") or sorted(p["via"]), "in_bps": t.get("in"), "out_bps": t.get("out"),
                           "devices": [{"id": d["id"], "name": d["name"], "ip": d.get("ip"), "status": d["status"],
                                        "role": d["role"], "role_label": d["role_label"]} for d in devs]})
         plist.sort(key=lambda p: port_sort_key(p["name"]))
         out.append({"id": sid, "name": n["name"], "ip": n.get("ip"), "status": n["status"], "role": n["role"],
-                    "model": n["details"].get("référence") or n["details"].get("modèle"), "snmp": bool(n.get("snmp")), "sources": n["sources"],
+                    "model": n["details"].get("référence") or n["details"].get("modèle"), "snmp": bool(n.get("snmp")), "unifi": "unifi" in n["sources"], "sources": n["sources"],
                     "site": n.get("site"), "ports": plist,
                     "connected": sum(len(p["devices"]) for p in plist), "depth": depth(m, sid)})
     out.sort(key=lambda s: (s["depth"], -s["connected"], s["name"] or ""))

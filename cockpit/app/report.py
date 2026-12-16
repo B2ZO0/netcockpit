@@ -46,7 +46,7 @@ def collect(mdl, virt, snmp_devices, feats, light=False):
             "networks": sum(1 for n in mdl.nodes.values() if n["role"] == "subnet"),
             "hypervisors": dict(hyp), "vms": len((virt or {}).get("vms") or []), "virt_up": (virt or {}).get("up"),
             "gear": [dict(v, kind=k, brand=b) for (k, b), v in sorted(gear.items(), key=lambda x: (x[0][0] not in ("switch", "firewall", "router"), x[0]))],
-            "agents": dict(agents), "zabbix": bool(feats.get("zabbix")), "snmp": bool(feats.get("snmp")), "ai": bool(feats.get("ai"))}
+            "agents": dict(agents), "zabbix": bool(feats.get("zabbix")), "snmp": bool(feats.get("snmp")), "unifi": bool(feats.get("unifi")), "ai": bool(feats.get("ai"))}
 
 
 def markdown(d, host):
@@ -54,7 +54,7 @@ def markdown(d, host):
     yes = lambda v: "yes" if v else "no"
     out = ["### NetCockpit compatibility report", "", "Brands, versions and counts only: no address, no name.", ""]
     out += [f"- {k}: {v}" for k, v in host]
-    out.append(f"- Install: {'light' if d['light'] else 'full'} · Zabbix: {yes(d['zabbix'])} · SNMP: {yes(d['snmp'])} · AI: {yes(d['ai'])}")
+    out.append(f"- Install: {'light' if d['light'] else 'full'} · Zabbix: {yes(d['zabbix'])} · SNMP: {yes(d['snmp'])} · UniFi: {yes(d.get('unifi'))} · AI: {yes(d['ai'])}")
     out.append(f"- Network: {d['devices']} devices in {d['networks']} networks")
     if d["hypervisors"]:
         out.append("- Hypervisors: " + ", ".join(f"{n} × {v}" for v, n in sorted(d["hypervisors"].items())) + f" · {d['vms']} VMs" + ("" if d["virt_up"] else " · connection in error"))

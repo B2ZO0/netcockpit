@@ -91,6 +91,7 @@ Adresse de la passerelle / du firewall [192.168.10.254] :
 VMware : adresse du vCenter ou de l'ESXi (IP ou nom, Entrée pour passer) : 192.168.10.5
 Utilisateur en lecture seule : supervision
 Mot de passe de cet utilisateur (rien ne s'affiche) :
+Contrôleur UniFi Network : adresse (Entrée pour passer) :
 Switchs et firewall : communauté SNMP en lecture seule, ou v3 (Entrée pour passer) :
 Notifications Telegram : jeton du bot (Entrée pour passer) :
 Installer Zabbix (VMware natif, découverte SNMP, ~0,5 Go de RAM) ? o/n [o] :
@@ -104,7 +105,7 @@ Ce que chaque réponse change :
 | Bâtiments et réseaux | Ce qui est scanné, et comment l'inventaire et la topologie sont regroupés. Un bâtiment peut avoir plusieurs réseaux. Un réseau s'écrit `192.168.20.0/24` (ou `192.168.20.0` : le `/24` est ajouté). |
 | DNS internes | Les noms des machines (Active Directory) au lieu des adresses IP. Laisse vide si tu n'en as pas : l'écran Mise en route propose alors les contrôleurs de domaine qu'il trouve, sans s'en servir tant que tu n'as pas confirmé. |
 | Passerelle / firewall | Surveillée en critique : si elle tombe, tout le reste est grisé au lieu de déclencher 80 alertes. |
-| VMware, SNMP, Telegram | Optionnels : Entrée pour passer, tu pourras les ajouter plus tard. |
+| VMware, UniFi, SNMP, Telegram | Optionnels : Entrée pour passer, tu pourras les ajouter plus tard. |
 
 Ensuite `setup.sh` démarre tout et affiche les adresses :
 
@@ -347,7 +348,7 @@ L'heure est celle du fuseau `TZ` de `.env`. Si le cockpit était arrêté à l'h
 Sans rien faire, le cockpit reconnaît les switchs vus par les ESXi (CDP/LLDP) et par les serveurs Linux équipés de l'agent. Pour la **carte complète port par port** (qui est branché où, trafic, erreurs), il faut un accès **SNMP en lecture seule** :
 
 - **Switchs gérés par quelqu'un d'autre (prestataire)** : demande-lui une communauté SNMP v2c ou un compte SNMPv3 en lecture seule, autorisé depuis l'IP de la VM.
-- **Ubiquiti UniFi** : dans *UniFi Network → Settings → CyberSecure → Traffic Logging*, active **SNMP** en version v1/v2c et choisis une communauté (change `public`). Les switchs **USW Flex et Ultra ne gèrent pas le SNMP** ([documentation Ubiquiti](https://help.ui.com/hc/en-us/articles/33502980942615-SNMP-Monitoring-in-UniFi-Network)). Les switchs UniFi annoncent aussi leurs voisins en LLDP, ce que le cockpit lit via les ESXi. Sans passerelle UniFi sur le site, la page l'indique et le réglage peut ne pas arriver aux switchs : vérifie avec `snmpget -v2c -c 'communauté' IP-du-switch 1.3.6.1.2.1.1.5.0` (paquet `snmp`) avant de le donner à l'assistant.
+- **Ubiquiti UniFi** : connecte le [contrôleur](#contrôleur-unifi) plus bas, ça marche pour tous les switchs UniFi et sans SNMP. En SNMP à la place : dans *UniFi Network → Settings → CyberSecure → Traffic Logging*, active **SNMP** en version v1/v2c et choisis une communauté (change `public`). Les switchs **USW Flex et Ultra ne gèrent pas le SNMP** ([documentation Ubiquiti](https://help.ui.com/hc/en-us/articles/33502980942615-SNMP-Monitoring-in-UniFi-Network)). Les switchs UniFi annoncent aussi leurs voisins en LLDP, ce que le cockpit lit via les ESXi. Sans passerelle UniFi sur le site, la page l'indique et le réglage peut ne pas arriver aux switchs : vérifie avec `snmpget -v2c -c 'communauté' IP-du-switch 1.3.6.1.2.1.1.5.0` (paquet `snmp`) avant de le donner à l'assistant.
 - **Cisco** : `snmp-server community <communauté> RO` (avec une ACL limitée à l'IP de la VM, c'est mieux).
 - **SNMPv3** (un nom et des mots de passe au lieu d'un mot partagé, rien de lisible sur le réseau ; souvent exigé avec Cisco ou Aruba) : crée un compte en lecture seule sur les switchs, puis réponds `v3` à la question SNMP de l'assistant. Il demande le nom, l'authentification (SHA, SHA256…), le chiffrement (AES, AES256…) et leurs mots de passe, qui restent dans `.env`. Sur un Cisco Catalyst :
 
@@ -362,6 +363,22 @@ Sans rien faire, le cockpit reconnaît les switchs vus par les ESXi (CDP/LLDP) e
 Puis `./setup.sh --configure` : réponds à la question SNMP avec la communauté (ou `v3`), puis les IP des switchs et du firewall. L'écran **Switchs** affiche chaque port en moins de 5 minutes.
 
 Les switchs Cisco (IOS, IOS XE, CBS), HPE Aruba (CX, 2530, 2930), Netgear, TP-Link, MikroTik, Juniper EX et D-Link sont reconnus par marque et modèle, chacun avec sa façon de numéroter ses ports. C'est testé sur des réponses simulées, écrites d'après la documentation des constructeurs, pas encore sur le matériel : si un port, un voisin ou un modèle est faux chez toi, [dis-le](https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml).
+
+### Contrôleur UniFi
+
+> **Expérimental.** Vérifié avec un contrôleur simulé dans les tests automatiques ; pas encore testé sur un vrai. [Dis ce qui marche ou pas](https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml).
+
+Avec des switchs ou des bornes UniFi, NetCockpit peut lire le **contrôleur UniFi Network** (une passerelle, une CloudKey, ou l'application sur un serveur) au lieu du SNMP. Il affiche chaque port (lien, vitesse, puissance PoE, trafic, ce qui est branché), chaque borne avec les appareils sur son Wi-Fi, et quel switch dépend de quel autre. Ça marche pour les USW Flex et Ultra, qui n'ont pas de SNMP, et sans passerelle UniFi.
+
+1. Dans UniFi Network, *Settings → Admins & Users* : crée un administrateur avec *Restrict to local access only* et le rôle **View Only**. Un compte lié à ui.com demande un deuxième facteur et ne marche pas ici.
+2. `./setup.sh --configure` : donne l'adresse du contrôleur, puis ce compte. Sans port, NetCockpit essaie 8443 (application sur un serveur), 443 (passerelle, CloudKey) et 11443 (UniFi OS Server) ; sinon écris-le : `https://192.0.2.10:8443`.
+3. L'écran **Switchs** se remplit en deux minutes.
+
+- **Lecture seule** : à part se connecter, NetCockpit ne fait que lire. Les clés que le contrôleur met dans ses réponses ne sont jamais gardées.
+- **Plusieurs sites UniFi** : tous ceux que le compte peut voir sont lus. Un seul : `UNIFI_SITE=nom` dans `.env`.
+- **D'autres marques à côté d'UniFi** : les deux marchent ensemble, le SNMP pour les autres. Un switch UniFi lu aussi en SNMP n'apparaît qu'une fois, avec les ports du contrôleur.
+- Un appareil que le scan n'a pas vu est nommé sur son port, mais pas ajouté à l'inventaire : ajoute son réseau à la configuration.
+- Le contrôleur ne répond plus : une alerte au bout de 10 minutes (installation complète), et les derniers ports connus restent à l'écran une heure.
 
 ## 11. Mettre à jour sans rien perdre
 

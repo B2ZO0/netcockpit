@@ -48,6 +48,10 @@ After any change: `./setup.sh`.
 | `ZABBIX_WEB_PORT`, `ZABBIX_*_PASSWORD` | Zabbix web port and generated passwords. |
 | `VCENTER_URL` | `https://vcenter.example.local/sdk` **or** a standalone ESXi: `https://10.10.0.5/sdk`. |
 | `VCENTER_USER`, `VCENTER_PASSWORD` | Read-only account (see below). Quote values containing `$`: `'pa$$word'`. |
+| `UNIFI_URL` | UniFi Network controller: `https://192.0.2.10:8443`, or the address of a UniFi gateway or CloudKey. Empty = none. |
+| `UNIFI_USER`, `UNIFI_PASSWORD` | Local account of the controller, View Only role. |
+| `UNIFI_SITE` | Name of one UniFi site. Empty = every site the account can see. |
+| `UNIFI_VERIFY_TLS` | `true` to check the controller's certificate (it must be signed by a known authority). |
 | `SNMP_COMMUNITY` | Read-only SNMP v2c community. |
 | `SNMP_V3_USER` | Read-only SNMPv3 account, tried before the community. Empty = none. Zabbix does not use it. |
 | `SNMP_V3_AUTH_PROTOCOL`, `SNMP_V3_AUTH_PASSWORD` | `MD5`, `SHA` (default), `SHA224`, `SHA256`, `SHA384`, `SHA512`. At least 8 characters. |

@@ -9,6 +9,7 @@ Rules live in `prometheus/rules/*.yml` (metrics) and `loki/rules/fake/*.yml` (lo
 | VMware | Host disconnected · vCenter alarm (red = critical) · VM just powered off · vCenter unreachable · datastore > 85 % / > 95 % · host CPU / RAM saturated |
 | Zabbix | Every Zabbix problem (except pings already covered by Prometheus) · Zabbix unreachable |
 | SNMP | Port saturated (> 85 % for 15 min) · port errors · SNMP device silent |
+| UniFi | Controller no longer answering (10 min) |
 | Logs | SSH brute force · disk I/O errors · OOM killer · critical journald messages · critical Windows events |
 | Self-monitoring | A monitoring component is down · discovery stuck · Watchdog (always firing, proves the pipeline works) |
 

@@ -486,30 +486,30 @@
   App.register("switches", {
     async render(el) {
       const d = await api("api/switches");
-      $("#page-sub").textContent = t("sw.sub", { n: d.switches.length }) + (d.snmp.configured ? t("sw.snmp") : "");
+      $("#page-sub").textContent = t("sw.sub", { n: d.switches.length }) + (d.snmp.configured ? t("sw.snmp") : "") + (d.unifi && d.unifi.up ? t("sw.unifi") : "");
       const sw = d.switches.map((s) => {
         const named = s.ports.length >= 8 && s.ports.every((p) => /\d/.test(p.name));
         const grid = named ? `<div class="ports">${s.ports.map((p) => {
           const dev = p.devices[0]; const bad = p.devices.some((x) => ["down", "critical"].includes(x.status));
           const up = p.uplink || (p.mac_count > 6) || (p.devices.some((x) => ["switch", "network", "firewall", "router"].includes(x.role)));
           const cls = dev || p.vms ? `dev${bad ? " bad" : ""}${up ? " uplink" : ""}` : p.up ? "up" : "";
-          const tip = `${p.name}${p.alias ? ` (${p.alias})` : ""} : ${p.devices.map((x) => x.name + (x.ip ? " " + x.ip : "")).join(", ") || (p.up ? t("sw.active") : t("sw.free"))}${p.vms ? ` + ${p.vms} VM` : ""}${p.speed_mbps ? `, ${speed(p.speed_mbps)}` : ""}${p.in_bps != null ? `, ↓ ${fmt.bps(p.in_bps)} ↑ ${fmt.bps(p.out_bps)}` : ""}`;
+          const tip = `${p.name}${p.alias ? ` (${p.alias})` : ""} : ${p.devices.map((x) => x.name + (x.ip ? " " + x.ip : "")).join(", ") || (p.others || []).join(", ") || (p.off ? t("sw.off") : p.up ? t("sw.active") : t("sw.free"))}${p.vms ? ` + ${p.vms} VM` : ""}${p.speed_mbps ? `, ${speed(p.speed_mbps)}` : ""}${p.poe_w ? `, PoE ${fmt.watts(p.poe_w)}` : ""}${p.in_bps != null ? `, ↓ ${fmt.bps(p.in_bps)} ↑ ${fmt.bps(p.out_bps)}` : ""}`;
           return `<div class="port ${cls}" title="${esc(tip)}" ${dev ? `data-node="${esc(dev.id)}"` : ""}>${esc((p.name.match(/(\d+)\D*$/) || [, p.name])[1])}</div>`;
         }).join("")}</div>` : "";
-        const rows = s.ports.filter((p) => p.devices.length || p.vms).map((p) => `<tr class="row" ${p.devices[0] ? `data-node="${esc(p.devices[0].id)}"` : ""}>
-          <td class="mono">${esc(p.name)}</td><td>${p.devices.map((x) => `<div class="namecell">${lamp(x.status)}${roleIcon(x.role)}<b>${esc(x.name)}</b><span class="muted mono">${esc(x.ip || "")}</span></div>`).join("")}${p.vms ? `<span class="muted">${t("sw.vms", { n: p.vms })}</span>` : ""}</td>
-          <td class="muted">${esc(p.alias || "")}</td><td class="muted">${speed(p.speed_mbps)}</td>
+        const rows = s.ports.filter((p) => p.devices.length || p.vms || (p.others || []).length).map((p) => `<tr class="row" ${p.devices[0] ? `data-node="${esc(p.devices[0].id)}"` : ""}>
+          <td class="mono">${esc(p.name)}</td><td>${p.devices.map((x) => `<div class="namecell">${lamp(x.status)}${roleIcon(x.role)}<b>${esc(x.name)}</b><span class="muted mono">${esc(x.ip || "")}</span></div>`).join("")}${p.vms ? `<span class="muted">${t("sw.vms", { n: p.vms })}</span>` : ""}${(p.others || []).length ? `<span class="muted">${esc(p.others.join(", "))}</span>` : ""}</td>
+          <td class="muted">${esc(p.alias || "")}</td><td class="muted">${[speed(p.speed_mbps), p.poe_w ? `PoE ${fmt.watts(p.poe_w)}` : ""].filter(Boolean).join(" · ")}</td>
           <td class="num muted">${p.in_bps != null ? `↓ ${fmt.bps(p.in_bps)} ↑ ${fmt.bps(p.out_bps)}` : ""}</td><td class="muted">${esc(p.via.join(", "))}</td></tr>`).join("");
         return `<div class="panel"><div class="sw-head"><div class="tile-ic" style="--c:var(--${esc(s.status || "unknown")})">${icon("switch")}</div>
           <div style="flex:1"><h3 style="margin:0" class="click" data-node="${esc(s.id)}">${esc(s.name)}</h3><div class="muted" style="font-size:12.5px"><span class="mono">${esc(s.ip || t("sw.unknownIp"))}</span>${s.model ? ", " + esc(s.model) : ""}${s.site ? ", " + esc(I18n.name(s.site)) : ""}</div></div>
-          <div style="text-align:right">${statusBadge(s.status)}<div class="muted" style="font-size:12px;margin-top:4px">${t("sw.connected", { n: s.connected })}, ${s.snmp ? "SNMP" : t("sw.seenBy", { s: esc(s.sources.join(", ")) })}</div></div></div>
+          <div style="text-align:right">${statusBadge(s.status)}<div class="muted" style="font-size:12px;margin-top:4px">${t("sw.connected", { n: s.connected })}, ${s.unifi ? "UniFi" : s.snmp ? "SNMP" : t("sw.seenBy", { s: esc(s.sources.join(", ")) })}</div></div></div>
           ${grid}${named ? `<div class="legend" style="margin-bottom:12px"><span><i class="sq" style="--c:var(--info)"></i>${t("sw.legDev")}</span><span><i class="sq" style="--c:var(--magenta)"></i>${t("sw.legUp")}</span><span><i class="sq" style="--c:var(--up)"></i>${t("sw.legActive")}</span><span><i class="sq" style="--c:var(--line2)"></i>${t("sw.legFree")}</span></div>` : ""}
           <div style="max-height:380px;overflow:auto"><table class="t"><thead><tr><th>${t("col.port")}</th><th>${t("col.plugged")}</th><th>${t("col.desc")}</th><th>${t("col.speed")}</th><th>${t("col.traffic")}</th><th>${t("col.source")}</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
       }).join("");
       const detected = d.detected.length ? `<div class="panel"><h2>${t("sw.detected")}</h2><table class="t"><tbody>${d.detected.map((n) =>
         `<tr class="row" data-node="${esc(n.id)}"><td><div class="namecell">${lamp(n.status)}${roleIcon(n.role)}<b>${esc(n.name)}</b></div></td><td class="mono">${esc(n.ip || "")}</td><td class="muted">${esc(roleLabel(n))}</td><td class="muted">${esc(I18n.name(n.site || ""))}</td></tr>`).join("")}</tbody></table></div>` : "";
       const errs = Object.entries(d.snmp.errors || {});
-      const notice = !d.snmp.configured ? `<div class="notice"><h3>${t("sw.noticeTitle")}</h3>${t("sw.noticeBody")}
+      const notice = d.unifi && !d.unifi.up ? `<div class="notice"><h3>${t("sw.unifiErr")}</h3>${esc(d.unifi.error || "")}</div>` : !d.snmp.configured && !d.unifi ? `<div class="notice"><h3>${t("sw.noticeTitle")}</h3>${t("sw.noticeBody")}
         ${errs.length ? `<div style="margin-top:8px;color:var(--warning)">${t("sw.snmpErr")}${errs.map(([k, v]) => esc(`${k} : ${v}`)).join(", ")}</div>` : ""}</div>` : "";
       el.innerHTML = `<div class="stack">${notice}${sw || `<div class="panel">${App.state.site ? empty("switch", t("sw.noneHere", { s: esc(I18n.name(App.state.site)) }), t("flt.hint", { all: esc(App.allSites()) })) : empty("switch", t("sw.none"))}</div>`}${detected}</div>`;
       bindNodes(el);
@@ -617,9 +617,9 @@
   // ================================================================ MISE EN ROUTE
   const ANCHORS = {
     fr: { sites: "5-ajouter-un-bâtiment-ou-changer-dadressage", vmware: "6-connecter-vmware-vcenter-ou-esxi-seul", zabbix: "7-zabbix",
-      agents: "8-installer-les-agents-sur-les-serveurs", notif: "9-recevoir-les-alertes-sur-telegram", brief: "le-brief-du-matin", snmp: "10-voir-les-ports-des-switchs-snmp-ubiquiti-unifi", full: "installation-légère", trouble: "12-dépannage" },
+      agents: "8-installer-les-agents-sur-les-serveurs", notif: "9-recevoir-les-alertes-sur-telegram", brief: "le-brief-du-matin", snmp: "10-voir-les-ports-des-switchs-snmp-ubiquiti-unifi", unifi: "contrôleur-unifi", full: "installation-légère", trouble: "12-dépannage" },
     en: { sites: "5-add-a-building-or-change-addressing", vmware: "6-connect-vmware-vcenter-or-standalone-esxi", zabbix: "7-zabbix",
-      agents: "8-install-the-server-agents", notif: "9-get-alerts-on-telegram", brief: "the-morning-briefing", snmp: "10-see-switch-ports-snmp-ubiquiti-unifi", full: "light-install", trouble: "12-troubleshooting" },
+      agents: "8-install-the-server-agents", notif: "9-get-alerts-on-telegram", brief: "the-morning-briefing", snmp: "10-see-switch-ports-snmp-ubiquiti-unifi", unifi: "unifi-controller", full: "light-install", trouble: "12-troubleshooting" },
   };
   // jeton des agents, demandé par la personne connectée (bouton) : gardé en mémoire de cette page seulement
   let shownToken = "";
@@ -689,6 +689,10 @@
     if (!d.light) add({ key: "zabbix", essential: !!zb.enabled, optional: !zb.enabled, title: t("su.zb.t"),
       state: !zb.enabled ? "off" : zb.up ? "done" : "warn",
       sum: !zb.enabled ? t("su.zb.off") : zb.up ? t("su.zb.ok") : t("su.zb.err", { e: zb.error || "?" }), how: `<p>${t("su.zb.how")}</p>` });
+    const un = d.unifi || {};       // proposé seulement avec du matériel Ubiquiti sur le réseau
+    if (un.configured || un.detected) add({ key: "unifi", optional: true, title: t("su.un.t"), state: un.up ? "done" : un.configured ? "warn" : "todo",
+      sum: un.up ? t("su.un.ok", { n: un.switches, a: t("su.un.aps", { n: un.aps }) }) : un.configured ? t("su.un.err", { e: un.error || "?" }) : t("su.un.seen", { n: un.detected }),
+      how: `<p>${t("su.un.how")}</p>${conf}` });
     const sn = d.snmp || {};
     add({ key: "snmp", optional: true, title: t("su.sn.t"), state: sn.configured ? (sn.errors ? "warn" : "done") : "todo",
       sum: sn.configured ? t("su.sn.ok", { n: sn.devices, e: sn.errors ? t("su.sn.errs", { n: sn.errors }) : "" }) + ((sn.waiting || []).length ? ` ${t("su.sn.waiting", { l: sn.waiting.join(", ") })}` : "") : t("su.sn.none"),

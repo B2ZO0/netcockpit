@@ -16,6 +16,16 @@ groups:
         annotations:
           summary: "Zabbix ne répond plus au cockpit"
 
+  - name: unifi
+    rules:
+      - alert: UniFiInjoignable
+        expr: cockpit_unifi_up == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Le contrôleur UniFi ne répond plus au cockpit"
+          description: "{{ $labels.error }}"
+
   - name: snmp
     rules:
       - alert: PortSwitchSature

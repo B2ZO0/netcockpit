@@ -190,11 +190,12 @@ PHRASE = {
     "ESXiCPUSature": ("processeur de l'hôte saturé", "host CPU saturated"),
     "ESXiMemoireSaturee": ("mémoire de l'hôte saturée", "host memory saturated"),
     "ZabbixInjoignable": ("Zabbix ne répond plus au cockpit", "Zabbix no longer answers the cockpit"),
+    "UniFiInjoignable": ("Le contrôleur UniFi ne répond plus au cockpit", "The UniFi controller no longer answers the cockpit"),
     "PortSwitchSature": ("port saturé", "port saturated"),
     "PortSwitchErreurs": ("erreurs sur le port", "port errors"),
     "EquipementSNMPMuet": ("ne répond plus en SNMP", "no SNMP answer"),
 }
-NO_SUBJECT = {"InternetCoupe", "DecouverteReseauBloquee", "VCenterInjoignable", "ZabbixInjoignable"}
+NO_SUBJECT = {"InternetCoupe", "DecouverteReseauBloquee", "VCenterInjoignable", "ZabbixInjoignable", "UniFiInjoignable"}
 
 
 def _plural(forms, n, lg, **kw):

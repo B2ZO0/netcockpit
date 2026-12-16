@@ -44,7 +44,7 @@ const Paper = (() => {
     const color = (n) => (n.role === "subnet" ? EDGE.net : EDGE[n.category] || EDGE.network);
 
     function box(n, x, y, o = {}) {
-      const c = o.again ? LINE : color(n), sub = [n.role === "subnet" ? n.subnet : n.ip !== n.name ? n.ip : "", n.link ? t("pa.port", { p: n.link }) : "", o.elsewhere ? t("pa.in", { s: nm(n.site) }) : ""].filter(Boolean).join(" · ");
+      const c = o.again ? LINE : color(n), sub = [n.role === "subnet" ? n.subnet : n.ip !== n.name ? n.ip : "", n.link === "Wi-Fi" ? n.link : n.link ? t("pa.port", { p: String(n.link).replace(/^Port /, "") }) : "", o.elsewhere ? t("pa.in", { s: nm(n.site) }) : ""].filter(Boolean).join(" · ");
       const l2 = o.again ? t("pa.again") : sub || (opts.role ? opts.role(n) : "");
       return `<g><rect x="${n1(x)}" y="${n1(y)}" width="${BW}" height="${BH}" rx="7" fill="#ffffff" stroke="${c}" stroke-width="${o.again ? 1 : 1.5}"${o.again || o.elsewhere || n.role === "subnet" ? ' stroke-dasharray="5 3"' : ""}/>`
         + icon(n.role, x + 8, y + 13, 18, c) + text(x + 32, y + 19, cut(nm(n.name) || n.ip, BW - 38, 11), 11, { bold: true, fill: o.again ? SOFT : INK })
@@ -117,7 +117,7 @@ const Paper = (() => {
       function wire(depth, toY, from, n) {    // trait depuis le parent : horizontal, ou en équerre s'il est plus haut
         if (!from || from.page !== p || depth > maxDepth) return;
         const x0 = colX(from.depth) + BW, xm = x0 + GX / 2, x1 = colX(depth), y0 = from.y + BH / 2, y1 = toY + BH / 2;
-        const dash = n.link_kind === "lan" && n.role !== "subnet" ? ' stroke-dasharray="4 3"' : "";
+        const dash = (n.link_kind === "lan" || n.link_kind === "wifi") && n.role !== "subnet" ? ' stroke-dasharray="4 3"' : "";
         p.body.push(`<path d="M${n1(x0)} ${n1(y0)}H${n1(xm)}V${n1(y1)}H${n1(x1)}" fill="none" stroke="${LINE}" stroke-width="1.2"${dash}/>`);
       }
       const room = (h) => { if (y + h > BOTTOM) again(); };
@@ -133,7 +133,7 @@ const Paper = (() => {
           wire(depth, y, from, take[0].link_kind === "lan" ? { link_kind: "lan" } : {});
           p.body.push(`<rect x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}" rx="7" fill="#fafbfd" stroke="${RULE}"/>`);
           take.forEach((n, k) => {
-            const cx = x + Math.floor(k / per) * LC + 8, cy = y + LP + (k % per) * LH + 9.5, port = n.link ? cut(n.link, 34, 8) : "";
+            const cx = x + Math.floor(k / per) * LC + 8, cy = y + LP + (k % per) * LH + 9.5, port = n.link ? cut(String(n.link).replace(/^Port /, ""), 34, 8) : "";
             const ip = n.ip && n.name !== n.ip ? n.ip : "", pw = port ? 36 : 0;
             p.body.push(icon(n.role, cx, cy - 8.5, 10, color(n)), (port ? text(cx + 14, cy, port, 8, { fill: ACCENT }) : ""),
               text(cx + 14 + pw, cy, cut(nm(n.name) || n.ip, LC - 22 - pw - (ip ? 72 : 8), 9), 9), ip ? text(cx + LC - 14, cy, ip, 8.5, { fill: SOFT, anchor: "end" }) : "");

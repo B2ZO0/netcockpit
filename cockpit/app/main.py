@@ -27,6 +27,7 @@ import snmp as S
 import sources as SRC
 import tls
 from proxmox import Proxmox, merge_states
+from unifi import Unifi
 from vcenter import VCenter
 from zabbix import Zabbix
 
@@ -81,6 +82,8 @@ def save_state():
 VC = VCenter(C.VCENTER_URL, C.VCENTER_USER, C.VCENTER_PASSWORD, C.VCENTER_VERIFY_TLS) if C.VCENTER_URL and C.VCENTER_PASSWORD else None
 PVE = Proxmox(C.PROXMOX_URL, C.PROXMOX_TOKEN_ID, C.PROXMOX_TOKEN_SECRET, C.PROXMOX_VERIFY_TLS) \
     if C.PROXMOX_URL and C.PROXMOX_TOKEN_ID and C.PROXMOX_TOKEN_SECRET else None
+UNF = Unifi(C.UNIFI_URL, C.UNIFI_USER, C.UNIFI_PASSWORD, C.UNIFI_SITE, C.UNIFI_VERIFY_TLS) \
+    if C.UNIFI_URL and C.UNIFI_USER and C.UNIFI_PASSWORD else None
 
 
 def virt():
@@ -163,7 +166,7 @@ def current(force=False):
         if not force and _cache.get("model") and time.time() - _cache["t"] < 15:
             return _cache["model"], _cache["live"]
         live = collect_live()
-        mdl = M.build(CFG, SCAN, virt(), SNMP_STATE, live["agents"], live["lldp"])
+        mdl = M.build(CFG, SCAN, virt(), SNMP_STATE, live["agents"], live["lldp"], unifi=UNF and UNF.state)
         M.apply_live(mdl, live)
         _cache.update(t=time.time(), model=mdl, live=live)
         return mdl, live
@@ -187,6 +190,7 @@ def features():
             "proxmox": None if not PVE else {"up": PVE.state["up"], "error": PVE.state["error"]},
             "virt": bool(VC or PVE), "virt_detected": detected_hypervisors(),
             "zabbix": None if not ZBX else {"up": ZBX.state["up"], "error": ZBX.state["error"], "url": C.ZABBIX_PUBLIC_URL},
+            "unifi": None if not UNF else {"up": UNF.state["up"], "error": UNF.state["error"]},
             "snmp": bool(S.accounts(CFG)), "ai": ai.info(), "grafana_url": C.GRAFANA_URL,
             "alertmanager_url": C.ALERTMANAGER_PUBLIC_URL,
             "sites": [s["name"] for s in CFG["sites"]], "site_word": CFG.get("site_word"),
@@ -330,6 +334,9 @@ def setup_status():
         "snmp": {"configured": bool(S.accounts(CFG)), "devices": len(CFG["snmp"]["devices"]),
                  "errors": len(SNMP_STATE.get("errors") or {}) if isinstance(SNMP_STATE, dict) else 0,
                  "waiting": (SNMP_STATE.get("waiting") or [])[:8]},
+        "unifi": {"configured": bool(UNF), "detected": sum(1 for n in devices if "ubiquiti" in str(n.get("vendor") or "").lower()), "up": bool(UNF and UNF.state["up"]), "error": UNF and UNF.state["error"],
+                  "switches": len([d for d in (UNF.state["devices"] if UNF else []) if d["kind"] == "switch"]),
+                  "aps": len([d for d in (UNF.state["devices"] if UNF else []) if d["kind"] == "ap"])},
         "http_checks": len(CFG["http_checks"]),
         "ai": bool(ai.info()),
         "install_dir": C.INSTALL_DIR or None,
@@ -397,7 +404,7 @@ def plugged(mdl, n, p):
         if q["role"] not in ("subnet", "site"):    # le chemin physique : switchs, pare-feu, opérateur, Internet
             path.append({"id": q["id"], "name": q["name"], "role": q["role"]})
         q = mdl.nodes.get(q.get("parent") or "")
-    return {"switch": p["id"], "name": p["name"], "ip": p.get("ip"), "port": n["link"], "speed_mbps": me.get("speed_mbps") or None,
+    return {"switch": p["id"], "name": p["name"], "ip": p.get("ip"), "port": n["link"], "speed_mbps": me.get("speed_mbps") or None, "poe_w": me.get("poe_w"),
             "bps": round((t.get("in") or 0) + (t.get("out") or 0)) if t else None,
             "ports": [{"name": k, "state": state(k, ports[k])} for k in sorted(ports, key=M.port_sort_key)][:96], "path": path}
 
@@ -471,6 +478,8 @@ def traffic():
         for r in SRC.prom(q) or []:
             k = (r["metric"].get("instance"), r["metric"].get("ifName") or r["metric"].get("ifDescr"))
             data.setdefault(k, {})[key] = float(r["value"][1])
+    if UNF:
+        data.update(UNF.rates())                 # UniFi donne aussi le débit de chaque port, sans SNMP
     _traffic.update(t=time.time(), data=data)
     return data
 
@@ -786,7 +795,7 @@ def poll_snmp():
             errors = {ip: e for ip, e in errors.items() if ip in snmp_expected()}
     asked = {d["ip"] for d in devices} | set(errors)
     SNMP_STATE.update(devices=devices, errors=errors, updated=time.time(),
-                      waiting=[ip for ip in seen if ip not in asked])
+                      waiting=[ip for ip in seen if ip not in asked | {d["ip"] for d in (UNF.state["devices"] if UNF else [])}])
     log.info("SNMP : %d équipement(s) lus, %d en erreur", len(devices), len(errors))
 
 
@@ -802,7 +811,7 @@ def scan_loop():
 
 def vcenter_loop():
     while True:
-        for src in (VC, PVE):
+        for src in (VC, PVE, UNF):
             if src:
                 src.poll()
         try:
@@ -900,6 +909,8 @@ def metrics_text():
                     continue
                 seen.add((a["entity"], a["alarm"]))
                 out.append(_line("cockpit_vmware_alarm", {"entity": a["entity"], "alarm": a["alarm"], "status": a["status"]}, 1))
+    if UNF:
+        out.append(_line("cockpit_unifi_up", {"error": UNF.state["error"]}, 1 if UNF.state["up"] else 0))
     if ZBX:
         out.append(_line("cockpit_zabbix_up", {}, 1 if ZBX.state["up"] else 0))
         for p in ZBX.state["problems"]:
@@ -1066,6 +1077,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/switches":
                 mdl, _ = current()
                 v = M.switches_view(mdl, traffic(), site)
+                v["unifi"] = features()["unifi"]
                 v["snmp"] = {"configured": bool(S.accounts(CFG)), "errors": SNMP_STATE["errors"], "waiting": SNMP_STATE.get("waiting") or []}
                 return self._send(200, v)
             if p == "/api/alerts":
@@ -1256,7 +1268,7 @@ def main():
         threading.Thread(target=PROBES.loop, daemon=True, name="probes").start()
     else:
         FORECAST.get()                               # first disk forecast in the background
-    if VC or PVE:
+    if VC or PVE or UNF:
         threading.Thread(target=vcenter_loop, daemon=True, name="vcenter").start()
     if ZBX:
         threading.Thread(target=zabbix_loop, daemon=True, name="zabbix").start()

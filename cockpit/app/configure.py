@@ -31,6 +31,7 @@ T = {
         "h_dns": "Astuce : ipconfig /all sur un PC du domaine, ligne « Serveurs DNS ». Sans Active Directory, laisse vide.",
         "h_gw": "Astuce : ipconfig, ligne « Passerelle par défaut ». C'est souvent le firewall ou la box.",
         "h_vc": "L'adresse que tu ouvres dans le navigateur pour gérer ton vCenter ou ton ESXi. Il faut un compte en lecture seule (guide docs/demarrage.md, section 6). Pas de VMware : Entrée.",
+        "h_uni": "Du matériel UniFi ? Dans le contrôleur : Settings → Admins & Users, crée un compte local (Restrict to local access only) avec le rôle View Only. Donne l'adresse du contrôleur, de la passerelle ou de la CloudKey. Pas d'UniFi : Entrée.",
         "h_snmp": "La communauté SNMP est un mot de passe partagé en lecture seule, réglé sur tes switchs (ou demandé à qui gère ton réseau). Teste-la d'abord : snmpget -v2c -c <communauté> <IP-switch> 1.3.6.1.2.1.1.5.0. Compte SNMPv3 (souvent avec Cisco ou Aruba) : réponds v3. Pas de SNMP : Entrée.",
         "h_tg": "Jeton donné par @BotFather dans Telegram (commande /newbot). Détails : docs/demarrage.md, section 9.",
         "h_zbx": "Zabbix ajoute la supervision VMware native et la découverte SNMP. Si cette machine a moins de 4 Go de RAM, réponds n.",
@@ -64,6 +65,10 @@ T = {
         "vc_keep": "VMware déjà configuré ({v}). Entrée pour garder, ou nouvelle adresse",
         "vcu": "Utilisateur en lecture seule (ex. supervision ou supervision@vsphere.local)",
         "vcp": "Mot de passe de cet utilisateur (rien ne s'affiche) : ",
+        "uni": "Contrôleur UniFi Network : adresse (Entrée pour passer)",
+        "uni_keep": "UniFi déjà configuré ({v}). Entrée pour garder, ou nouvelle adresse",
+        "uniu": "  Compte local en lecture seule",
+        "unip": "  Mot de passe de ce compte (rien ne s'affiche) : ",
         "snmp": "Switchs et firewall : communauté SNMP en lecture seule, ou v3 (Entrée pour passer)",
         "v3u": "  Nom du compte SNMPv3 (lecture seule)",
         "v3a": "  Authentification : SHA, SHA256, SHA512, MD5…",
@@ -92,6 +97,7 @@ T = {
         "h_dns": "Tip: ipconfig /all on a domain PC, line \"DNS Servers\". No Active Directory: leave empty.",
         "h_gw": "Tip: ipconfig, line \"Default Gateway\". Usually your firewall or router.",
         "h_vc": "The address you open in your browser to manage vCenter or ESXi. A read-only account is needed (docs/getting-started.md, section 6). No VMware: press Enter.",
+        "h_uni": "UniFi devices? In the controller: Settings → Admins & Users, create a local account (Restrict to local access only) with the View Only role. Give the address of the controller, the gateway or the CloudKey. No UniFi: press Enter.",
         "h_snmp": "The SNMP community is a shared read-only password, set on your switches (or asked from whoever manages your network). Test it first: snmpget -v2c -c <community> <switch-IP> 1.3.6.1.2.1.1.5.0. An SNMPv3 account (often with Cisco or Aruba): answer v3. No SNMP: press Enter.",
         "h_tg": "Token given by @BotFather in Telegram (/newbot command). Details: docs/getting-started.md, section 9.",
         "h_zbx": "Zabbix adds native VMware monitoring and SNMP discovery. If this machine has less than 4 GB of RAM, answer n.",
@@ -125,6 +131,10 @@ T = {
         "vc_keep": "VMware already configured ({v}). Enter to keep, or a new address",
         "vcu": "Read-only user (e.g. monitoring or monitoring@vsphere.local)",
         "vcp": "Password of that user (nothing is shown): ",
+        "uni": "UniFi Network controller: address (Enter to skip)",
+        "uni_keep": "UniFi already configured ({v}). Enter to keep, or a new address",
+        "uniu": "  Read-only local account",
+        "unip": "  Password of that account (nothing is shown): ",
         "snmp": "Switches and firewall: read-only SNMP community, or v3 (Enter to skip)",
         "v3u": "  Name of the SNMPv3 account (read-only)",
         "v3a": "  Authentication: SHA, SHA256, SHA512, MD5…",
@@ -485,6 +495,15 @@ def main():
         pw = ask.secret("pves")
         if pw:
             env_new["PROXMOX_TOKEN_SECRET"] = pw
+    uni_cur = env.get("UNIFI_URL", "")
+    ask.hint("h_uni")
+    host = ask("uni_keep", "", v=uni_cur) if uni_cur else ask("uni")
+    if host:
+        env_new["UNIFI_URL"] = (host if host.startswith(("http://", "https://")) else f"https://{host}").rstrip("/")
+        env_new["UNIFI_USER"] = ask("uniu", env.get("UNIFI_USER", ""))
+        pw = ask.secret("unip")
+        if pw:
+            env_new["UNIFI_PASSWORD"] = pw
     snmp_cfg = cfg.get("snmp") or {}
     ask.hint("h_snmp")
     had = env.get("SNMP_COMMUNITY", "") or str(snmp_cfg.get("community") or "")
@@ -546,6 +565,9 @@ def main():
     if env_new.get("PROXMOX_URL") or pve_cur:
         creds = env_new.get("PROXMOX_TOKEN_ID") and (env_new.get("PROXMOX_TOKEN_SECRET") or env.get("PROXMOX_TOKEN_SECRET"))
         print(f"    Proxmox {env_new.get('PROXMOX_URL') or pve_cur}" + ("" if creds or not env_new.get("PROXMOX_URL") else f"  {s['nocreds']}"))
+    if env_new.get("UNIFI_URL") or uni_cur:
+        creds = env_new.get("UNIFI_USER") and (env_new.get("UNIFI_PASSWORD") or env.get("UNIFI_PASSWORD"))
+        print(f"    UniFi {env_new.get('UNIFI_URL') or uni_cur}" + ("" if creds or not env_new.get("UNIFI_URL") else f"  {s['nocreds']}"))
     if not light:
         print(f"    Zabbix {env_new['ENABLE_ZABBIX']}")
     if interactive and ask.raw("\n" + s["save"], s["yes"][0]).lower() not in s["yes"]:

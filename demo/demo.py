@@ -94,6 +94,10 @@ for i in PCS2:
     add(f"10.20.0.{i}", "Dell", [135, 445], f"pcb-{i:03d}", f"PC-B-{i:03d}", "3c:52:82", local=False)
 for i in range(150, 154):
     add(f"10.20.0.{i}", "Yealink", [80], None, None, "80:5e:c0", local=False)
+# Building 2 annex: a UniFi switch and the laptops and phones on its access point (UniFi Network controller below)
+add("10.20.0.251", "Ubiquiti", [22, 443], None, None, "fc:ec:da", local=False)
+for i, (v, n) in enumerate((("Intel Corporate", "laptop-sales"), ("Intel Corporate", "laptop-hr"), ("Apple", "phone-guest"))):
+    add(f"10.20.0.{200 + i}", v, [], n, None, "3c:06:30", local=False)
 ABSENT = {"10.10.0.117", "10.10.0.121", "10.20.0.111", "10.20.0.115", "10.10.0.153"}   # PC éteints
 DOWN = {"10.10.0.24"}  # PRINTSRV01 en panne
 LATE = {"10.20.0.153"}  # téléphone branché après le premier scan : « nouvel équipement », comme l'alerte
@@ -141,10 +145,10 @@ PLUG = {"10.10.0.250": {1: "10.10.0.5", 2: "10.10.0.5", 3: "10.10.0.6", 4: "10.1
         "10.10.0.251": {**{k: f"10.10.0.{100 + k - 1}" for k in range(1, 15)}, 30: "10.10.0.60",
                           **{32 + k: f"10.10.0.{150 + k}" for k in range(4)}, 40: "10.10.0.246"},
         "10.10.0.252": {**{k: f"10.10.0.{114 + k - 1}" for k in range(1, 11)}, 20: "10.10.0.61", 13: "10.10.0.154", 14: "10.10.0.155"},
-        "10.20.0.250": {**{k: f"10.20.0.{100 + k - 1}" for k in range(1, 19)}, 30: "10.20.0.60", 40: "10.20.0.245",
+        "10.20.0.250": {**{k: f"10.20.0.{100 + k - 1}" for k in range(1, 15)}, 30: "10.20.0.60",
                            **{32 + k: f"10.20.0.{150 + k}" for k in range(4)}}}
 UPL = {"10.10.0.250": {24: ("SW-A-FLOOR1", "1/1/48"), 21: ("SW-A-FLOOR2", "1/1/24"), 22: ("SW-SITE-B", "1/1/48"), 23: ("FW-EDGE", "port1")},
-       "10.10.0.251": {48: ("SW-CORE", "1/1/24")}, "10.10.0.252": {24: ("SW-CORE", "1/1/21")}, "10.20.0.250": {48: ("SW-CORE", "1/1/22")}}
+       "10.10.0.251": {48: ("SW-CORE", "1/1/24")}, "10.10.0.252": {24: ("SW-CORE", "1/1/21")}, "10.20.0.250": {48: ("SW-CORE", "1/1/22"), 47: ("SW-B-ANNEX", "8")}}
 def fake_walk(ip, community, oid, timeout=60, tool="snmpwalk", octets=False):
     if ip not in SW:
         return {}
@@ -455,6 +459,38 @@ threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", 19090), Fake).serve_fo
 print(f"NetCockpit demo: http://localhost:{PORT}  (simulated network, nothing is scanned)", flush=True)
 import main
 main.VC = FakeVC()
+
+
+# ---------- simulated UniFi Network controller: one switch, three access points
+class FakeUnifi:
+    def __init__(s):
+        import unifi
+        port = lambda n, up=True, poe=None, rx=0, tx=0, **kw: dict({"port_idx": n, "name": f"Port {n}", "up": up, "speed": 1000 if up else 0, "enable": True,
+                                                                   "port_poe": n < 8, "poe_power": poe or 0, "rx_bytes-r": rx, "tx_bytes-r": tx}, **kw)
+        dev = lambda ip, kind, model, name, up=None, **kw: dict({"mac": uni_mac(ip), "ip": ip, "type": kind, "model": model, "name": name, "adopted": True,
+                                                                "state": 1, "version": "7.1.26", "uplink": up or {}}, **kw)
+        annex = uni_mac("10.20.0.251")
+        devices = [dev("10.20.0.251", "usw", "USL8LP", "SW-B-ANNEX", port_table=[
+            port(1, rx=90e3, tx=410e3), port(2, rx=12e3, tx=66e3), port(3, rx=4e3, tx=21e3), port(4, rx=3e3, tx=9e3), port(5, poe="7.83", rx=520e3, tx=1.9e6, name="Wi-Fi annex"),
+            port(6), port(7, up=False), port(8, rx=2.3e6, tx=610e3, is_uplink=True)]),
+            dev("10.20.0.245", "uap", "U6PRO", "AP-B-ANNEX", {"type": "wire", "uplink_mac": annex, "uplink_remote_port": 5}, num_sta=3),
+            dev("10.10.0.245", "uap", "U6PRO", "AP-A-HALL", num_sta=0), dev("10.10.0.246", "uap", "U6LR", "AP-A-FLOOR1", num_sta=0)]
+        clients = [{"mac": uni_mac(f"10.20.0.{114 + k}"), "ip": f"10.20.0.{114 + k}", "is_wired": True, "sw_mac": annex, "sw_port": k + 1} for k in range(4)]
+        clients += [{"mac": uni_mac(f"10.20.0.{200 + k}"), "ip": f"10.20.0.{200 + k}", "is_wired": False, "ap_mac": uni_mac("10.20.0.245")} for k in range(3)]
+        clients.append({"mac": "00:00:5e:00:53:20", "name": "Badge reader", "is_wired": True, "sw_mac": annex, "sw_port": 6})
+        s.state = {"up": True, "error": None, "updated": time.time(), "sites": ["Default"], "devices": [unifi.read_device(d) for d in devices],
+                   "clients": [unifi.read_client(c) for c in clients]}
+        s.rates = lambda: unifi.Unifi.rates(s)
+    def poll(s): return s.state
+
+
+def uni_mac(ip):
+    d = DEV.get(ip) or {}
+    return macof(ip) if d and macof(ip) else f"{d.get('_mac_pre', 'fc:ec:da')}:" + ":".join(f"{int(x):02x}" for x in ip.split(".")[1:])
+
+
+if WITH_SNMP:
+    main.UNF = FakeUnifi()
 threading.Timer(8, main.RESCAN.set).start()   # 2e scan : des postes "disparaissent" -> statut absent
 if LIGHT:
     import probes

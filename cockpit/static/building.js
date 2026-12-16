@@ -911,7 +911,7 @@ const Building = (() => {
       const dev = p.devices[0], bad = p.devices.some((x) => ["down", "critical"].includes(x.status));
       const upl = p.mac_count > 6 || p.devices.some((x) => ["switch", "network", "firewall", "router"].includes(x.role));
       const cls = dev || p.vms ? `dev${bad ? " bad" : ""}${upl ? " uplink" : ""}` : p.up ? "up" : "";
-      const tip = `${p.name} : ${p.devices.map((x) => x.name).join(", ") || (p.up ? t("sw.active") : t("sw.free"))}${p.vms ? ` + ${p.vms} VM` : ""}`;
+      const tip = `${p.name} : ${p.devices.map((x) => x.name).join(", ") || (p.others || []).join(", ") || (p.off ? t("sw.off") : p.up ? t("sw.active") : t("sw.free"))}${p.vms ? ` + ${p.vms} VM` : ""}${p.poe_w ? `, PoE ${fmt.watts(p.poe_w)}` : ""}`;
       return `<div class="port ${cls}" title="${esc(tip)}" ${dev ? `data-node="${esc(dev.id)}"` : ""}>${esc((p.name.match(/(\d+)\D*$/) || [, p.name])[1])}</div>`;
     }).join("")}</div>` : `<div class="muted">${esc(t("bd.noPorts"))}</div>`;
     const used = ports.filter((p) => p.devices.length).length;

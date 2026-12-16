@@ -91,6 +91,7 @@ Gateway / firewall address [192.168.10.254]:
 VMware: vCenter or ESXi address (IP or name, Enter to skip): 192.168.10.5
 Read-only user: monitoring
 Password of that user (nothing is shown):
+UniFi Network controller: address (Enter to skip):
 Switches and firewall: read-only SNMP community, or v3 (Enter to skip):
 Telegram notifications: bot token (Enter to skip):
 Install Zabbix (native VMware, SNMP discovery, ~0.5 GB RAM)? y/n [y]:
@@ -104,7 +105,7 @@ What each answer changes:
 | Buildings and networks | What gets scanned, and how inventory and topology are grouped. A building can have several networks. Write a network as `192.168.20.0/24` (or `192.168.20.0`: `/24` is added). |
 | Internal DNS | Machine names (Active Directory) instead of IP addresses. Leave empty if you have none: the Setup screen then suggests the domain controllers it finds, without using them until you confirm. |
 | Gateway / firewall | Monitored as critical: if it goes down, everything behind it turns grey instead of firing 80 alerts. |
-| VMware, SNMP, Telegram | Optional: press Enter to skip, you can add them later. |
+| VMware, UniFi, SNMP, Telegram | Optional: press Enter to skip, you can add them later. |
 
 Then `setup.sh` starts everything and prints the addresses:
 
@@ -347,7 +348,7 @@ The time is in the `TZ` time zone of `.env`. If the cockpit was stopped at that 
 Out of the box, the cockpit recognises switches seen by ESXi hosts (CDP/LLDP) and by Linux servers running the agent. For the **full port-by-port map** (what is plugged where, traffic, errors), it needs **read-only SNMP**:
 
 - **Switches managed by a provider**: ask for a read-only SNMP v2c community or SNMPv3 account, allowed from the monitoring host's IP.
-- **Ubiquiti UniFi**: in *UniFi Network → Settings → CyberSecure → Traffic Logging*, enable **SNMP** v1/v2c and set a community (change `public`). **USW Flex and Ultra switches do not support SNMP** ([Ubiquiti documentation](https://help.ui.com/hc/en-us/articles/33502980942615-SNMP-Monitoring-in-UniFi-Network)). UniFi switches also announce their neighbours over LLDP, which the cockpit reads through the ESXi hosts. Without a UniFi gateway on the site, the page says so and the setting may not reach the switches: check with `snmpget -v2c -c 'community' switch-IP 1.3.6.1.2.1.1.5.0` (package `snmp`) before giving it to the assistant.
+- **Ubiquiti UniFi**: connect the [controller](#unifi-controller) below, it works for every UniFi switch and without SNMP. Over SNMP instead: in *UniFi Network → Settings → CyberSecure → Traffic Logging*, enable **SNMP** v1/v2c and set a community (change `public`). **USW Flex and Ultra switches do not support SNMP** ([Ubiquiti documentation](https://help.ui.com/hc/en-us/articles/33502980942615-SNMP-Monitoring-in-UniFi-Network)). UniFi switches also announce their neighbours over LLDP, which the cockpit reads through the ESXi hosts. Without a UniFi gateway on the site, the page says so and the setting may not reach the switches: check with `snmpget -v2c -c 'community' switch-IP 1.3.6.1.2.1.1.5.0` (package `snmp`) before giving it to the assistant.
 - **Cisco**: `snmp-server community <community> RO` (ideally with an ACL limited to the monitoring host's IP).
 - **SNMPv3** (a name and passwords instead of a shared word, nothing readable on the network; often required with Cisco or Aruba): create a read-only account on the switches, then answer `v3` to the SNMP question of the assistant. It asks for the name, the authentication (SHA, SHA256…) and encryption (AES, AES256…) and their passwords, which stay in `.env`. On a Cisco Catalyst:
 
@@ -362,6 +363,22 @@ Out of the box, the cockpit recognises switches seen by ESXi hosts (CDP/LLDP) an
 Then `./setup.sh --configure`: answer the SNMP question with the community (or `v3`), then the switch and firewall IPs. The **Switches** screen shows every port within 5 minutes.
 
 Cisco (IOS, IOS XE, CBS), HPE Aruba (CX, 2530, 2930), Netgear, TP-Link, MikroTik, Juniper EX and D-Link switches are recognised by brand and model, each with its own way of numbering ports. This is tested against simulated answers written from the makers' documentation, not on the hardware yet: if a port, a neighbour or a model is wrong on yours, [say so](https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml).
+
+### UniFi controller
+
+> **Experimental.** Checked against a simulated controller in automated tests; not yet tested on a real one. [Say what works or not](https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml).
+
+With UniFi switches or access points, NetCockpit can read the **UniFi Network controller** (a gateway, a CloudKey, or the application on a server) instead of SNMP. It shows every port (link, speed, PoE power, traffic, what is plugged in), each access point with the devices on its Wi-Fi, and which switch hangs from which. It works for the USW Flex and Ultra, which have no SNMP, and without a UniFi gateway.
+
+1. In UniFi Network, *Settings → Admins & Users*: create an admin with *Restrict to local access only* and the **View Only** role. An account linked to ui.com asks for a second factor and does not work here.
+2. `./setup.sh --configure`: give the address of the controller, then that account. Without a port, NetCockpit tries 8443 (application on a server), 443 (gateway, CloudKey) and 11443 (UniFi OS Server); otherwise write it: `https://192.0.2.10:8443`.
+3. The **Switches** screen fills within two minutes.
+
+- **Read-only**: besides signing in, NetCockpit only reads. The keys the controller puts in its answers are never kept.
+- **Several UniFi sites**: all those the account can see are read. One only: `UNIFI_SITE=name` in `.env`.
+- **Other brands next to UniFi**: both work together, SNMP for the others. A UniFi switch also read over SNMP is shown once, with the controller's ports.
+- A device the scan has not seen is named on its port, but not added to the inventory: add its network to the configuration.
+- The controller no longer answers: one alert after 10 minutes (full install), and the last known ports stay on screen for an hour.
 
 ## 11. Upgrade without losing anything
 

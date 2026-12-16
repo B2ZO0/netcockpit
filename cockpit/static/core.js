@@ -83,6 +83,7 @@ const App = (() => {
   const fmt = {
     pct: (v) => (v == null ? "—" : I18n.lang === "fr" ? `${Math.round(v)} %` : `${Math.round(v)}%`),
     ms: (v) => (v == null ? "—" : v < 10 ? `${v.toFixed(1)} ms` : `${Math.round(v)} ms`),
+    watts: (v) => `${I18n.lang === "fr" ? String(v).replace(".", ",") : v} W`,
     bytes(v) {
       if (v == null) return "—";
       const fr = I18n.lang === "fr", u = fr ? ["o", "Ko", "Mo", "Go", "To", "Po"] : ["B", "KB", "MB", "GB", "TB", "PB"];
@@ -266,8 +267,8 @@ const App = (() => {
     const src = [...(f.light ? [] : [["Prometheus", true, true]]), [t("src.scan"), true, true],
       ...(f.vcenter || !f.proxmox ? [["vCenter", f.vcenter && f.vcenter.up, !!f.vcenter]] : []),
       ...(f.proxmox ? [["Proxmox", f.proxmox.up, true]] : []), ...(f.light ? [] : [["Zabbix", f.zabbix && f.zabbix.up, !!f.zabbix]]),
-      ["SNMP", f.snmp, f.snmp], [t("src.ai"), !!f.ai, !!f.ai]];
-    const errs = { vCenter: f.vcenter && f.vcenter.error, Proxmox: f.proxmox && f.proxmox.error, Zabbix: f.zabbix && f.zabbix.error };
+      ...(f.unifi ? [["UniFi", f.unifi.up, true]] : []), ["SNMP", f.snmp, f.snmp], [t("src.ai"), !!f.ai, !!f.ai]];
+    const errs = { vCenter: f.vcenter && f.vcenter.error, Proxmox: f.proxmox && f.proxmox.error, Zabbix: f.zabbix && f.zabbix.error, UniFi: f.unifi && f.unifi.error };
     $("#sources").innerHTML = src.map(([n, ok, on]) => `<div>${lamp(!on ? "off" : ok ? "up" : "down")}<span>${esc(n)}</span><span>${t(on ? (ok ? "src.connected" : "src.error") : "src.off")}</span></div>`
       + (on && !ok && errs[n] ? `<div class="src-err">${esc(String(errs[n]).slice(0, 160))}</div>` : "")).join("")
       + `<div class="src-err"><a href="${guideUrl()}" target="_blank" rel="noopener">${t("ov.guide")} ↗</a></div>`;
@@ -307,6 +308,9 @@ const App = (() => {
 
   // ------------------------------------------------------------ fiche équipement
   let drawerId = null;
+  // « port 3 », que le switch dise « Gi1/0/3 », « 3 » ou « Port 3 » (UniFi) ; un client Wi-Fi n'a pas de port
+  const portText = (p, bold) => { const v = esc(String(p).replace(/^Port /, "")); return p === "Wi-Fi" ? v : `${t("d.port")} ${bold ? `<b>${v}</b>` : v}`; };
+
   async function openNode(id) {
     if (!id) return;
     drawerId = id;
@@ -331,7 +335,7 @@ const App = (() => {
       const f = n.floor, use = f.use || (f.kind === "servers" ? t("bd.servers") : f.kind === "offices" ? t("bd.offices") : "");
       add("d.floor", `<a href="#/topology?view=building">${esc([Building.levelName(f), f.room || use].filter(Boolean).join(" · "))}</a>`);
     }
-    if (n.parent_name) add(n.link ? "d.plugged" : "d.attached", `${esc(n.parent_name)}${n.link ? `, ${t("d.port")} <b>${esc(n.link)}</b>` : ""}`);
+    if (n.parent_name) add(n.link ? "d.plugged" : "d.attached", `${esc(n.parent_name)}${n.link ? `, ${portText(n.link, true)}` : ""}`);
     if (n.vm) add("d.esxiHost", esc(n.vm.host));
     add("d.ports", (n.ports || []).join(", "));
     add("d.latency", n.latency_ms != null ? fmt.ms(n.latency_ms) : null);
@@ -352,7 +356,7 @@ const App = (() => {
     if (n.latency_series && n.latency_series.length) res += `<div class="d-sec"><h4>${t("d.lat24")}</h4>${areaChart(n.latency_series, { unit: "ms" })}</div>`;
     const alerts = (n.alerts || []).map((a) => `<div class="aitem" style="cursor:default"><span class="sev" style="background:var(--${a.severity === "critical" ? "down" : a.severity === "warning" ? "warning" : "info"})"></span><div><b>${alertText(a)}</b><div class="meta"><span>${esc(a.source || "")}</span>${a.say ? "" : `<span>${esc(a.name)}</span>`}</div></div><span></span></div>`).join("");
     const children = (n.children || []).length ? `<div class="d-sec"><h4>${t(n.role === "esxi" ? "d.vms" : "d.children")} (${n.children.length})</h4><div class="children">${n.children.map((c) =>
-      `<div data-node="${esc(c.id)}">${lamp(c.status)}<b>${esc(c.name)}</b><span class="muted mono">${esc(c.ip || "")}</span><span class="muted" style="margin-left:auto">${c.link ? `${t("d.port")} ${esc(c.link)}` : esc(roleLabel(c))}</span></div>`).join("")}</div></div>` : "";
+      `<div data-node="${esc(c.id)}">${lamp(c.status)}<b>${esc(c.name)}</b><span class="muted mono">${esc(c.ip || "")}</span><span class="muted" style="margin-left:auto">${c.link ? portText(c.link) : esc(roleLabel(c))}</span></div>`).join("")}</div></div>` : "";
     const sw = n.switch ? `<div class="d-sec"><h4>${t("d.usedPorts")}</h4><div class="children">${n.switch.ports.filter((p) => p.devices.length || p.vms).map((p) =>
       `<div ${p.devices[0] ? `data-node="${esc(p.devices[0].id)}"` : ""}><b class="mono" style="min-width:64px">${esc(p.name)}</b>${p.devices.map((d) => `${lamp(d.status)}${esc(d.name)}`).join(", ")}${p.vms ? `<span class="muted">+${p.vms} VM</span>` : ""}</div>`).join("")}</div></div>` : "";
     const logs = n.logs && n.logs.length ? `<div class="d-sec"><h4>${t("d.logs")}${n.errors_24h != null ? `, ${t("d.errors", { n: Math.round(n.errors_24h) })}` : ""}</h4><div class="logs">${n.logs.slice(0, 25).map((l) =>
@@ -362,8 +366,8 @@ const App = (() => {
     const plug = pl ? `<div class="d-sec"><h4>${t("d.where")}</h4>
       <div class="faceplate" data-node="${esc(pl.switch)}"><div class="fp-head"><b>${esc(nm(pl.name))}</b><span class="mono muted">${esc(pl.ip || "")}${pl.ports.length ? ` · ${t("d.nPorts", { n: pl.ports.length })}` : ""}</span></div>
         ${pl.ports.length ? `<div class="fp-ports">${pl.ports.map((p) => `<span class="fp-port ${esc(p.state)}" title="${esc(p.name)}">${esc(String(p.name).split("/").pop().replace(/^[^0-9]*/, "") || p.name)}</span>`).join("")}</div>` : ""}</div>
-      <div class="fp-path"><span class="fp-hop">${esc(nm(n.name))}</span>${pl.path.map((h, i) => `<span class="fp-arrow">→</span><span class="fp-hop ${i === 0 ? "on" : ""}" data-node="${esc(h.id)}">${esc(nm(h.name))}${i === 0 ? ` · ${t("d.port")} ${esc(pl.port)}` : ""}</span>`).join("")}</div>
-      <div class="muted fp-meta">${[pl.speed_mbps ? (pl.speed_mbps >= 1000 ? `${pl.speed_mbps / 1000} Gb/s` : `${pl.speed_mbps} Mb/s`) : "", pl.bps != null ? t("d.nowBps", { v: fmt.bps(pl.bps) }) : ""].filter(Boolean).join(" · ")}</div></div>` : "";
+      <div class="fp-path"><span class="fp-hop">${esc(nm(n.name))}</span>${pl.path.map((h, i) => `<span class="fp-arrow">→</span><span class="fp-hop ${i === 0 ? "on" : ""}" data-node="${esc(h.id)}">${esc(nm(h.name))}${i === 0 ? ` · ${portText(pl.port)}` : ""}</span>`).join("")}</div>
+      <div class="muted fp-meta">${[pl.speed_mbps ? (pl.speed_mbps >= 1000 ? `${pl.speed_mbps / 1000} Gb/s` : `${pl.speed_mbps} Mb/s`) : "", pl.poe_w ? `PoE ${fmt.watts(pl.poe_w)}` : "", pl.bps != null ? t("d.nowBps", { v: fmt.bps(pl.bps) }) : ""].filter(Boolean).join(" · ")}</div></div>` : "";
     const ai = state.features && state.features.ai ? `<button class="ai" id="d-ai">${svg("sparkle")}${t("d.ai")}</button>` : "";
     $("#drawer-body").innerHTML = `
       <div class="d-head"><div class="tile-ic" style="--c:var(--${esc(n.status)})">${roleIcon(n.role)}</div>

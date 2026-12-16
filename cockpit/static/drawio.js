@@ -37,7 +37,7 @@ const DrawIO = (() => {
     edges.forEach((e) => {
       const s = ids.get(e.source), t = ids.get(e.target);
       if (!s || !t) return;
-      const dash = e.kind === "lan" ? "dashed=1;" : "";
+      const dash = e.kind === "lan" || e.kind === "wifi" ? "dashed=1;" : "";
       cells.push(`<mxCell id="e${k++}" value="${xml(e.label)}" style="endArrow=none;html=0;${dash}strokeColor=#6b7088;fontSize=10;" edge="1" parent="1" source="${s}" target="${t}">` +
         `<mxGeometry relative="1" as="geometry"/></mxCell>`);
     });

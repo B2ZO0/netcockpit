@@ -84,7 +84,7 @@ Open **http://localhost:8088**. Without Docker: `pip install pyyaml requests && 
 |---|---|
 | **Discovery** | nmap ping/ARP sweep and port fingerprinting, NetBIOS names, reverse DNS against your AD, domain controller auto-detection, traceroute to the Internet, new-device detection |
 | **Topology** | Hierarchical tree with grouping, per-site filter, "problems only" mode, export to print or PDF (A4 pages per building), SVG, draw.io (beta, editable) and PNG, live status every 15 s, mini map on the overview |
-| **Switches** | CDP/LLDP from ESXi (vCenter API) and Linux servers (lldpd); full map from SNMP: LLDP/CDP neighbours, MAC tables, ARP, port status, speed, traffic |
+| **Switches** | CDP/LLDP from ESXi (vCenter API) and Linux servers (lldpd); full map from SNMP: LLDP/CDP neighbours, MAC tables, ARP, port status, speed, traffic; or from the UniFi controller, with PoE and Wi-Fi clients |
 | **VMware** | Hosts, VMs, datastores, alarms, quick stats (vCenter or standalone ESXi), plus Zabbix native VMware monitoring |
 | **Servers** | Grafana Alloy agent (Linux & Windows): CPU, RAM, disks, services, systemd, Windows Event Log, journald; one-line install served by the cockpit |
 | **TV mode** | Full-screen view for the screen on the IT office wall: verdict, key figures, open problems, map and buildings, readable from across the room, refreshes by itself ([2-minute video, in French](https://youtu.be/iTcVKcgcrV8)) |
@@ -108,9 +108,10 @@ flowchart LR
     S4[vCenter / ESXi API<br/>CDP · LLDP of host NICs]
     S5[Alloy agents + lldpd]
     S6[SNMP read-only<br/>LLDP · CDP · MAC · ARP]
+    S8[UniFi controller<br/>ports · PoE · Wi-Fi]
     S7[Prometheus probes<br/>Alertmanager · Zabbix]
   end
-  S1 & S2 & S3 & S4 & S5 & S6 --> M[(Unified model<br/>merge by IP · MAC · name)]
+  S1 & S2 & S3 & S4 & S5 & S6 & S8 --> M[(Unified model<br/>merge by IP · MAC · name)]
   S7 --> M
   M --> T[Hierarchical tree<br/>Internet → firewall → sites → switches → hosts → VMs]
   M --> V[Views: overview · VMware · switches · inventory · alerts]
@@ -124,6 +125,7 @@ flowchart LR
 | Traceroute | Gateway → routers → ISP → Internet | Nothing |
 | vCenter / ESXi | Hosts, VMs, datastores, alarms, **switch and port of each host NIC** | A read-only account |
 | Agents | Resources, logs, switch and port of physical Linux servers | One command per server |
+| UniFi controller | Same for UniFi, plus PoE, access points and Wi-Fi clients, without SNMP | A local account with the View Only role |
 | SNMP | Complete port-by-port topology, traffic, errors | A read-only community or SNMPv3 account, set on your switches (or asked from whoever manages them) |
 
 ## 🚀 Installation
@@ -211,6 +213,7 @@ What NetCockpit has really met. **Runs it**: used by the maintainer on a real ne
 | Debian 12, Ubuntu 24.04 as the monitoring host | Installed from nothing on both at every change (CI) |
 | Proxmox VE 7, 8, 9 | Simulated |
 | Switches over SNMP v2c and v3: Cisco IOS, IOS XE and CBS, HPE Aruba CX, 2530 and 2930, Netgear, TP-Link, MikroTik, Juniper EX, D-Link | Simulated, from the makers' documentation |
+| UniFi Network controller: switches, access points, ports, PoE | Simulated |
 | Firewalls, NAS, printers, cameras, UPS | Recognised by brand; nothing specific is read |
 | Raspberry Pi, other arm64 machines | Not tried (an image exists) |
 
