@@ -54,7 +54,8 @@ const Look = (() => {
       const c = ACCENTS[k][document.documentElement.dataset.theme === "day" ? 1 : 0];
       return `<button type="button" class="lk-sw ${v.accent === k ? "on" : ""}" data-lk-accent="${k}" style="--sw:${c}" aria-label="${esc(t(`lk.c.${k}`))}" aria-pressed="${v.accent === k}" title="${esc(t(`lk.c.${k}`))}"></button>`;
     }).join("");
-    const cards = CARDS.map((k) => `<label class="lk-card"><input type="checkbox" data-card="${k}" ${v.hidden.includes(k) ? "" : "checked"}><span>${esc(t(CARD_LABEL[k]))}</span></label>`).join("");
+    const light = App.state.features && App.state.features.light;      // sans agents ni contrôles web, ces deux cartes n'existent pas
+    const cards = CARDS.filter((k) => !light || !["busiest", "web"].includes(k)).map((k) => `<label class="lk-card"><input type="checkbox" data-card="${k}" ${v.hidden.includes(k) ? "" : "checked"}><span>${esc(t(CARD_LABEL[k]))}</span></label>`).join("");
     return `<h2>${t("lk.title")}</h2><p class="muted" style="margin:0 0 18px">${t("lk.sub")}</p>
       <div class="lk-sec"><h3>${t("lk.style")}</h3><div class="lk-styles">${styles}</div></div>
       <div class="lk-sec lk-box">${toggle("lk-fx", v.fx, t("lk.fx"), t("lk.fxSub"))}${toggle("lk-tvfx", v.tvfx, t("lk.tvfx"), t("lk.tvfxSub"))}</div>

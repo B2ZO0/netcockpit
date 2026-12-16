@@ -132,6 +132,33 @@ def ping_sweep(subnet, exclude=(), dns_servers=()):
     return parse_nmap_xml(_run(cmd, 900))
 
 
+def reachable(ips, ping_only=False, chunk=256):
+    """Qui répond, parmi des adresses IP déjà connues : {ip: latence en ms, ou None si nmap ne la donne pas}.
+    ARP sur le réseau local, ping ailleurs, et quelques ports pour les équipements qui ignorent le ping (sauf ping_only).
+    None si nmap n'a pas tourné jusqu'au bout : ne pas savoir n'est pas « en panne »."""
+    found = {}
+    ips = list(ips)
+    for i in range(0, len(ips), chunk):
+        cmd = ["nmap", "-sn", "-n", "-T4", "--max-retries", "2", "--host-timeout", "10s", "-PE"]
+        if not ping_only:
+            cmd.append("-PS22,80,135,443,445,3389")
+        out = _run(cmd + ["-oX", "-"] + ips[i:i + chunk], 300)
+        try:
+            root = _xml(out)
+        except ET.ParseError:
+            return None
+        end = root.find("runstats/finished")
+        if end is None or end.get("exit") != "success":
+            return None
+        for h in root.findall("host"):
+            st, addr, times = h.find("status"), h.find("address[@addrtype='ipv4']"), h.find("times")
+            if st is None or st.get("state") != "up" or addr is None:
+                continue
+            srtt = times.get("srtt") if times is not None else None      # microsecondes
+            found[addr.get("addr")] = round(int(srtt) / 1000, 2) if srtt and srtt.isdigit() and int(srtt) else None
+    return found
+
+
 def port_scan(ips, ports, chunk=64):
     found = {}
     ips = list(ips)

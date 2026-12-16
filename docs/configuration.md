@@ -36,6 +36,7 @@ After any change: `./setup.sh`.
 | Variable | Description |
 |---|---|
 | `PUBLIC_HOST` | IP or DNS name of the monitoring VM (links in alerts and between tools). |
+| `INSTALL_MODE` | `full` (default) or `light`: cockpit, scan and map only ([Light install](getting-started.md#light-install)). Change it with `./setup.sh --light` or `./setup.sh --full`. |
 | `COCKPIT_IMAGE` | `auto` (default): download the ready-made cockpit image matching your code from `ghcr.io/b2zo0/netcockpit`, build it on the host if unavailable. `build`: always build on the host. A registry mirror (`registry.example.local/netcockpit`): same automatic tag, from your registry. With a tag (`…/netcockpit:1.2`): that exact image. |
 | `COCKPIT_METRICS_KEY` | Key with which Prometheus and Grafana read the cockpit's `/metrics` (the whole inventory) and the node graph. Created by `./setup.sh`; other containers of the host can no longer read them without it. To change it: delete the line, then `./setup.sh`. |
 | `COCKPIT_METRICS_NETWORKS` | Older way, without a key: addresses allowed to read `/metrics`, e.g. `127.0.0.1/32`. Prefer the key. |

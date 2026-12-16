@@ -15,6 +15,7 @@ ROOT = os.path.dirname(HERE)
 APP = next(p for p in (os.environ.get("COCKPIT_APP_DIR"), "/app/app", os.path.join(ROOT, "cockpit", "app")) if p and os.path.isdir(p))
 CONFIG_SRC = next(p for p in ("/config/cockpit.example.yml", os.path.join(ROOT, "config", "cockpit.example.yml")) if os.path.isfile(p))
 WORK = tempfile.mkdtemp(prefix="netcockpit-demo-")
+LIGHT = os.environ.get("DEMO_LIGHT") == "1"   # the light install (./setup.sh --light): no metrics, logs, Zabbix or agents
 WITH_SNMP = os.environ.get("DEMO_SNMP", "1") == "1"
 PORT = os.environ.get("COCKPIT_PORT", "8088")
 FAKE = "http://127.0.0.1:19090"
@@ -27,6 +28,8 @@ os.environ.update(COCKPIT_AUTH=os.environ.get("DEMO_AUTH", "off"), COCKPIT_PORT=
                   ZABBIX_ADMIN_PASSWORD="demo-password", ZABBIX_GRAFANA_PASSWORD="demo",
                   VCENTER_URL="https://vcenter.example.local/sdk", VCENTER_USER="readonly@vsphere.local", VCENTER_PASSWORD="demo",
                   AI_PROVIDER="openai", AI_BASE_URL=FAKE + "/v1", AI_MODEL="demo-model")
+if LIGHT:
+    os.environ.update(INSTALL_MODE="light", GRAFANA_PUBLIC_URL="", ZABBIX_URL="", ZABBIX_PUBLIC_URL="")
 cfg = open(CONFIG_SRC, encoding="utf-8").read()
 if WITH_SNMP:
     cfg = cfg.replace('community: ""          # or', 'community: "demo"      # or').replace(
@@ -112,6 +115,12 @@ def ping_sweep(subnet, exclude=(), dns_servers=()):
                        "ports": [], "netbios": None}
     return out
 scanner.ping_sweep = ping_sweep
+ROUNDS = [0]
+def reachable(ips, ping_only=False, chunk=256):   # light install only: everyone answers the first round, then PRINTSRV01 stops
+    ROUNDS[0] += not ping_only
+    return {ip: round(random.uniform(6, 9) if ping_only else random.uniform(0.2, 2), 2) for ip in ips
+            if ping_only or ((ip in DEV or ip == "203.0.113.1") and (ROUNDS[0] < 2 or (ip not in ABSENT and ip not in DOWN)))}
+scanner.reachable = reachable
 scanner.port_scan = lambda ips, ports, chunk=64: {ip: DEV[ip]["ports"] for ip in ips}
 scanner.netbios_scan = lambda ips, chunk=128: {ip: {"netbios": DEV[ip]["netbios"], "mac": NB_MAC.get(ip), "vendor": DEV[ip]["_vendor"]}
                                                for ip in ips if DEV[ip]["netbios"]}
@@ -438,4 +447,7 @@ print(f"NetCockpit demo: http://localhost:{PORT}  (simulated network, nothing is
 import main
 main.VC = FakeVC()
 threading.Timer(8, main.RESCAN.set).start()   # 2e scan : des postes "disparaissent" -> statut absent
+if LIGHT:
+    import probes
+    probes.INTERVAL = 5   # an outage shows after three rounds: no need to wait three minutes in a demo
 main.main()

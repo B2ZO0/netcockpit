@@ -604,8 +604,8 @@ def public_node(n, light=False):
     keep = ("id", "name", "ip", "role", "role_label", "category", "status", "parent", "link", "link_kind", "site", "subnet",
             "latency_ms", "critical", "new", "agent")
     out = {k: n.get(k) for k in keep}
-    out["alerts"] = [{"name": a["name"], "severity": a["severity"], "summary": a.get("summary"), "source": a.get("source")}
-                     for a in n["alerts"]]
+    out["alerts"] = [{"name": a["name"], "severity": a["severity"], "summary": a.get("summary"), "source": a.get("source"),
+                      **({"say": a["say"]} if a.get("say") else {})} for a in n["alerts"]]
     if not light:
         out.update({k: n.get(k) for k in ("mac", "vendor", "brand", "dns", "netbios", "os", "ports", "sources", "first_seen",
                                           "last_seen", "metrics", "details")})

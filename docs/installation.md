@@ -34,6 +34,8 @@ Advanced settings live in two files, both yours and never overwritten:
 - `config/cockpit.yml`: buildings, networks, critical equipment, websites, SNMP devices ([reference](configuration.md#configcockpityml));
 - `.env`: vCenter/ESXi, notifications, AI, Zabbix on/off ([reference](configuration.md#env)).
 
+`./setup.sh --light` installs the cockpit alone, for a small machine, and `./setup.sh --full` adds the rest later: see [Light install](getting-started.md#light-install).
+
 `setup.sh` is idempotent. When a new version adds settings to `.env.example`, it appends them to your `.env` without touching existing values.
 
 ### Not enough disk space
@@ -114,7 +116,7 @@ docker compose down -v     # stop and delete all data (volumes)
 
 | Port | Service |
 |---|---|
-| 8088 | Cockpit (host network) |
+| 8088 | Cockpit (host network); the only one with the light install |
 | 3000 | Grafana |
 | 8081 | Zabbix web (`ZABBIX_WEB_PORT`) |
 | 9090 | Agent gateway: metrics pushed by the agents, forwarded to Prometheus; nothing else is accepted |

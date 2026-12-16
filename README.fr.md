@@ -138,6 +138,8 @@ git clone https://github.com/B2ZO0/netcockpit.git && cd netcockpit
 
 L'assistant détecte le réseau local, la passerelle et les DNS, puis te demande tes bâtiments (ou sites), tes autres réseaux, VMware, le SNMP et Telegram. Chaque question a une valeur par défaut : Entrée suffit. Relance-le quand tu veux avec `./setup.sh --configure`.
 
+**Petite machine (Raspberry Pi, petit conteneur) ?** `./setup.sh --light` installe seulement le cockpit, son scan et sa carte : un conteneur, les pannes vérifiées chaque minute, sans métriques, historique ni notifications. `./setup.sh --full` les ajoute plus tard sans réinstaller. [Ce que tu as](docs/demarrage.md#installation-légère).
+
 👉 **Première installation ? Suis le [guide pas à pas](docs/demarrage.md)** : installation, bâtiments, compte VMware en lecture seule, Zabbix, agents, Telegram, switchs (Ubiquiti UniFi compris), dépannage. Ta situation est différente (plusieurs sites, sans AD, sans VMware, réseau chez un prestataire, homelab) ? Vois les **[cas pratiques](docs/cas-pratiques.md)**. Une fois lancé, l'écran **Mise en route** du cockpit suit ce qu'il reste à faire, avec les commandes prêtes à copier.
 
 | Service | Adresse |

@@ -25,7 +25,7 @@ From an empty VM to a cockpit showing your buildings, your VMware and your alert
 
 ## 1. Prepare the monitoring host
 
-A Debian 12 or Ubuntu 24.04 VM is enough: **2 vCPU, 4 GB RAM, 30 GB disk** minimum (60 GB recommended); 4 vCPU and 8 GB for several hundred devices.
+A Debian 12 or Ubuntu 24.04 VM is enough: **2 vCPU, 4 GB RAM, 30 GB disk** minimum (60 GB recommended); 4 vCPU and 8 GB for several hundred devices. Smaller machine? See the [light install](#light-install).
 
 It must reach **every network you want to monitor** (ping and a few ports), your **vCenter or ESXi API** (port 443), and be reachable by the agents (ports 9090 and 3100). Give it a fixed IP: it is the address you will open in your browser.
 
@@ -48,6 +48,29 @@ cd netcockpit
 No git? Download the zip of the latest version from the *Releases* page, extract it and run `./setup.sh` from that folder. With git, the cockpit image is downloaded ready-made; without git, it is built on the host (a few more minutes).
 
 `setup.sh` checks Docker, generates random passwords in `.env`, then starts the **setup assistant**.
+
+### Light install
+
+On a small machine (Raspberry Pi, small container) that cannot take the full stack:
+
+```bash
+./setup.sh --light
+```
+
+Only the cockpit runs: one container, one image of about 340 MB. You keep the scan, the map, the building view, the inventory, the switches (SNMP), VMware or Proxmox, the TV mode, "I'm on it" and Mute. `setup.sh` asks for 2 GB of free disk instead of 10.
+
+Once a minute, the cockpit checks which known devices answer: ping, and a few ports for those that ignore ping. A critical device (firewall, gateway, what you put under `watch`) or the Internet link shows as down after 2 checks without an answer, a server or a switch after 3. A workstation switched off raises nothing, a device that never answered either, and a firewall down is one alert, not one per device behind it.
+
+What you do not have: server agents (CPU, RAM, disks, logs), history in Grafana, website and DNS checks, Zabbix, the morning briefing, and **notifications**: an outage shows on the screen, no message is sent.
+
+Want them later, on the same machine or after giving it more memory?
+
+```bash
+./setup.sh --full      # adds the rest, without reinstalling: settings, passwords and inventory stay
+./setup.sh --light     # goes back; the history is kept for the next --full
+```
+
+After `--full`, run `./setup.sh --configure` for Telegram and Zabbix. The choice is kept in `.env` (`INSTALL_MODE`): `./setup.sh` and `./setup.sh --update` follow it. Not tried on a real Raspberry Pi yet: feedback welcome.
 
 ## 3. Answer the setup assistant
 

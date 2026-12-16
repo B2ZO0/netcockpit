@@ -117,6 +117,7 @@ Puis relance l'assistant : donne la communauté, puis les IP des switchs et du f
 
 ## Petite machine ou homelab
 
+- **Raspberry Pi, petit conteneur** : `./setup.sh --light` installe seulement le cockpit, son scan et sa carte ; le reste s'ajoute plus tard avec `./setup.sh --full`. Voir [Installation légère](demarrage.md#installation-légère).
 - **Peu de RAM** : 4 Go suffisent pour toute la pile, Zabbix compris (mesuré à ~1,2 Go en production, sur un réseau d'entreprise (~230 équipements sur 2 bâtiments, 20 VM, 8 serveurs avec agent)). Avec 2 Go, ça tourne aussi mais avec du swap : réponds alors **n** à la question Zabbix.
 - **Homelab** : la démo (`docker compose -f docker-compose.demo.yml up`) permet d'essayer sans rien toucher. Pour ton vrai réseau, procède comme pour une [petite structure](#petite-structure-un-seul-réseau).
 - **Réduire l'historique** : `RETENTION=15d` dans `.env`, puis `./setup.sh`.
