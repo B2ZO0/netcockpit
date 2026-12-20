@@ -269,6 +269,29 @@ class ExistingInstallGuard(unittest.TestCase):
                                  capture_output=True, text=True, env={"PATH": f"{folder / 'bin'}:/usr/bin:/bin"})
             self.assertIn("PROJ=supervision", out.stdout, out.stderr)
 
+    def test_existing_volumes_stop_setup_even_when_docker_lists_more_after_them(self):
+        # No .env, but the volumes of an installation exist. docker keeps writing its list after the matching name:
+        # the guard must still stop, before any .env (new passwords) is created.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "netcockpit"
+            (folder / "bin").mkdir(parents=True)
+            shutil.copy(ROOT / "setup.sh", folder / "setup.sh")
+            shutil.copy(ROOT / "docker-compose.yml", folder / "docker-compose.yml")
+            (folder / "bin" / "docker").write_text(
+                "#!/bin/sh\n"
+                'if [ "$1 $2" = "volume ls" ]; then\n'
+                "  echo supervision_cockpit-data; sleep 0.3\n"
+                "  i=0; while [ $i -lt 50 ]; do echo other_$i; i=$((i + 1)); done\n"
+                "fi\n"
+                "exit 0\n")
+            (folder / "bin" / "docker").chmod(0o755)
+            r = subprocess.run(["bash", str(folder / "setup.sh"), "--yes"], cwd=folder, capture_output=True, text=True,
+                               env={"PATH": f"{folder / 'bin'}:/usr/bin:/bin", "LANG": "C", "LANGUAGE": "",
+                                    "HOME": tmp}, timeout=60)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("An installation already exists", r.stdout, r.stderr)
+            self.assertFalse((folder / ".env").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

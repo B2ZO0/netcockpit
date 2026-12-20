@@ -95,7 +95,8 @@ for svc in cockpit netmap; do
   This folder ($HERE) was not changed."
   fi
 done
-if [[ ! -f .env && -z "$FRESH" ]] && docker volume ls -q 2>/dev/null | grep -qE "^${PROJ}_(zabbix-db|grafana-data|prometheus-data|cockpit-data|netmap-data)$"; then
+# grep lit la liste sans tube : avec pipefail, docker coupé par grep -q (nom trouvé) ferait échouer le test
+if [[ ! -f .env && -z "$FRESH" ]] && grep -qE "^${PROJ}_(zabbix-db|grafana-data|prometheus-data|cockpit-data|netmap-data)$" < <(docker volume ls -q 2>/dev/null); then
   die "Une installation existe déjà (volumes Docker « ${PROJ}_… »), mais ce dossier n'a pas de fichier .env.
   Pour ne rien casser, je m'arrête : démarrer maintenant créerait de nouveaux mots de passe et une config vierge.
   → Remets ici ton ancien .env et ta config (config/cockpit.yml ou config/netmap.yml), depuis l'ancien dossier ou depuis backups/<date>/, puis relance ./setup.sh
@@ -156,7 +157,7 @@ chmod 600 .env
 
 # la machine a changé d'adresse (ré-adressage) : PUBLIC_HOST suit, sauf si c'est un nom DNS
 PH=$(envget PUBLIC_HOST)
-if [[ -n "${HOST_IP:-}" && "$PH" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ && "$PH" != "$HOST_IP" ]] && ! ip -4 addr 2>/dev/null | grep -q "inet ${PH}/"; then
+if [[ -n "${HOST_IP:-}" && "$PH" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ && "$PH" != "$HOST_IP" ]] && ! grep -q "inet ${PH}/" < <(ip -4 addr 2>/dev/null); then
   sed -i "s/^PUBLIC_HOST=.*/PUBLIC_HOST=${HOST_IP}/" .env
   warn "Cette machine a changé d'adresse : ${PH} → ${HOST_IP} (PUBLIC_HOST mis à jour). Réinstalle l'agent des serveurs avec la nouvelle adresse, ou utilise un nom DNS (voir docs/cas-pratiques.md)." \
        "This machine's address changed: ${PH} → ${HOST_IP} (PUBLIC_HOST updated). Reinstall the server agents with the new address, or use a DNS name (see docs/scenarios.md)."
