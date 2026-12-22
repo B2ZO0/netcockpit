@@ -33,22 +33,22 @@ const Topo = (() => {
   const nodeIcon = (n) => iconUri(n.role === "group" ? n.icon_role : n.role, n.role === "subnet" ? COLORS.net : n.role === "site" ? COLORS.magenta : COLORS.text);
 
   // ------------------------------------------------------------ styles (recalculés à chaque changement de thème)
-  function styles(small) {
-    const C = COLORS, f = small ? 1.35 : 1;
+  function styles() {
+    const C = COLORS;
     return [
       { selector: "node", style: {
         width: 46, height: 46, "background-color": C.surface, "border-width": 3, "border-color": "data(color)",
         "background-image": "data(icon)", "background-width": "54%", "background-height": "54%",
-        label: small ? "" : "data(label)", "text-wrap": "wrap", "text-max-width": 150, color: C.text, "font-size": 11.5 * f,
+        label: "data(label)", "text-wrap": "wrap", "text-max-width": 150, color: C.text, "font-size": 11.5,
         "font-family": "B612, sans-serif", "text-valign": "bottom", "text-margin-y": 7, "line-height": 1.25,
         "text-background-color": C.bg, "text-background-opacity": 0.85, "text-background-padding": 2, "text-background-shape": "roundrectangle" } },
-      { selector: 'node[role="internet"]', style: { width: 74, height: 74, "font-size": 14 * f, "font-weight": 700, "border-color": C.magenta } },
-      { selector: 'node[role="isp"], node[role="firewall"], node[role="gateway"], node[role="router"]', style: { width: 60, height: 60, "font-weight": 700, "font-size": 12.5 * f } },
+      { selector: 'node[role="internet"]', style: { width: 74, height: 74, "font-size": 14, "font-weight": 700, "border-color": C.magenta } },
+      { selector: 'node[role="isp"], node[role="firewall"], node[role="gateway"], node[role="router"]', style: { width: 60, height: 60, "font-weight": 700, "font-size": 12.5 } },
       { selector: 'node[role="site"]', style: { shape: "round-rectangle", width: 190, height: 52, "background-color": C.raised, "border-width": 2,
-        label: "data(label)", "font-size": 14 * f, "font-weight": 700, "text-valign": "center", "text-halign": "center", "text-margin-y": 0, "text-margin-x": 16,
+        label: "data(label)", "font-size": 14, "font-weight": 700, "text-valign": "center", "text-halign": "center", "text-margin-y": 0, "text-margin-x": 16,
         "background-position-x": "14px", "background-width": 22, "background-height": 22, "text-background-opacity": 0 } },
       { selector: 'node[role="subnet"]', style: { shape: "round-rectangle", width: 180, height: 44, "background-color": C.raised, "border-width": 2,
-        "font-size": 12.5 * f, "font-weight": 700, "text-valign": "center", "text-halign": "center", "text-margin-y": 0, "text-margin-x": 14,
+        "font-size": 12.5, "font-weight": 700, "text-valign": "center", "text-halign": "center", "text-margin-y": 0, "text-margin-x": 14,
         "background-position-x": "12px", "background-width": 20, "background-height": 20, "text-background-opacity": 0 } },
       { selector: 'node[role="switch"], node[role="network"], node[role="esxi"], node[role="hypervisor"]', style: { shape: "round-rectangle", width: 58, height: 50, "font-weight": 700 } },
       { selector: 'node[role="vm"]', style: { width: 36, height: 36, "font-size": 10.5, "border-width": 2.5 } },
@@ -75,14 +75,12 @@ const Topo = (() => {
       { selector: 'edge[status="down"]', style: { "line-color": C.down, "line-style": "dashed", width: 2.6 } },
       { selector: "edge.lbl", style: { "text-opacity": 1 } },
       { selector: ".faded", style: { opacity: 0.12 } },
-    ].concat(small ? [{ selector: 'node[role="site"], node[role="subnet"]', style: { label: "data(short)", width: 170, height: 44, "font-size": 16, "text-max-width": 130, "text-wrap": "ellipsis" } },
-      { selector: 'node[role="internet"], node[role="isp"], node[role="firewall"], node[role="gateway"], node[role="router"], node[role="switch"], node[role="esxi"], node.problem',
-      style: { label: "data(short)", "font-size": 17, "text-max-width": 150, "text-wrap": "ellipsis", "text-margin-y": 6 } }] : []);
+    ];
   }
   App.onRestyle(() => {
     [cy, mini].forEach((c) => {
       if (!c) return;
-      c.style(styles(c === mini).concat(c === mini ? [{ selector: "edge", style: { "taxi-direction": "rightward", "taxi-turn": 40 } }] : []));
+      c.style(c === mini ? miniStyles(miniLast) : styles());
       c.nodes().forEach((n) => { const d = n.data("_n"); if (d) n.data({ color: nodeColor(d), icon: nodeIcon(d) }); });
       flow(c);
     });
@@ -178,7 +176,7 @@ const Topo = (() => {
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
     // « Vue 3D » : le bâtiment en vrai 3D (postes, switchs, baies), plus une carte plate penchée
-    cy = cytoscape({ container: $("#topo"), wheelSensitivity: 0.25, minZoom: 0.05, maxZoom: 2.5, boxSelectionEnabled: false, style: styles(false) });
+    cy = cytoscape({ container: $("#topo"), wheelSensitivity: 0.25, minZoom: 0.05, maxZoom: 2.5, boxSelectionEnabled: false, style: styles() });
     cy.on("tap", "node", (e) => {
       const n = e.target;
       if (n.data("role") === "group") { const k = n.id(); expanded.has(k) ? expanded.delete(k) : expanded.add(k); sig = ""; draw(); return; }
@@ -354,37 +352,85 @@ const Topo = (() => {
   }
 
   // ------------------------------------------------------------ mini-carte : l'ossature de l'infra + ce qui est en panne
+  // Placée au pixel près (zoom 1), pour que les noms se lisent toujours : ce qui ne tient pas est regroupé, jamais rétréci.
+  const BONE = new Set(["internet", "isp", "firewall", "gateway", "router", "site", "switch", "network", "esxi", "hypervisor"]);
   let miniSig = "";
+  /* nodes : la carte entière ; w, h : la place en pixels. Rend { nodes, pos, u } : u = l'échelle des icônes et des textes. */
+  function miniPlan(all, w, h) {
+    const byId = new Map(all.map((n) => [n.id, n])), bad = (n) => ["down", "critical"].includes(n.status);
+    const narrow = w < 520, skip = (n) => narrow && ["internet", "isp", "firewall", "gateway", "router"].includes(n.role) && !bad(n);   // téléphone : la route vers Internet est déjà au-dessus
+    const keep = (n) => (BONE.has(n.role) && !skip(n)) || bad(n);
+    let nodes = all.filter(keep).map((n) => {
+      let p = n.parent; const seen = new Set();
+      while (p && byId.has(p) && !keep(byId.get(p)) && !seen.has(p)) { seen.add(p); p = byId.get(p).parent; }
+      return Object.assign({}, n, { parent: p && byId.has(p) && keep(byId.get(p)) ? p : null });
+    });
+    const tree = () => { const k = new Map(); nodes.forEach((n) => { const p = n.parent || ""; if (!k.has(p)) k.set(p, []); k.get(p).push(n); }); return k; };
+    let kids = tree();
+    const leaves = () => nodes.filter((n) => !kids.has(n.id)).length, room = Math.max(3, Math.floor((h - 14) / 36));
+    // trop de lignes : les feuilles sans problème d'un même parent deviennent « + 12 », les plus grosses familles d'abord
+    for (const least of [3, 2, 1]) {
+      for (const [p, list] of [...kids].sort((x, y) => y[1].length - x[1].length)) {
+        if (leaves() <= room) break;
+        const plain = list.filter((n) => !kids.has(n.id) && !bad(n) && n.role !== "site" && n.role !== "group");
+        if (!p || plain.length <= least) continue;
+        const show = least === 1 ? 0 : least - 1, cut = plain.slice(show);
+        const gone = new Set(cut.map((n) => n.id));
+        nodes = nodes.filter((n) => !gone.has(n.id));
+        nodes.push({ id: `mini:${p}`, name: `+ ${cut.length}`, role: "group", icon_role: cut[0].role, status: "up", category: "network", parent: p, link_kind: "switch" });
+        kids = tree();
+      }
+    }
+    const depth = new Map(), row = new Map(); let next = 0;
+    const walk = (n, d, seen) => {
+      if (seen.has(n.id)) return; seen.add(n.id); depth.set(n.id, d);
+      const ch = (kids.get(n.id) || []).slice().sort((x, y) => (ORDER[x.role] ?? 30) - (ORDER[y.role] ?? 30) || String(x.name).localeCompare(String(y.name), "en", { numeric: true }));
+      ch.forEach((c) => walk(c, d + 1, seen));
+      const ys = ch.map((c) => row.get(c.id)).filter((v) => v != null);
+      row.set(n.id, ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : next++);
+    };
+    const seen = new Set();
+    (kids.get("") || []).forEach((n) => walk(n, 0, seen));
+    nodes = nodes.filter((n) => depth.has(n.id));
+    const cols = Math.max(1, ...depth.values()) + 1, rows = Math.max(1, next);
+    const gx = w / cols, gy = (h - 14) / rows, u = Math.max(0.85, Math.min(2, Math.min(gx / 88, gy / 40)));
+    const pos = {};
+    nodes.forEach((n) => { pos[n.id] = { x: gx * (depth.get(n.id) + 0.5), y: 7 + gy * (row.get(n.id) + 0.5) - 7 * u }; });
+    return { nodes, pos, u, gx, gy };
+  }
+  function miniStyles({ u, gx }) {
+    const C = COLORS, px = (v) => Math.round(v * u * 10) / 10, max = Math.max(40, gx - 6);
+    return [
+      { selector: "node", style: { width: px(25), height: px(25), "background-color": C.surface, "border-width": px(1.8), "border-color": "data(color)", "background-image": "data(icon)", "background-width": "56%", "background-height": "56%",
+        label: "data(short)", color: C.text, "font-size": px(11), "font-weight": 600, "font-family": getComputedStyle(document.body).fontFamily, "text-valign": "bottom", "text-margin-y": px(3), "text-wrap": "ellipsis", "text-max-width": max,
+        "text-background-color": C.sunken, "text-background-opacity": 0.75, "text-background-padding": 1, "text-background-shape": "roundrectangle" } },
+      { selector: 'node[role="switch"], node[role="network"], node[role="esxi"], node[role="hypervisor"], node[role="site"]', style: { shape: "round-rectangle" } },
+      { selector: 'node[role="group"]', style: { shape: "round-rectangle", width: px(42), height: px(20), "border-style": "dashed", "border-width": px(1.2), "background-image": "none", "text-valign": "center", "text-margin-y": 0, "text-background-opacity": 0 } },
+      { selector: "node.problem", style: { "border-width": px(2.6), color: C.down, "z-index": 10 } },
+      { selector: "edge", style: { width: px(1.4), "line-color": C.violet, "line-opacity": 0.7, "curve-style": "taxi", "taxi-direction": "rightward", "taxi-turn": "50%", "source-endpoint": "outside-to-node", "target-endpoint": "outside-to-node" } },
+      { selector: 'edge[kind="route"]', style: { width: px(2.2), "line-color": C.magenta, "line-opacity": 1 } },
+      { selector: 'edge[kind="lan"]', style: { "line-color": C.line2, "line-opacity": 1 } },
+      { selector: "edge.flow", style: { "line-style": "dashed", "line-dash-pattern": [8, 4] } },
+      { selector: 'edge[status="down"]', style: { "line-color": C.down, "line-opacity": 1, "line-style": "dashed", "line-dash-pattern": [4, 3] } },
+    ];
+  }
+  let miniLast = null;
   function drawMini(container, d) {
     if (!container) return;
-    const byId = new Map(d.nodes.map((n) => [n.id, n]));
-    const keep = (n) => INFRA.has(n.role) || ["down", "critical"].includes(n.status);
-    const nodes = d.nodes.filter(keep).map((n) => {
-      let p = n.parent;
-      while (p && byId.has(p) && !keep(byId.get(p))) p = byId.get(p).parent;
-      return Object.assign({}, n, { parent: p && byId.has(p) ? p : null });
-    });
+    const w = container.clientWidth, h = container.clientHeight;
+    if (!w || !h) return;
+    const plan = miniPlan(d.nodes, w, h);
     if (!mini || mini.container() !== container) {
       if (mini) mini.destroy();
-      mini = cytoscape({ container, style: styles(true).concat([{ selector: "edge", style: { "taxi-direction": "rightward", "taxi-turn": 40 } }]), userZoomingEnabled: false, userPanningEnabled: false, boxSelectionEnabled: false, autoungrabify: true });
-      mini.on("tap", "node", (e) => App.openNode(e.target.id()));
+      mini = cytoscape({ container, style: miniStyles(plan), userZoomingEnabled: false, userPanningEnabled: false, boxSelectionEnabled: false, autoungrabify: true });
+      mini.on("tap", "node", (e) => { const id = e.target.id(); if (id.startsWith("mini:")) location.hash = "#/topology?view=map"; else App.openNode(id); });
       miniSig = "";
     }
-    const aspect = (container.clientWidth || 1) / (container.clientHeight || 1);
-    const s = nodes.map((n) => n.id).sort().join("|") + "@" + aspect.toFixed(1);
-    let pos = s !== miniSig ? layout(nodes) : null;
-    if (pos) {
-      const q = Object.values(pos);
-      q.forEach((p) => { const x = p.x; p.x = p.y * 1.4; p.y = x * 0.66; });   // arbre couché : de gauche à droite
-      // étiré sur la largeur du cadre (bandeau large de la vue d'ensemble) : plus d'air entre les colonnes, carte plus grande
-      const xs = q.map((p) => p.x), ys = q.map((p) => p.y), x0 = Math.min(...xs);
-      const w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - Math.min(...ys) || 1;
-      const f = Math.min(2.2, (aspect * h / w) * 0.9);
-      if (f > 1.02) q.forEach((p) => { p.x = x0 + (p.x - x0) * f; });
-    }
-    miniSig = s;
-    sync(mini, nodes, [], pos);
-    mini.resize(); mini.fit(undefined, 16);
+    const s = plan.nodes.map((n) => n.id).sort().join("|") + `@${w}x${h}`, moved = s !== miniSig;
+    miniSig = s; miniLast = plan;
+    if (moved) mini.style(miniStyles(plan));
+    sync(mini, plan.nodes, [], moved ? plan.pos : null);
+    mini.resize(); mini.viewport({ zoom: 1, pan: { x: 0, y: 0 } });
     flow(mini);
   }
   function dropMini() { if (mini) { mini.destroy(); mini = null; } }
@@ -407,5 +453,5 @@ const Topo = (() => {
     },
     leave() { clearInterval(blinkTimer); if (cy) { cy.destroy(); cy = null; } if (shown === "building") Building.leave(); shown = null; },
   });
-  return { highlight, drawMini, dropMini, switcher };
+  return { highlight, drawMini, dropMini, switcher, miniPlan };
 })();

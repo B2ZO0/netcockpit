@@ -61,6 +61,18 @@ class Contrast(unittest.TestCase):
                         # links and figures sit on cards; --raised only carries a hover or a small tag
                         self.assertGreaterEqual(got, 4.5 if back == "surface" else 4.1, f"{theme} {accent}: --{name} on --{back}: {got:.2f}")
 
+    def test_texts_on_glass(self):
+        """The device sheet and the menus let the page show through: still readable over a violet button, a red card or a white text."""
+        share = int(re.search(r"--glass-a: (\d+)%", CSS).group(1)) / 100
+        for theme in ("day", "night"):
+            for accent in ACCENTS:
+                v = tokens(theme, accent)
+                for name, part in (("violet", 0.5), ("down", 0.35), ("text", 0.25)):
+                    behind = mix(rgb(v[name]), rgb(v["bg"]), part)
+                    glass = mix(rgb(v["surface"]), behind, share)
+                    for text in ("text", "muted"):
+                        self.assertGreaterEqual(contrast(rgb(v[text]), glass), 4.5, f"{theme} {accent}: --{text} over {name}")
+
     def test_badges_of_the_light_theme(self):
         for accent in ACCENTS:
             v = tokens("day", accent)

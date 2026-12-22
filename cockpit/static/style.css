@@ -677,7 +677,8 @@ body.conn-lost .tv-lost { display: block; }
 [data-style="new"] .port { border-radius: 5px; }
 [data-style="new"] .port.dev, [data-style="new"] .port.uplink { box-shadow: 0 0 8px -2px var(--c); }
 [data-style="new"] .bar, [data-style="new"] .bar > span { border-radius: 99px; }
-[data-style="new"] table.t th { background: transparent; }
+[data-style="new"] table.t th { background: transparent; position: static; }
+[data-style="new"] [style*="overflow"] > table.t th { background: var(--surface); position: sticky; }   /* liste qui défile dans son cadre : l'en-tête reste, et cache ce qui passe dessous */
 [data-style="new"] .notice { border-radius: 12px; }
 [data-style="new"] .floating { border-radius: 12px; backdrop-filter: blur(14px); background: color-mix(in srgb, var(--surface) 88%, transparent); }
 [data-style="new"] #topo { background-color: var(--bg); background-image: radial-gradient(circle, color-mix(in srgb, var(--violet) 22%, var(--line)) 1px, transparent 1.3px),
@@ -1262,4 +1263,53 @@ button.danger { color: var(--down); border-color: color-mix(in srgb, var(--down)
   .h-row { grid-template-columns: 44px 1fr; gap: 10px; } .h-ic, .h-site { display: none; }
   .ad-item { grid-template-columns: 10px 1fr; } .ad-item > .ack-btn { grid-column: 2; justify-self: start; min-height: 40px; }
   .linkish { padding: 8px 0; } #h-days { min-height: 40px; } .tl-i { flex-direction: column; gap: 1px; }
+}
+
+/* ---------- vrai verre (style Nouveau) : ce qui flotte laisse voir ce qui passe derrière ; les cartes de données restent pleines, pour se lire.
+   Le contenu défile sous la barre du haut, et des halos de couleur fixes donnent au verre quelque chose à montrer.
+   --glass-a : part de la couleur du fond ; en dessous, un texte gris ne se lirait plus sur un rouge ou un violet (tests/test_contrast.py). */
+[data-style="new"] { --glass-a: 72%; --glass: color-mix(in srgb, var(--surface) var(--glass-a), transparent); --glass-line: rgba(255, 255, 255, .14); --glass-hi: rgba(255, 255, 255, .2); }
+[data-style="new"][data-theme="day"] { --glass-line: rgba(255, 255, 255, .9); --glass-hi: #fff; }
+[data-style="new"] body { background:
+  radial-gradient(420px 520px at 0% 16%, color-mix(in srgb, var(--violet) var(--halo), transparent), transparent 72%),
+  radial-gradient(760px 340px at 78% -4%, color-mix(in srgb, var(--magenta) var(--halo), transparent), transparent 72%),
+  radial-gradient(520px 460px at 0% 104%, color-mix(in srgb, var(--info) calc(var(--halo) * .8), transparent), transparent 70%),
+  radial-gradient(900px 620px at 104% 92%, color-mix(in srgb, var(--violet) var(--halo), transparent), transparent 72%), var(--bg); }
+[data-style="new"] { --halo: 30%; } [data-style="new"][data-theme="day"] { --halo: 26%; }
+[data-style="new"] body:not(.tv-mode) #view:not(.full) { top: 0; padding-top: calc(var(--top) + 24px); scroll-padding-top: var(--top); }
+[data-style="new"][data-density="compact"] body:not(.tv-mode) #view:not(.full) { padding-top: calc(var(--top) + 14px); }
+
+/* le flou de la barre du haut est sur un calque à part : sinon les résultats de recherche, posés dessus, ne flouteraient plus rien */
+[data-style="new"] #top { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 0; }
+[data-style="new"] #top::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: color-mix(in srgb, var(--bg) 62%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7); backdrop-filter: blur(22px) saturate(1.7); box-shadow: inset 0 -1px 0 var(--glass-line); }
+[data-style="new"][data-theme="day"] #top::before { box-shadow: inset 0 -1px 0 rgba(20, 20, 40, .08); }
+[data-style="new"] #rail { background: linear-gradient(160deg, color-mix(in srgb, #fff 9%, transparent), transparent 38%), color-mix(in srgb, var(--surface) 46%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7); }
+[data-style="new"][data-theme="day"] #rail { background: linear-gradient(160deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .25) 45%), color-mix(in srgb, var(--surface) 40%, transparent); }
+[data-style="new"] :is(#drawer, .modal-box, .pop, #search-results, .mute-menu, .tour) { background: linear-gradient(155deg, color-mix(in srgb, #fff 7%, transparent), transparent 34%), var(--glass);
+  -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7); border-color: var(--glass-line); }
+[data-style="new"] :is(.modal-box, .pop, #search-results, .mute-menu, .menu) { box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow); }
+[data-style="new"] #drawer { border: 1px solid var(--glass-line); border-right: 0; box-shadow: inset 1px 1px 0 var(--glass-hi), -30px 0 80px -30px rgba(0, 0, 0, .6); }
+[data-style="new"][data-theme="day"] #drawer { box-shadow: inset 1px 1px 0 #fff, -30px 0 80px -40px rgba(40, 44, 80, .5); }
+[data-style="new"] #modal { background: color-mix(in srgb, var(--bg) 45%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+[data-style="new"] .floating { background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); border-color: var(--glass-line); box-shadow: inset 0 1px 0 var(--glass-hi); }
+[data-style="new"][data-theme="day"] :is(.floating, .pop, #search-results, .mute-menu, .menu, .modal-box) { border-color: rgba(20, 20, 40, .1); }
+[data-style="new"] #top :is(.seg, #search) { background: color-mix(in srgb, var(--sunken) 55%, transparent); border-color: var(--glass-line); }
+[data-style="new"][data-theme="day"] #top :is(.seg, #search) { border-color: rgba(20, 20, 40, .1); }
+[data-style="new"] .lq-pill { background: linear-gradient(160deg, color-mix(in srgb, #fff 18%, transparent), transparent 60%), color-mix(in srgb, var(--violet) 26%, transparent); }
+[data-style="new"] .menu { background: var(--surface); border-color: var(--glass-line); }      /* posé sur une barre déjà en verre : le flou n'y marche pas, donc plein */
+/* sans effets, sans flou possible, ou quand l'ordinateur demande moins de transparence : du plein */
+[data-fx="off"][data-style="new"] { --glass-a: 100%; --halo: 12%; }
+[data-fx="off"][data-style="new"] :is(#rail, #drawer, .modal-box, .pop, #search-results, .mute-menu, .menu, .tour, .floating), [data-fx="off"][data-style="new"] #top::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { [data-style="new"] { --glass-a: 97%; } [data-style="new"] #top::before, [data-style="new"] #rail { background: var(--surface); } }
+@media (prefers-reduced-transparency: reduce) { [data-style="new"] { --glass-a: 100%; } [data-style="new"] #top::before, [data-style="new"] #rail { background: var(--surface); } }
+
+/* chiffres clés : la couleur du nombre suffit, plus de trait sous chaque carte */
+[data-style="new"] .gauge.bad::after, [data-style="new"] .gauge.warn::after { display: none; }
+[data-style="new"] .mini-wrap { height: 256px; } #mini canvas { cursor: pointer; }
+@media (max-width: 760px) {
+  [data-style="new"] { --halo: 20%; } [data-style="new"][data-theme="day"] { --halo: 18%; }
+  .gauge .spark { top: auto; bottom: 12px; opacity: .55; } .gauge .sub { white-space: normal; position: relative; } .gauge:has(.spark) { padding-bottom: 44px; }
+  .hop { min-width: 86px; max-width: 86px; } .hop b { font-size: 11.5px; } .leg { min-width: 18px; }
 }

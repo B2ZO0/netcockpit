@@ -67,7 +67,7 @@ const App = (() => {
   const icon = (k) => `<i data-icon="${k}">${svg(k)}</i>`;
   const roleIcon = (role) => icon(ROLE_ICON[role] || "monitor");
   const iconUri = (role, stroke) => "data:image/svg+xml;utf8," + encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${stroke || COLORS.text}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[ROLE_ICON[role] || role] || ICONS.monitor}</svg>`);
+    `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="${stroke || COLORS.text}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[ROLE_ICON[role] || role] || ICONS.monitor}</svg>`);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
