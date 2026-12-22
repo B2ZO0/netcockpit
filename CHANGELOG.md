@@ -40,6 +40,7 @@
 - Phones: the copy buttons of the Setup screen, its "How it was done" lines and the Topology options (map or building, groups, VMs, IPs, problems) are at least 40 px high, and a copy button no longer covers its command.
 - The AI analysis of a device no longer lands on the sheet of another one opened meanwhile, and says so when it fails instead of disappearing.
 - Discovery no longer stops with an error when the scan and the reading of VMware or Proxmox end at the same moment.
+- Alerts: choosing a filter and opening another screen right after no longer raises an error.
 - A page closed before its answer arrives no longer fills the cockpit's log with errors.
 - Sign-in: behind an HTTPS reverse proxy, a browser that had also used port 8443 could come back to the sign-in page again and again.
 - Phones: floor names are no longer cut in the building view, and the port tables keep one line per port.

@@ -702,8 +702,8 @@
           <div class="meta">${sevBadge(a.severity)}<span>${a.muted.until ? t("mute.until", { by: esc(a.muted.by), t: fmt.dt(a.muted.until) }) : t("mute.forever", { by: esc(a.muted.by) })}</span>${a.muted.quiet ? `<span>${t("mute.isQuiet")}</span>` : ""}</div></div>
           <div class="when"><button type="button" class="ack-btn" data-unmute="${esc(a.id)}">${t("mute.show")}</button></div></div>`).join("")}</div></details>` : ""}`;
       bindAlTabs(el);
-      $$("[data-sev]", el).forEach((b) => b.addEventListener("click", () => { al.sev = b.dataset.sev; App.state.current.render(el); }));
-      $$("[data-src]", el).forEach((b) => b.addEventListener("click", () => { al.src = al.src === b.dataset.src ? "" : b.dataset.src; App.state.current.render(el); }));
+      $$("[data-sev]", el).forEach((b) => b.addEventListener("click", () => { al.sev = b.dataset.sev; App.refresh(false); }));
+      $$("[data-src]", el).forEach((b) => b.addEventListener("click", () => { al.src = al.src === b.dataset.src ? "" : b.dataset.src; App.refresh(false); }));
       const b = $("#al-ai");
       if (b) b.addEventListener("click", async () => {
         const out = $("#al-ai-out");                     // l'écran peut avoir changé quand la réponse arrive
