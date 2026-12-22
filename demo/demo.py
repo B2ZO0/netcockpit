@@ -100,6 +100,7 @@ for i, (v, n) in enumerate((("Intel Corporate", "laptop-sales"), ("Intel Corpora
     add(f"10.20.0.{200 + i}", v, [], n, None, "3c:06:30", local=False)
 ABSENT = {"10.10.0.117", "10.10.0.121", "10.20.0.111", "10.20.0.115", "10.10.0.153"}   # PC éteints
 DOWN = {"10.10.0.24"}  # PRINTSRV01 en panne
+SWITCH_DOWN = os.environ.get("DEMO_SWITCH_DOWN") == "1"   # the switch of floor 2 falls, with everything behind it
 LATE = {"10.20.0.153"}  # téléphone branché après le premier scan : « nouvel équipement », comme l'alerte
 NB_MAC = {ip: mac(int(ip.split('.')[2]), int(ip.split('.')[3]), "3c:52:82") for ip, d in DEV.items() if d["netbios"]}
 for ip, d in DEV.items():
@@ -149,6 +150,16 @@ PLUG = {"10.10.0.250": {1: "10.10.0.5", 2: "10.10.0.5", 3: "10.10.0.6", 4: "10.1
                            **{32 + k: f"10.20.0.{150 + k}" for k in range(4)}}}
 UPL = {"10.10.0.250": {24: ("SW-A-FLOOR1", "1/1/48"), 21: ("SW-A-FLOOR2", "1/1/24"), 22: ("SW-SITE-B", "1/1/48"), 23: ("FW-EDGE", "port1")},
        "10.10.0.251": {48: ("SW-CORE", "1/1/24")}, "10.10.0.252": {24: ("SW-CORE", "1/1/21")}, "10.20.0.250": {48: ("SW-CORE", "1/1/22"), 47: ("SW-B-ANNEX", "8")}}
+VLANS = {10: "SITE-A", 20: "SITE-B", 30: "VOICE", 40: "GUEST-WIFI", 99: "MANAGEMENT"}
+GATEWAYS = {10: "10.10.0.250", 20: "10.20.0.254", 30: "10.10.30.254", 40: "10.10.40.254", 99: "10.10.99.254"}
+if SWITCH_DOWN:
+    DOWN |= {"10.10.0.252", *PLUG["10.10.0.252"].values()}
+def home_vlan(ip, port=0): return 20 if ip.startswith("10.20.") and port not in UPL[ip] else 10     # links between switches: 10 untagged
+def tagged_vlans(ip, port):
+    if port in UPL[ip]:          # between switches: every VLAN, but someone forgot the guest Wi-Fi at the other end of the Site B link
+        return set(VLANS) - {home_vlan(ip, port)} - ({40} if ip == "10.20.0.250" and port == 48 else set())
+    plugged = PLUG[ip].get(port, "")
+    return {30} if 150 <= int(plugged.split(".")[-1] or 0) < 160 else {40, 99} if plugged.endswith((".245", ".246")) else set()
 def fake_walk(ip, community, oid, timeout=60, tool="snmpwalk", octets=False):
     if ip not in SW:
         return {}
@@ -156,7 +167,9 @@ def fake_walk(ip, community, oid, timeout=60, tool="snmpwalk", octets=False):
     O = snmp.OID
     if oid == O["sysName"]: return {"": sw["name"]}
     if oid == O["sysDescr"]: return {"": "Aruba JL075A 3810M-16SFP+-2-slot Switch, revision KB.16.10"}
-    if oid == O["ifName"]: return {str(k): f"1/1/{k}" for k in range(1, n + 1)}
+    if oid == O["ifName"]:
+        return {**{str(k): f"1/1/{k}" for k in range(1, n + 1)}, **({str(1000 + v): f"vlan{v}" for v in GATEWAYS} if ip == "10.10.0.250" else {})}
+    if oid == O["ifType"]: return {str(1000 + v): "136" for v in GATEWAYS} if ip == "10.10.0.250" else {}
     if oid == O["ifAlias"]: return {str(k): ("UPLINK" if k in UPL[ip] else "") for k in range(1, n + 1)}
     if oid == O["ifHighSpeed"]: return {str(k): ("10000" if k in UPL[ip] else "1000") for k in range(1, n + 1)}
     if oid == O["ifOperStatus"]: return {str(k): ("1" if k in UPL[ip] or (k in PLUG[ip] and PLUG[ip][k] not in ABSENT) else "2") for k in range(1, n + 1)}
@@ -176,6 +189,19 @@ def fake_walk(ip, community, oid, timeout=60, tool="snmpwalk", octets=False):
             for j in range(8):
                 out[f"1.0.80.86.17.{j}.9"] = "1"
         return out
+    V = snmp.vlans.OID
+    if oid == V["qName"]: return {str(v): n for v, n in VLANS.items()}
+    if oid == V["qPvid"]: return {str(k): str(home_vlan(ip, k)) for k in range(1, sw["n"] + 1)}
+    if oid in (V["qEgress"], V["qUntagged"]):
+        out = {}
+        for v in VLANS:
+            inside = {k for k in range(1, sw["n"] + 1) if v == home_vlan(ip, k) or (oid == V["qEgress"] and v in tagged_vlans(ip, k))}
+            out[f"0.{v}"] = " ".join(f"{sum(0x80 >> j for j in range(8) if i * 8 + j + 1 in inside):02X}" for i in range(8))
+        return out
+    if ip == "10.10.0.250":      # the core switch routes between the VLANs
+        if oid == V["ipForwarding"]: return {"": "1"}
+        if oid == V["ipIfIndex"]: return {a: str(1000 + v) for v, a in GATEWAYS.items()}
+        if oid == V["ipMask"]: return {a: "255.255.255.0" for a in GATEWAYS.values()}
     if oid == O["lldpLocPortId"]: return {str(k): f"1/1/{k}" for k in range(1, n + 1)}
     if oid == O["lldpRemSysName"]: return {f"0.{p}.1": v[0] for p, v in UPL[ip].items()}
     if oid == O["lldpRemPortId"]: return {f"0.{p}.1": v[1] for p, v in UPL[ip].items()}
@@ -237,6 +263,10 @@ AM = [
   {"labels": {"alertname": "NouvelEquipementSurLeReseau", "severity": "info", "ip": "10.20.0.153", "vendor": "Yealink"}, "annotations": {"summary": "New device on the network: 10.20.0.153 (Yealink)"}, "startsAt": ago(25), "fingerprint": "a5"},
   {"labels": {"alertname": "Watchdog", "severity": "none"}, "annotations": {}, "startsAt": ago(600), "fingerprint": "w"},
 ]
+if SWITCH_DOWN:
+    for _k, (_ip, _n, _r) in enumerate((("10.10.0.252", "SW-A-FLOOR2", "switch"), ("10.10.0.61", "prn-floor2", "printer"))):
+        AM.append({"labels": {"alertname": "EquipementInjoignable", "severity": "warning", "node": f"ip:{_ip}", "name": _n, "role": _r},
+                   "annotations": {"summary": f"{_n} ({_r}) does not answer ping"}, "startsAt": ago(6), "fingerprint": f"s{_k}"})
 if os.environ.get("DEMO_LANG") == "fr":   # as NetCockpit's own French rules word them (prometheus/rules)
     FR_TEXT = {"AgentMuet": {"summary": "PRINTSRV01 n'envoie plus de données", "description": "Serveur éteint, planté, ou agent Alloy arrêté."},
                "EquipementInjoignable": {"summary": "PRINTSRV01 (vm) ne répond plus"},
@@ -244,6 +274,9 @@ if os.environ.get("DEMO_LANG") == "fr":   # as NetCockpit's own French rules wor
                "CertificatExpireBientot": {"summary": "Certificat de Intranet expire dans 9 jours"},
                "NouvelEquipementSurLeReseau": {"summary": "Nouvel équipement détecté : 10.20.0.153 (Yealink)"}}
     for _a in AM:
+        if _a["fingerprint"].startswith("s"):    # DEMO_SWITCH_DOWN
+            _a["annotations"] = {"summary": _a["annotations"]["summary"].replace("does not answer ping", "ne répond plus")}
+            continue
         _a["annotations"] = FR_TEXT.get(_a["labels"]["alertname"], _a["annotations"])
 ZPROB = [{"triggerid": "1", "description": "Datastore DS-SSD-02: Free space is low (less than 15%)", "priority": "3", "lastchange": str(int(NOW - 7200)),
           "hosts": [{"host": "vcenter", "name": "vCenter"}], "lastEvent": {"eventid": "901", "acknowledged": "0", "clock": str(int(NOW - 7200))}},

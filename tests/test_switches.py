@@ -32,6 +32,11 @@ def check(case, name, d):
     case.assertEqual(len(up["macs"]), 11, name)
     case.assertEqual([(n["name"], n["chassis_mac"], n["port"]) for n in up["neighbors"]], [("SW-CORE", A.CORE, "Gi1/0/48")], name)
     case.assertEqual(up["alias"], "uplink to core")
+    if name in A.WITH_VLANS:
+        case.assertEqual(d["vlans"], {1: "default", 10: "SERVERS", 20: "OFFICE"}, name)
+        case.assertEqual([(ports[f[k]]["vlan"], ports[f[k]]["tagged"]) for k in ("first", "second", "uplink")], [(10, []), (20, []), (1, [10, 20])], name)
+    if name == "cisco-ios":
+        case.assertEqual((d["routing"], [(n["net"], n["vlan"]) for n in d["nets"]]), (True, [("192.0.2.0/24", 10)]))
     if f["cdp"]:
         ap = ports[f["second"]]["neighbors"]
         case.assertEqual([(n["proto"], n["name"], n["ip"]) for n in ap], [("CDP", "AP-CDP.example.local", "10.33.34.35")], name)

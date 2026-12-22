@@ -1,0 +1,39 @@
+# promtool test rules : un switch tombe, tout ce qui est derrière se tait. Une seule alerte : celle du switch.
+rule_files:
+  - /p/rules/reseau.yml
+  - /p/rules/serveurs.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox_icmp", instance="192.0.2.2", node="ip:192.0.2.2", name="SW-1", role="switch", alert="true", critical="false", behind=""}'
+        values: '1x10 0x30'
+      # derrière le switch : un serveur avec agent, et un petit switch avec une borne
+      - series: 'probe_success{job="blackbox_icmp", instance="192.0.2.10", node="ip:192.0.2.10", name="SRV-1", role="server", alert="true", critical="false", behind="ip:192.0.2.2"}'
+        values: '1x10 0x30'
+      - series: 'up{job="node", instance="SRV-1", os="linux", ip="192.0.2.10"}'
+        values: '1x10 _x30'
+      - series: 'probe_success{job="blackbox_icmp", instance="192.0.2.3", node="ip:192.0.2.3", name="SW-2", role="switch", alert="true", critical="false", behind="ip:192.0.2.2"}'
+        values: '1x10 0x30'
+      - series: 'probe_success{job="blackbox_icmp", instance="192.0.2.30", node="ip:192.0.2.30", name="AP-1", role="wifi", alert="true", critical="false", behind="ip:192.0.2.3"}'
+        values: '1x10 0x30'
+      # ailleurs, tombé en même temps : son alerte part
+      - series: 'probe_success{job="blackbox_icmp", instance="192.0.2.20", node="ip:192.0.2.20", name="SRV-2", role="server", alert="true", critical="false", behind="ip:192.0.2.9"}'
+        values: '1x10 0x30'
+      - series: 'probe_success{job="blackbox_icmp", instance="192.0.2.9", node="ip:192.0.2.9", name="SW-9", role="switch", alert="true", critical="false", behind=""}'
+        values: '1x40'
+      - series: 'up{job="node", instance="SRV-2", os="linux", ip="192.0.2.20"}'
+        values: '1x10 _x30'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: EquipementInjoignable
+        exp_alerts:
+          - exp_labels: { severity: warning, node: "ip:192.0.2.2", name: SW-1, role: switch }
+            exp_annotations: { summary: "SW-1 (switch) ne répond plus", description: "L'équipement répondait dans les dernières 24 h mais plus depuis 3 minutes." }
+          - exp_labels: { severity: warning, node: "ip:192.0.2.20", name: SRV-2, role: server }
+            exp_annotations: { summary: "SRV-2 (server) ne répond plus", description: "L'équipement répondait dans les dernières 24 h mais plus depuis 3 minutes." }
+      - eval_time: 30m
+        alertname: AgentMuet
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: SRV-2, os: linux, ip: 192.0.2.20 }
+            exp_annotations: { summary: "SRV-2 n'envoie plus de données", description: "Serveur éteint, planté, ou agent Alloy arrêté." }

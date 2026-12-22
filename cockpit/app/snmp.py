@@ -10,6 +10,7 @@ import threading
 from typing import NamedTuple
 
 import brands
+import vlans
 
 log = logging.getLogger("cockpit.snmp")
 
@@ -156,9 +157,13 @@ def walk(ip, community, oid, timeout=60, tool="snmpwalk", octets=False):
         return {}
     res = {}
     base = oid.rstrip(".") + "."
+    lines = []
     for line in out.splitlines():
-        if not line.startswith("."):
-            continue
+        if line.startswith("."):
+            lines.append(line)
+        elif octets and lines:                             # snmpwalk coupe les longues suites d'octets tous les 16
+            lines[-1] += " " + line
+    for line in lines:
         parts = line.split(" ", 1)
         key = parts[0]
         val = _clean(parts[1]) if len(parts) > 1 else ""
@@ -269,7 +274,13 @@ def poll_device(ip, community):
     oid = get(ip, community, OID["sysObjectID"]) or ""
     ports = _ports(ip, community)
     phys = _physical(ports)
-    entries, base = _mac_table(ip, community, brands.from_oid(oid) == "Cisco" or "Cisco" in descr)
+    is_cisco = brands.from_oid(oid) == "Cisco" or "Cisco" in descr
+    entries, base = _mac_table(ip, community, is_cisco)
+    try:
+        lan = vlans.read(lambda o, octets=False: walk(ip, community, o, octets=octets), ports, phys, base, is_cisco)
+    except Exception:                                    # une réponse inattendue ne prive pas des ports ni des voisins
+        log.exception("VLAN de %s", ip)
+        lan = {}
     for mac, bport, bmap in entries:
         ifidx = bmap.get(bport, bport)
         ifidx = phys.get(ifidx, ifidx)
@@ -332,7 +343,7 @@ def poll_device(ip, community):
     for p in shown:
         p.pop("_type", None)
     return {"ip": ip, "version": 3 if isinstance(community, V3) else 2, "model": model_of(ip, community, descr), "name": name, "descr": descr.splitlines()[0][:160] if descr else "", "oid": str(oid)[:120],
-            "ports": shown, "arp": arp}
+            "ports": shown, "arp": arp, **lan}
 
 
 def build_links(switches, mac_to_node, switch_ids):

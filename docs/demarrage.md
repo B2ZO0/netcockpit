@@ -364,6 +364,16 @@ Puis `./setup.sh --configure` : réponds à la question SNMP avec la communauté
 
 Les switchs Cisco (IOS, IOS XE, CBS), HPE Aruba (CX, 2530, 2930), Netgear, TP-Link, MikroTik, Juniper EX et D-Link sont reconnus par marque et modèle, chacun avec sa façon de numéroter ses ports. C'est testé sur des réponses simulées, écrites d'après la documentation des constructeurs, pas encore sur le matériel : si un port, un voisin ou un modèle est faux chez toi, [dis-le](https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml).
 
+### VLAN et inter-VLAN
+
+Écran Switchs, onglet **VLAN**. Dès que les switchs répondent en SNMP, NetCockpit montre :
+
+- **Qui relie les réseaux** : le switch cœur, le routeur ou le pare-feu qui a une adresse dans plusieurs VLAN. Clique sur deux VLAN pour voir le chemin entre eux. Pour voir le pare-feu, autorise-lui le SNMP en lecture et ajoute son adresse dans `snmp.devices`. Le chemin dit par où ça passe, pas ce que les règles du pare-feu autorisent : elles ne se lisent pas en SNMP.
+- **Les liaisons à vérifier** : deux switchs reliés dont les ports ne laissent pas passer les mêmes VLAN (un VLAN envoyé par l'un et refusé par l'autre, ou un VLAN sans étiquette différent à chaque bout). Les liaisons à plusieurs câbles (LACP) ne sont pas comparées.
+- **Où passe chaque VLAN** : son réseau, sa passerelle, les ports de chaque switch, et les équipements branchés dessus quand tu ouvres la ligne. « (déduit) » veut dire qu'aucune passerelle n'a été lue : c'est le réseau de la plupart de ses équipements.
+
+Le VLAN d'un équipement est aussi sur sa fiche et dans l'export de l'inventaire. NetCockpit ne fait que lire : la correction se fait sur le switch. Les switchs UniFi lus par le contrôleur ne donnent pas encore leurs VLAN.
+
 ### Contrôleur UniFi
 
 > **Expérimental.** Vérifié avec un contrôleur simulé dans les tests automatiques ; pas encore testé sur un vrai. [Dis ce qui marche ou pas](https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml).

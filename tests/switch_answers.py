@@ -88,6 +88,24 @@ FAMILIES = {
 }
 
 
+def bitmap(numbers, size, first=1):
+    """Port or VLAN list as sent by a switch: one bit per number, the highest first."""
+    return "".join(f"{sum(0x80 >> j for j in range(8) if i * 8 + j + first in numbers):02X}" for i in range(size))
+
+
+# VLANs: port 1 in VLAN 10, port 2 in VLAN 20, the uplink untagged in 1 and tagged in 10 and 20; the switch routes VLAN 10
+Q, VTP, TRUNK = "1.3.6.1.2.1.17.7.1.4", "1.3.6.1.4.1.9.9.46.1.3.1.1.4.1", "1.3.6.1.4.1.9.9.46.1.6.1.1"
+L3 = [("1.3.6.1.2.1.4.1.0", INT, 1), ("1.3.6.1.2.1.4.20.1.2.192.0.2.1", INT, 10), ("1.3.6.1.2.1.4.20.1.3.192.0.2.1", "64", "255.255.255.0")]
+FAMILIES["cisco-ios"]["rows"] += L3 + [(f"{VTP}.{v}", STR, n) for v, n in ((1, "default"), (10, "SERVERS"), (20, "OFFICE"), (1002, "fddi-default"))] + [
+    ("1.3.6.1.4.1.9.9.68.1.2.2.1.2.10101", INT, 10), ("1.3.6.1.4.1.9.9.68.1.2.2.1.2.10102", INT, 20), (f"{TRUNK}.14.10126", INT, 1), (f"{TRUNK}.5.10126", INT, 1),
+    (f"{TRUNK}.4.10126", HEX, "7F" + "FF" * 127)]
+FAMILIES["netgear"]["rows"] += [(f"{Q}.3.1.1.{v}", STR, n) for v, n in ((1, "default"), (10, "SERVERS"), (20, "OFFICE"))] + [
+    (f"{Q}.5.1.1.{p}", INT, {1: 10, 2: 20}.get(p, 1)) for p in range(1, 27)] + [
+    (f"{Q}.2.1.{col}.0.{v}", HEX, bitmap(inside, 40)) for col, table in ((4, {1: set(range(3, 27)), 10: {1, 26}, 20: {2, 26}}), (5, {1: set(range(3, 27)), 10: {1}, 20: {2}}))
+    for v, inside in table.items()]
+WITH_VLANS = ("cisco-ios", "netgear")
+
+
 def walker(asked=None):
     """Stands in for snmp.walk: the community (or the V3 user) names the family, « name@10 » or the context vlan-10 one VLAN."""
     def walk(ip, cred, oid, timeout=60, tool="snmpwalk", octets=False):

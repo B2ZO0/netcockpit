@@ -26,6 +26,7 @@ import scanner
 import snmp as S
 import sources as SRC
 import tls
+import vlans
 from proxmox import Proxmox, merge_states
 from unifi import Unifi
 from vcenter import VCenter
@@ -404,7 +405,7 @@ def plugged(mdl, n, p):
         if q["role"] not in ("subnet", "site"):    # le chemin physique : switchs, pare-feu, opérateur, Internet
             path.append({"id": q["id"], "name": q["name"], "role": q["role"]})
         q = mdl.nodes.get(q.get("parent") or "")
-    return {"switch": p["id"], "name": p["name"], "ip": p.get("ip"), "port": n["link"], "speed_mbps": me.get("speed_mbps") or None, "poe_w": me.get("poe_w"),
+    return {"switch": p["id"], "name": p["name"], "ip": p.get("ip"), "port": n["link"], "speed_mbps": me.get("speed_mbps") or None, "poe_w": me.get("poe_w"), "vlan": vlans.of_device(mdl, n), "vlan_name": vlans.name_of(mdl, p["id"], me.get("vlan")), "tagged": me.get("tagged") or [],
             "bps": round((t.get("in") or 0) + (t.get("out") or 0)) if t else None,
             "ports": [{"name": k, "state": state(k, ports[k])} for k in sorted(ports, key=M.port_sort_key)][:96], "path": path}
 
@@ -595,7 +596,7 @@ def write_targets():
             continue
         labels = {"node": n["id"], "name": n["name"] or ip, "role": n["role"], "site": n.get("site") or "",
                   "subnet": n.get("subnet") or "", "critical": str(n["critical"]).lower(),
-                  "alert": str(n["alert"] and n["role"] != "isp").lower()}
+                  "alert": str(n["alert"] and n["role"] != "isp").lower(), "behind": M.uplink_of(mdl, n)}
         icmp.append({"targets": [ip], "labels": labels})
         port = watch_ports.get(ip) or next((p for p in PREFERRED_PORTS if p in (n.get("ports") or [])), None)
         if port and n["alert"]:
@@ -947,9 +948,9 @@ def inventory_csv():
     mdl, _ = current()
     rows = M.inventory(mdl)
     buf = io.StringIO()
-    cols = ["status", "name", "dns", "netbios", "ip", "mac", "vendor", "type", "site", "subnet", "switch", "port", "os", "sources"]
+    cols = ["status", "name", "dns", "netbios", "ip", "mac", "vendor", "type", "site", "subnet", "switch", "port", "vlan", "os", "sources"]
     w = csv.writer(buf, delimiter=";")
-    w.writerow(["État", "Nom", "DNS", "NetBIOS", "IP", "MAC", "Constructeur", "Type", "Site", "Réseau", "Switch", "Port", "OS", "Vu par"])
+    w.writerow(["État", "Nom", "DNS", "NetBIOS", "IP", "MAC", "Constructeur", "Type", "Site", "Réseau", "Switch", "Port", "VLAN", "OS", "Vu par"])
     for r in rows:
         w.writerow([csv_cell(r.get(c)) for c in cols])
     return "\ufeff" + buf.getvalue()
@@ -1017,8 +1018,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:              # page fermée avant la fin de la réponse : rien à signaler, plus rien à envoyer
+            self.close_connection = True
 
     def _gate(self, path, write=False):
         """True si la requête peut continuer ; sinon la réponse (401 ou page de connexion) est envoyée.
@@ -1080,6 +1084,9 @@ class Handler(BaseHTTPRequestHandler):
                 v["unifi"] = features()["unifi"]
                 v["snmp"] = {"configured": bool(S.accounts(CFG)), "errors": SNMP_STATE["errors"], "waiting": SNMP_STATE.get("waiting") or []}
                 return self._send(200, v)
+            if p == "/api/vlans":
+                mdl, _ = current()
+                return self._send(200, dict(vlans.view(mdl, site), snmp=bool(S.accounts(CFG))))
             if p == "/api/alerts":
                 mdl, live = current()
                 shown, muted = site_alerts(mdl, live, site, with_muted=True)

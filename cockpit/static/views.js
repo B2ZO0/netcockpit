@@ -483,36 +483,95 @@
 
   // ================================================================ SWITCHS
   const speed = (m) => (m ? (m >= 1000 ? `${m / 1000} Gb/s` : `${m} Mb/s`) : "");
+  // ------------------------------------------------------------ VLAN et inter-VLAN
+  const vl = { pick: [], open: null };
+  const vlanHue = (v) => (v * 83 + 100) % 360;                    // une couleur par numéro, la même partout
+  const vlanChip = (v, name) => `<span class="vl-chip" style="--vh:${vlanHue(v)}"><b>${esc(v)}</b>${name ? `<span>${esc(name)}</span>` : ""}</span>`;
+  const swTabs = (on) => `<div class="seg vl-tabs"><button data-swv="ports" class="${on ? "" : "on"}">${t("vl.tabPorts")}</button><button data-swv="vlans" class="${on ? "on" : ""}">${t("vl.tabVlans")}</button></div>`;
+  function bindTabs(el) {
+    $$("[data-swv]", el).forEach((b) => b.addEventListener("click", () => {
+      const h = b.dataset.swv === "vlans" ? "#/switches?view=vlans" : "#/switches";
+      if (location.hash !== h) { history.replaceState(null, "", h); App.refresh(true); }
+    }));
+  }
+  function vlanPath(d) {
+    const [a, b] = vl.pick.map((id) => d.vlans.find((v) => v.id === id)).filter(Boolean);
+    if (!a) return `<p class="muted vl-say">${t("vl.pick")}</p>`;
+    if (!b) return `<p class="vl-say">${vlanChip(a.id, a.name)} <span class="muted">${t("vl.pick2")}</span></p>`;
+    const via = d.routers.filter((r) => [a, b].every((v) => r.nets.some((n) => n.vlan === v.id)));
+    const gw = (r, v) => (r.nets.find((n) => n.vlan === v.id) || {}).ip;
+    return `<div class="vl-say">${via.length ? via.map((r) => `<div class="vl-path">${vlanChip(a.id, a.name)}<span class="vl-hop mono">${esc(gw(r, a))}</span><button class="vl-router" data-node="${esc(r.id)}">${roleIcon(r.role)}${esc(I18n.name(r.name))}</button><span class="vl-hop mono">${esc(gw(r, b))}</span>${vlanChip(b.id, b.name)}</div>`).join("") + `<div class="muted">${t("vl.rules")}</div>`
+      : `<div class="vl-path">${vlanChip(a.id, a.name)}<span class="vl-hop cut">✕</span>${vlanChip(b.id, b.name)}</div><div class="muted">${t("vl.noRoute")}</div>`}</div>`;
+  }
+  async function vlanView(el) {
+    const d = await api("api/vlans");
+    $("#page-sub").textContent = t("vl.sub", { n: d.vlans.length });
+    if (!d.vlans.length) {
+      el.innerHTML = `<div class="stack">${swTabs(true)}<div class="panel">${empty("switch", t(App.state.site && d.snmp ? "vl.noneHere" : "vl.none"), t(d.snmp ? "vl.noneSnmp" : "vl.noneNoSnmp"))}</div></div>`;
+      bindTabs(el); return;
+    }
+    vl.pick = vl.pick.filter((id) => d.vlans.some((v) => v.id === id));
+    const byId = new Map(d.vlans.map((v) => [v.id, v]));
+    const row = (r, n) => { const v = byId.get(n.vlan); return `<button class="vl-net${vl.pick.includes(n.vlan) ? " on" : ""}" ${n.vlan ? `data-pick="${esc(n.vlan)}"` : "disabled"} style="--vh:${vlanHue(n.vlan || 0)}">
+      <span class="vl-id">${n.vlan ? esc(n.vlan) : "–"}</span><span class="vl-name"><b>${esc((v && v.name) || n.name || n.iface || n.net)}</b><span class="mono muted">${esc(n.net)}</span></span>
+      <span class="vl-gw"><span class="mono">${esc(n.ip)}</span><span class="muted">${v ? t("vl.devices", { n: v.count }) : ""}</span></span></button>`; };
+    const routing = `<div class="panel"><h2>${t("vl.routing")}</h2>${d.routers.map((r) => `<div class="vl-route"><button class="vl-router big" data-node="${esc(r.id)}">${lamp(r.status)}${roleIcon(r.role)}<span><b>${esc(I18n.name(r.name))}</b><span class="mono muted">${esc(r.ip || "")}</span></span></button><div class="vl-nets">${r.nets.map((n) => row(r, n)).join("")}</div></div>`).join("")
+      || `<p class="muted">${t("vl.noRouter")}</p>`}${d.routers.length ? `<div id="vl-path">${vlanPath(d)}</div>` : ""}</div>`;
+    const end = (x) => `<button class="linkish" data-node="${esc(x.id)}">${esc(x.name)}</button> ${t("d.port")} <b class="mono">${esc(String(x.port).replace(/^Port /, ""))}</b>`;
+    const bad = d.mismatches.length ? `<div class="panel vl-bad"><h2>${t("vl.badTitle")}</h2><ul>${d.mismatches.map((x) => `<li>${x.kind === "native" ? t("vl.badNative", { a: end(x.a), b: end(x.b), va: esc(x.va), vb: esc(x.vb) })
+      : t("vl.badMissing", { v: vlanChip(x.vlan, (byId.get(x.vlan) || {}).name), a: end(x.a), b: end(x.b) })}</li>`).join("")}</ul><p class="muted">${t("vl.badHint")}</p></div>` : "";
+    const table = `<div class="panel"><h2>${t("vl.where")}</h2><div class="vl-scroll"><table class="t vl-table"><thead><tr><th>VLAN</th><th>${t("vl.net")}</th><th>${t("vl.gateway")}</th><th>${t("vl.onSwitches")}</th><th>${t("vl.plugged")}</th></tr></thead><tbody>${d.vlans.map((v) => {
+      const sw = v.switches.filter((s) => s.access || s.tagged.length);
+      return `<tr class="row" data-vlan="${esc(v.id)}" aria-expanded="${vl.open === v.id}"><td>${vlanChip(v.id, v.name)}</td>
+        <td class="mono">${v.nets.map((n) => esc(n.net) + (n.guess ? ` <span class="muted" title="${esc(t("vl.guessTip"))}">${t("vl.guess")}</span>` : "")).join("<br>") || "–"}</td>
+        <td class="mono">${v.nets.filter((n) => n.gateway).map((n) => esc(n.gateway)).join("<br>") || "–"}</td>
+        <td>${sw.map((s) => `<span class="vl-sw"><b>${esc(s.name)}</b> <span class="muted">${[s.access ? t("vl.access", { n: s.access }) : "", s.tagged.length ? t("vl.tagged", { n: s.tagged.length }) : ""].filter(Boolean).join(", ")}</span></span>`).join("") || `<span class="muted">${t("vl.nowhere")}</span>`}</td>
+        <td>${t("vl.devices", { n: v.count })}${v.down ? ` <span style="color:var(--down)">● ${v.down}</span>` : ""}</td></tr>
+        ${vl.open === v.id ? `<tr class="vl-devs"><td colspan="5">${v.devices.length ? `<div class="vl-list">${v.devices.map((n) => `<button data-node="${esc(n.id)}">${lamp(n.status)}${roleIcon(n.role)}<b>${esc(n.name)}</b><span class="mono muted">${esc(n.ip || "")}</span></button>`).join("")}</div>${v.count > v.devices.length ? `<p class="muted">+ ${v.count - v.devices.length}</p>` : ""}` : `<span class="muted">${t("vl.nobody")}</span>`}</td></tr>` : ""}`;
+    }).join("")}</tbody></table></div></div>`;
+    el.innerHTML = `<div class="stack">${swTabs(true)}${bad}${routing}${table}</div>`;
+    bindTabs(el); bindNodes(el); App.hydrateIcons(el);
+    $$("[data-pick]", el).forEach((b) => b.addEventListener("click", () => {
+      const id = Number(b.dataset.pick);
+      vl.pick = vl.pick.includes(id) ? vl.pick.filter((x) => x !== id) : [...vl.pick.slice(-1), id];
+      $$("[data-pick]", el).forEach((x) => x.classList.toggle("on", vl.pick.includes(Number(x.dataset.pick))));
+      const out = $("#vl-path"); out.innerHTML = vlanPath(d); bindNodes(out); App.hydrateIcons(out);
+    }));
+    $$("[data-vlan]", el).forEach((r) => r.addEventListener("click", () => { const id = Number(r.dataset.vlan); vl.open = vl.open === id ? null : id; App.refresh(false); }));
+  }
+
   App.register("switches", {
     async render(el) {
+      if (new URLSearchParams(location.hash.split("?")[1] || "").get("view") === "vlans") return vlanView(el);
       const d = await api("api/switches");
       $("#page-sub").textContent = t("sw.sub", { n: d.switches.length }) + (d.snmp.configured ? t("sw.snmp") : "") + (d.unifi && d.unifi.up ? t("sw.unifi") : "");
       const sw = d.switches.map((s) => {
+        const withVlan = s.ports.some((p) => p.vlan || p.tagged.length);
         const named = s.ports.length >= 8 && s.ports.every((p) => /\d/.test(p.name));
         const grid = named ? `<div class="ports">${s.ports.map((p) => {
           const dev = p.devices[0]; const bad = p.devices.some((x) => ["down", "critical"].includes(x.status));
           const up = p.uplink || (p.mac_count > 6) || (p.devices.some((x) => ["switch", "network", "firewall", "router"].includes(x.role)));
           const cls = dev || p.vms ? `dev${bad ? " bad" : ""}${up ? " uplink" : ""}` : p.up ? "up" : "";
-          const tip = `${p.name}${p.alias ? ` (${p.alias})` : ""} : ${p.devices.map((x) => x.name + (x.ip ? " " + x.ip : "")).join(", ") || (p.others || []).join(", ") || (p.off ? t("sw.off") : p.up ? t("sw.active") : t("sw.free"))}${p.vms ? ` + ${p.vms} VM` : ""}${p.speed_mbps ? `, ${speed(p.speed_mbps)}` : ""}${p.poe_w ? `, PoE ${fmt.watts(p.poe_w)}` : ""}${p.in_bps != null ? `, ↓ ${fmt.bps(p.in_bps)} ↑ ${fmt.bps(p.out_bps)}` : ""}`;
-          return `<div class="port ${cls}" title="${esc(tip)}" ${dev ? `data-node="${esc(dev.id)}"` : ""}>${esc((p.name.match(/(\d+)\D*$/) || [, p.name])[1])}</div>`;
+          const tip = `${p.name}${p.alias ? ` (${p.alias})` : ""} : ${p.devices.map((x) => x.name + (x.ip ? " " + x.ip : "")).join(", ") || (p.others || []).join(", ") || (p.off ? t("sw.off") : p.up ? t("sw.active") : t("sw.free"))}${p.vms ? ` + ${p.vms} VM` : ""}${p.speed_mbps ? `, ${speed(p.speed_mbps)}` : ""}${p.poe_w ? `, PoE ${fmt.watts(p.poe_w)}` : ""}${p.vlan ? `, VLAN ${p.vlan}` : ""}${p.tagged.length ? ` (+ ${p.tagged.join(", ")})` : ""}${p.in_bps != null ? `, ↓ ${fmt.bps(p.in_bps)} ↑ ${fmt.bps(p.out_bps)}` : ""}`;
+          return `<div class="port ${cls}${p.vlan ? " vl" : ""}" ${p.vlan ? `style="--vh:${vlanHue(p.vlan)}"` : ""} title="${esc(tip)}" ${dev ? `data-node="${esc(dev.id)}"` : ""}>${esc((p.name.match(/(\d+)\D*$/) || [, p.name])[1])}</div>`;
         }).join("")}</div>` : "";
         const rows = s.ports.filter((p) => p.devices.length || p.vms || (p.others || []).length).map((p) => `<tr class="row" ${p.devices[0] ? `data-node="${esc(p.devices[0].id)}"` : ""}>
           <td class="mono">${esc(p.name)}</td><td>${p.devices.map((x) => `<div class="namecell">${lamp(x.status)}${roleIcon(x.role)}<b>${esc(x.name)}</b><span class="muted mono">${esc(x.ip || "")}</span></div>`).join("")}${p.vms ? `<span class="muted">${t("sw.vms", { n: p.vms })}</span>` : ""}${(p.others || []).length ? `<span class="muted">${esc(p.others.join(", "))}</span>` : ""}</td>
-          <td class="muted">${esc(p.alias || "")}</td><td class="muted">${[speed(p.speed_mbps), p.poe_w ? `PoE ${fmt.watts(p.poe_w)}` : ""].filter(Boolean).join(" · ")}</td>
+          ${withVlan ? `<td>${p.vlan ? vlanChip(p.vlan) : ""}${p.tagged.length ? `<span class="muted vl-tags" title="${esc(p.tagged.join(", "))}">${p.vlan ? "+ " : ""}${esc(p.tagged.slice(0, 4).join(", "))}${p.tagged.length > 4 ? "…" : ""}</span>` : ""}</td>` : ""}<td class="muted">${esc(p.alias || "")}</td><td class="muted">${[speed(p.speed_mbps), p.poe_w ? `PoE ${fmt.watts(p.poe_w)}` : ""].filter(Boolean).join(" · ")}</td>
           <td class="num muted">${p.in_bps != null ? `↓ ${fmt.bps(p.in_bps)} ↑ ${fmt.bps(p.out_bps)}` : ""}</td><td class="muted">${esc(p.via.join(", "))}</td></tr>`).join("");
         return `<div class="panel"><div class="sw-head"><div class="tile-ic" style="--c:var(--${esc(s.status || "unknown")})">${icon("switch")}</div>
           <div style="flex:1"><h3 style="margin:0" class="click" data-node="${esc(s.id)}">${esc(s.name)}</h3><div class="muted" style="font-size:12.5px"><span class="mono">${esc(s.ip || t("sw.unknownIp"))}</span>${s.model ? ", " + esc(s.model) : ""}${s.site ? ", " + esc(I18n.name(s.site)) : ""}</div></div>
           <div style="text-align:right">${statusBadge(s.status)}<div class="muted" style="font-size:12px;margin-top:4px">${t("sw.connected", { n: s.connected })}, ${s.unifi ? "UniFi" : s.snmp ? "SNMP" : t("sw.seenBy", { s: esc(s.sources.join(", ")) })}</div></div></div>
           ${grid}${named ? `<div class="legend" style="margin-bottom:12px"><span><i class="sq" style="--c:var(--info)"></i>${t("sw.legDev")}</span><span><i class="sq" style="--c:var(--magenta)"></i>${t("sw.legUp")}</span><span><i class="sq" style="--c:var(--up)"></i>${t("sw.legActive")}</span><span><i class="sq" style="--c:var(--line2)"></i>${t("sw.legFree")}</span></div>` : ""}
-          <div style="max-height:380px;overflow:auto"><table class="t"><thead><tr><th>${t("col.port")}</th><th>${t("col.plugged")}</th><th>${t("col.desc")}</th><th>${t("col.speed")}</th><th>${t("col.traffic")}</th><th>${t("col.source")}</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+          <div style="max-height:380px;overflow:auto"><table class="t sw-table"><thead><tr><th>${t("col.port")}</th><th>${t("col.plugged")}</th>${withVlan ? "<th>VLAN</th>" : ""}<th>${t("col.desc")}</th><th>${t("col.speed")}</th><th>${t("col.traffic")}</th><th>${t("col.source")}</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
       }).join("");
       const detected = d.detected.length ? `<div class="panel"><h2>${t("sw.detected")}</h2><table class="t"><tbody>${d.detected.map((n) =>
         `<tr class="row" data-node="${esc(n.id)}"><td><div class="namecell">${lamp(n.status)}${roleIcon(n.role)}<b>${esc(n.name)}</b></div></td><td class="mono">${esc(n.ip || "")}</td><td class="muted">${esc(roleLabel(n))}</td><td class="muted">${esc(I18n.name(n.site || ""))}</td></tr>`).join("")}</tbody></table></div>` : "";
       const errs = Object.entries(d.snmp.errors || {});
       const notice = d.unifi && !d.unifi.up ? `<div class="notice"><h3>${t("sw.unifiErr")}</h3>${esc(d.unifi.error || "")}</div>` : !d.snmp.configured && !d.unifi ? `<div class="notice"><h3>${t("sw.noticeTitle")}</h3>${t("sw.noticeBody")}
         ${errs.length ? `<div style="margin-top:8px;color:var(--warning)">${t("sw.snmpErr")}${errs.map(([k, v]) => esc(`${k} : ${v}`)).join(", ")}</div>` : ""}</div>` : "";
-      el.innerHTML = `<div class="stack">${notice}${sw || `<div class="panel">${App.state.site ? empty("switch", t("sw.noneHere", { s: esc(I18n.name(App.state.site)) }), t("flt.hint", { all: esc(App.allSites()) })) : empty("switch", t("sw.none"))}</div>`}${detected}</div>`;
-      bindNodes(el);
+      el.innerHTML = `<div class="stack">${swTabs(false)}${notice}${sw || `<div class="panel">${App.state.site ? empty("switch", t("sw.noneHere", { s: esc(I18n.name(App.state.site)) }), t("flt.hint", { all: esc(App.allSites()) })) : empty("switch", t("sw.none"))}</div>`}${detected}</div>`;
+      bindTabs(el); bindNodes(el);
     },
   });
 
@@ -590,8 +649,10 @@
       $$("[data-src]", el).forEach((b) => b.addEventListener("click", () => { al.src = al.src === b.dataset.src ? "" : b.dataset.src; App.state.current.render(el); }));
       const b = $("#al-ai");
       if (b) b.addEventListener("click", async () => {
-        b.disabled = true; $("#al-ai-out").innerHTML = `<div class="ai-box"><span class="spinner"></span>${t("d.aiRunning")}</div>`;
-        try { $("#al-ai-out").innerHTML = App.aiBox(await App.post("api/ai/summary", { lang: I18n.lang })) + '<div style="height:14px"></div>'; } catch (e) { $("#al-ai-out").innerHTML = ""; }
+        const out = $("#al-ai-out");                     // l'écran peut avoir changé quand la réponse arrive
+        b.disabled = true; out.innerHTML = `<div class="ai-box"><span class="spinner"></span>${t("d.aiRunning")}</div>`;
+        try { out.innerHTML = App.aiBox(await App.post("api/ai/summary", { lang: I18n.lang })) + '<div style="height:14px"></div>'; }
+        catch (e) { out.innerHTML = `<div class="ai-box">${t("ai.err")}</div><div style="height:14px"></div>`; }
         b.disabled = false;
       });
       bindNodes(el); App.hydrateIcons(el);

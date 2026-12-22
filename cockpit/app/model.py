@@ -7,6 +7,7 @@ from datetime import datetime
 import config as C
 import snmp as S
 import brands
+import vlans
 from unifi import port_name
 from scanner import ROLE_LABELS, VENDOR_ROLES, classify, is_private
 
@@ -70,6 +71,7 @@ class Model:
         self.nodes = {}
         self.extra_edges = []
         self.switch_ports = {}      # switch_id -> {port_name: {...}}
+        self.vlan_sources = []      # (switch_id, lecture SNMP) : VLAN et adresses de routage (vlans.view)
         self.strip = cfg["names"].get("strip_domain", True)
 
     # ------------------------------------------------------------ primitives
@@ -427,7 +429,9 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None, unifi=None):
                 m.nodes[sid]["details"]["référence"] = d["model"]
             for p in d["ports"] if not (uni and sid in uni.switches) else ():      # ports déjà lus dans UniFi, sous un autre nom
                 add_port(sid, p["name"], None, "SNMP", {"alias": p.get("alias"), "up": p.get("up"),
-                                                        "speed_mbps": p.get("speed_mbps"), "mac_count": len(p.get("macs") or [])})
+                                                        "speed_mbps": p.get("speed_mbps"), "mac_count": len(p.get("macs") or []),
+                                                        "vlan": p.get("vlan"), "tagged": p.get("tagged") or []})
+            m.vlan_sources.append((sid, d))
         mac_to_node = {}
         for n in m.nodes.values():
             if n.get("mac"):
@@ -722,6 +726,48 @@ def apply_live(m, live):
             n["metrics"] = {"cpu": n["vm"].get("cpu_pct"), "mem": n["vm"].get("mem_pct")}
         elif n.get("esxi"):
             n["metrics"] = {"cpu": n["esxi"].get("cpu_pct"), "mem": n["esxi"].get("mem_pct")}
+    fold_unreachable(m, live)
+
+
+GEAR = ("switch", "network")
+SILENT = ("EquipementInjoignable", "AgentMuet")          # « ne répond plus », « n'envoie plus de données »
+
+
+def upstream(m, n, test):
+    """Switchs en amont de n, du plus proche au plus loin, qui passent le test."""
+    seen, q = {n["id"]}, m.nodes.get(n.get("parent") or "")
+    while q and q["id"] not in seen and q["role"] not in ("subnet", "site", "internet", "isp"):
+        if q["role"] in GEAR and q.get("link_kind") != "wifi" and test(q):
+            yield q
+        seen.add(q["id"])
+        q = m.nodes.get(q.get("parent") or "")
+
+
+def uplink_of(m, n):
+    """Le switch dont dépend n, pour les règles de Prometheus (étiquette « behind » des sondes)."""
+    return next((q["id"] for q in upstream(m, n, lambda q: q.get("ip"))), "")
+
+
+def fold_unreachable(m, live):
+    """Switch tombé : ce qui est derrière et ne répond plus est injoignable, pas en panne. Une cause, une alerte. Un équipement
+    critique garde la sienne, et rien n'est caché derrière un switch qui n'est pas lui-même en panne à l'écran."""
+    for n in m.nodes.values():
+        if n["status"] not in ("down", "absent") or n["critical"]:
+            continue
+        root = list(upstream(m, n, lambda q: q["status"] == "down"))[-1:]
+        if root:
+            n["behind"] = {"id": root[0]["id"], "name": root[0]["name"]}
+            root[0]["cuts"] = root[0].get("cuts", 0) + 1
+    for n in m.nodes.values():                           # après coup : un switch intermédiaire compte tant que le tour n'est pas fini
+        if n.get("behind"):
+            n["status"] = "absent"
+            n["alerts"] = [a for a in n["alerts"] if a.get("name") not in SILENT]
+    folded = lambda a: a.get("name") in SILENT and (m.nodes.get(a.get("node") or "") or {}).get("behind")
+    live["alerts"] = [a for a in live.get("alerts", []) if not folded(a)]
+    for a in live["alerts"]:
+        cuts = (m.nodes.get(a.get("node") or "") or {}).get("cuts")
+        if cuts and a.get("name") in SILENT + ("EquipementCritiqueInjoignable",):
+            a["cuts"] = cuts
 
 
 def stats(m, site=None):
@@ -744,7 +790,9 @@ def public_node(n, light=False):
             "latency_ms", "critical", "new", "agent")
     out = {k: n.get(k) for k in keep}
     out["alerts"] = [{"name": a["name"], "severity": a["severity"], "summary": a.get("summary"), "source": a.get("source"),
-                      **({"say": a["say"]} if a.get("say") else {})} for a in n["alerts"]]
+                      **({"say": a["say"]} if a.get("say") else {}), **({"cuts": a["cuts"]} if a.get("cuts") else {})} for a in n["alerts"]]
+    if n.get("behind"):
+        out["behind"] = n["behind"]
     if not light:
         out.update({k: n.get(k) for k in ("mac", "vendor", "brand", "dns", "netbios", "os", "ports", "sources", "first_seen",
                                           "last_seen", "metrics", "details")})
@@ -790,7 +838,7 @@ def inventory(m):
             sw, port = p["name"], n.get("link")
         rows.append({"id": n["id"], "status": n["status"], "name": n["name"], "dns": n.get("dns"), "netbios": n.get("netbios"),
                      "ip": n.get("ip"), "mac": n.get("mac"), "vendor": n.get("vendor"), "brand": n.get("brand"), "type": n["role_label"], "role": n["role"],
-                     "category": n["category"], "site": n.get("site"), "subnet": n.get("subnet"), "switch": sw, "port": port,
+                     "category": n["category"], "site": n.get("site"), "subnet": n.get("subnet"), "switch": sw, "port": port, "vlan": vlans.of_device(m, n),
                      "os": n.get("os"), "sources": ", ".join(n["sources"]), "first_seen": n.get("first_seen"),
                      "last_seen": n.get("last_seen"), "latency_ms": n.get("latency_ms"), "new": bool(n.get("new")),
                      "alerts": len(n["alerts"])})
@@ -857,7 +905,7 @@ def switches_view(m, traffic, site=None):
             devs = [m.nodes[d] for d in p["devices"] if d in m.nodes]
             t = traffic.get((n.get("ip"), pname), {})
             plist.append({"name": pname, "alias": p.get("alias"), "up": p.get("up", True if devs else None), "vms": p.get("vms", 0),
-                          "speed_mbps": p.get("speed_mbps"), "mac_count": p.get("mac_count"), "poe_w": p.get("poe_w"), "off": bool(p.get("off")), "uplink": bool(p.get("uplink")), "others": (p.get("others") or [])[:6],
+                          "speed_mbps": p.get("speed_mbps"), "mac_count": p.get("mac_count"), "vlan": p.get("vlan"), "tagged": p.get("tagged") or [], "poe_w": p.get("poe_w"), "off": bool(p.get("off")), "uplink": bool(p.get("uplink")), "others": (p.get("others") or [])[:6],
                           "via": sorted(v for v in p["via"] if v != "SNMP") or sorted(p["via"]), "in_bps": t.get("in"), "out_bps": t.get("out"),
                           "devices": [{"id": d["id"], "name": d["name"], "ip": d.get("ip"), "status": d["status"],
                                        "role": d["role"], "role_label": d["role_label"]} for d in devs]})

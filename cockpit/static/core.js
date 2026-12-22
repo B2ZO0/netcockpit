@@ -295,7 +295,7 @@ const App = (() => {
   }
 
   // Alertes du cockpit lui-même (installation légère) : la phrase s'écrit dans la langue de l'interface. Le reste arrive rédigé.
-  const alertText = (a) => (a.say ? t(`say.${a.say.k}`, { name: esc(a.say.name || "") }) : esc(a.summary || a.name));
+  const alertText = (a) => (a.say ? t(`say.${a.say.k}`, { name: esc(a.say.name || "") }) : esc(a.summary || a.name)) + (a.cuts ? ` <span class="cuts">${t("al.cuts", { n: a.cuts })}</span>` : "");
 
   function setAlertCount(c) {
     const el = $("#nav-alerts"); const n = (c.critical || 0) + (c.warning || 0);
@@ -337,6 +337,9 @@ const App = (() => {
     }
     if (n.parent_name) add(n.link ? "d.plugged" : "d.attached", `${esc(n.parent_name)}${n.link ? `, ${portText(n.link, true)}` : ""}`);
     if (n.vm) add("d.esxiHost", esc(n.vm.host));
+    if (n.behind) add("d.behind", `<button class="linkish" data-node="${esc(n.behind.id)}">${esc(n.behind.name)}</button>`);
+    const pg = n.plugged;
+    if (pg && pg.vlan) add("d.vlan", `<a href="#/switches?view=vlans">${esc(pg.vlan)}${pg.vlan_name ? ` · ${esc(pg.vlan_name)}` : ""}</a>${pg.tagged.length ? ` <span class="muted">+ ${esc(pg.tagged.join(", "))}</span>` : ""}`);
     add("d.ports", (n.ports || []).join(", "));
     add("d.latency", n.latency_ms != null ? fmt.ms(n.latency_ms) : null);
     add("d.avail", n.availability_24h != null ? fmt.pct(n.availability_24h) : null);
@@ -382,9 +385,10 @@ const App = (() => {
     $$("#drawer [data-node]").forEach((el) => el.addEventListener("click", () => openNode(el.dataset.node)));
     const b = $("#d-ai");
     if (b) b.addEventListener("click", async () => {
-      b.disabled = true; $("#d-ai-out").innerHTML = `<div class="ai-box"><span class="spinner"></span>${t("d.aiRunning")}</div>`;
-      try { const r = await post("api/ai/explain", { id, lang: I18n.lang }); $("#d-ai-out").innerHTML = aiBox(r); }
-      catch (e) { $("#d-ai-out").innerHTML = `<div class="ai-box">${t("d.aiErr")}${e && e.message ? `<div class="muted">${esc(e.message)}</div>` : ""}</div>`; }
+      const out = $("#d-ai-out");                       // cette fiche : une autre peut être ouverte quand la réponse arrive
+      b.disabled = true; out.innerHTML = `<div class="ai-box"><span class="spinner"></span>${t("d.aiRunning")}</div>`;
+      try { out.innerHTML = aiBox(await post("api/ai/explain", { id, lang: I18n.lang })); }
+      catch (e) { out.innerHTML = `<div class="ai-box">${t("d.aiErr")}${e && e.message ? `<div class="muted">${esc(e.message)}</div>` : ""}</div>`; }
       b.disabled = false;
     });
     if (window.Topo && Topo.highlight) Topo.highlight(id);

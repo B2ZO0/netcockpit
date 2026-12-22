@@ -10,6 +10,8 @@ groups:
           group by (instance) (up{job=~"node|windows"})
           unless on (ip)
           group by (ip) (up{job=~"node|windows", ip!=""})
+          unless on (ip)
+          label_replace(cockpit:behind_fallen_switch, "ip", "$1", "instance", "(.+)")
         for: 2m
         labels:
           severity: critical

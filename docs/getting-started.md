@@ -364,6 +364,16 @@ Then `./setup.sh --configure`: answer the SNMP question with the community (or `
 
 Cisco (IOS, IOS XE, CBS), HPE Aruba (CX, 2530, 2930), Netgear, TP-Link, MikroTik, Juniper EX and D-Link switches are recognised by brand and model, each with its own way of numbering ports. This is tested against simulated answers written from the makers' documentation, not on the hardware yet: if a port, a neighbour or a model is wrong on yours, [say so](https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml).
 
+### VLANs and inter-VLAN
+
+Switches screen, **VLANs** tab. As soon as the switches answer over SNMP, NetCockpit shows:
+
+- **What links the networks**: the core switch, router or firewall that has an address in several VLANs. Click two VLANs to see the path between them. For the firewall to appear, allow read-only SNMP on it and add its address to `snmp.devices`. The path says where the traffic goes, not what the firewall rules allow: those cannot be read over SNMP.
+- **Links to check**: two switches connected together whose ports do not carry the same VLANs (a VLAN sent by one and refused by the other, or a different untagged VLAN at each end). Links made of several cables (LACP) are not compared.
+- **Where each VLAN goes**: its network, its gateway, the ports of each switch, and the devices plugged into it when you open the line. "(deduced)" means that no gateway was read: it is the network of most of its devices.
+
+The VLAN of a device is also on its sheet and in the inventory export. NetCockpit only reads: the fix is made on the switch. UniFi switches read through the controller do not give their VLANs yet.
+
 ### UniFi controller
 
 > **Experimental.** Checked against a simulated controller in automated tests; not yet tested on a real one. [Say what works or not](https://github.com/B2ZO0/netcockpit/issues/new?template=works.yml).

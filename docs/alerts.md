@@ -16,6 +16,7 @@ Rules live in `prometheus/rules/*.yml` (metrics) and `loki/rules/fake/*.yml` (lo
 ## Anti-spam
 
 - Grouping by alert, device and instance; repeat every 4 h; "info" alerts once a day (or never, with `NOTIFY_INFO=false`).
+- **A switch falls**: the devices behind it that stop answering send nothing, only the switch does (recording rule `cockpit:behind_fallen_switch`, from the port each device is plugged into). A device marked critical keeps its own alert.
 - Inhibitions: a critical firewall/router down mutes "device down", latency and silent-agent alerts behind it; an ESXi disconnected mutes its VMs; critical mutes the same warning.
 
 ## Morning briefing
