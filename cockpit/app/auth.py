@@ -166,7 +166,10 @@ def cookie_value(cookie_header: str | None) -> str | None:
     for part in (cookie_header or "").split(";"):
         k, _, v = part.strip().partition("=")
         found.setdefault(k, v)
-    return found.get(COOKIE_TLS) or found.get(COOKIE)
+    both = [v for v in (found.get(COOKIE_TLS), found.get(COOKIE)) if v]
+    # derrière un reverse proxy en HTTPS, le navigateur envoie aussi le cookie du port 8443, peut-être périmé : il ne doit pas
+    # cacher une session valable, sinon la page de connexion revient sans fin
+    return next((v for v in both if valid(v)), both[0] if both else None)
 
 
 def trusted(ip: str) -> bool:

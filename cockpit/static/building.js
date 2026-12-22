@@ -706,7 +706,7 @@ const Building = (() => {
     if (!el) return;
     el.setAttribute("viewBox", vb.map((v) => v.toFixed(1)).join(" "));
     const r = el.getBoundingClientRect(), sc = Math.min(r.width / vb[2], r.height / vb[3]) || 1;
-    const fs = Math.max(0.3, Math.min(10, (r.width < 600 ? 1.1 : 0.95) / sc));      // des textes de taille constante à l'écran
+    const fs = Math.max(0.3, Math.min(10, (r.width < 600 ? 1 : 0.95) / sc));      // des textes de taille constante à l'écran
     el.style.setProperty("--fs", fs.toFixed(2));
     if (G) G.fs = fs;
     const z = $("#bld-fit");
@@ -750,7 +750,7 @@ const Building = (() => {
     G.narrow = r.width < 600;                         // téléphone : le nom de l'étage seul, à gauche
     for (let i = 0; i < 3; i++) {                     // les étiquettes ont une taille fixe à l'écran : la place qu'elles prennent en dépend
       FIT = frame(phi);
-      G.fsFit = G.fs = Math.max(0.6, Math.min(10, (G.narrow ? 0.85 : 0.95) / (Math.min(r.width / FIT[2], r.height / FIT[3]) || 1)));
+      G.fsFit = G.fs = Math.max(0.6, Math.min(10, (G.narrow ? 1 : 0.95) / (Math.min(r.width / FIT[2], r.height / FIT[3]) || 1)));
     }
     FIT = frame(phi);
     if (first || !VB || !zoomed) { zoomed = false; setVB(FIT); } else setVB(VB);

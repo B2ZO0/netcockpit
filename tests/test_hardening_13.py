@@ -232,6 +232,10 @@ class Https(unittest.TestCase):
     def test_each_port_keeps_its_own_session(self):
         # cookies ignore ports: without two names, signing in over HTTPS would lock the same browser out of port 8088
         self.assertEqual(auth.cookie_value("nc_session=a.b; nc_session_tls=c.d"), "c.d")
+        # behind an HTTPS reverse proxy the browser sends both: an old cookie of port 8443 must not hide the good one
+        good, _ = auth.new_session()
+        self.assertEqual(auth.cookie_value(f"nc_session={good}; nc_session_tls=1.old"), good)
+        self.assertEqual(auth.cookie_value(f"nc_session=1.old; nc_session_tls={good}"), good)
         self.assertEqual(auth.cookie_value("nc_session=a.b"), "a.b")
 
 
