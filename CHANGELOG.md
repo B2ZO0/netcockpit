@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.3
+
+Reliability fixes: the setup protects an existing installation in every case, and the screens always show what you clicked.
 
 - Setup: `./setup.sh` always recognises an existing installation whose `.env` is missing and stops, even when Docker lists other volumes after it; it no longer risks starting with new passwords. The same applies to the check that follows a change of the host's address.
 - Switches: a switch that announces its neighbours over CDP (Cisco) keeps its own name; it used to take the name of its last neighbour on the Switches screen and the map.
