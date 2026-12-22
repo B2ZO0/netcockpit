@@ -129,6 +129,8 @@ Open `http://<host IP>:8088`. The first scan takes **2 to 5 minutes**.
 | Switches | What is plugged into which port (through ESXi hosts, Linux servers or SNMP). |
 | Inventory | Every device, filterable, CSV export. |
 | Alerts | Everything that is wrong, whatever the source (Prometheus, logs, Zabbix). |
+| Journal | What changed on the network and when: new devices, outages and returns, ports and addresses that move. |
+| Services | Last night's backups, UPS, NAS and printers, websites and certificates, DNS, Internet. |
 | TV mode | For the screen on the wall of the IT office: everything on one screen, large, no menu (see below). |
 
 At the bottom of the left rail: the **sources light** (green = connected, red = error, with the reason), the rescan button, **Customize**, the day/night theme and the language. On a phone, the sliders button at the top opens the same choices, and the building to show.
@@ -389,6 +391,32 @@ With UniFi switches or access points, NetCockpit can read the **UniFi Network co
 - **Other brands next to UniFi**: both work together, SNMP for the others. A UniFi switch also read over SNMP is shown once, with the controller's ports.
 - A device the scan has not seen is named on its port, but not added to the inventory: add its network to the configuration.
 - The controller no longer answers: one alert after 10 minutes (full install), and the last known ports stay on screen for an hour.
+
+### UPS, NAS and printers
+
+Add their addresses to `snmp.devices`, next to the switches (`./setup.sh --configure`, SNMP question), and allow read-only SNMP on them. NetCockpit recognises them by itself and shows them on the **Services** screen and on their sheet:
+
+- **UPS**: on mains or on battery, charge, runtime left, load. APC / Schneider, and every UPS that follows the standard (Eaton, Riello, Socomec, CyberPower, Vertiv…).
+- **NAS**: Synology, with its volumes, its disks and its temperature.
+- **Printers**: toner, ink and drums left, pages printed.
+
+They are read every 2 minutes. An alert goes out when a UPS runs on battery, a volume is degraded or almost full, a disk fails; a low toner is only an information. Another brand? Each family is one small file in [`cockpit/app/profiles`](../cockpit/app/profiles/README.md): add yours without writing code, and share it.
+
+### Last night's backups
+
+On the **Services** screen: each backup with its result, when it ran, when it runs next. An alert goes out when one fails or does not run. Read-only: NetCockpit never starts, stops or changes a backup.
+
+- **Proxmox VE**: nothing to do, the backups (vzdump) are read with the token of the virtualization. The VMs that are in no backup job are listed.
+- **Veeam Backup & Replication** (version 11 or later): in Veeam, *Users and Roles*, give a service account the **Backup Viewer** role, without a second factor. Then `./setup.sh --configure`, with the account written `DOMAIN/account`. The monitoring host must reach port 9419 of the Veeam server.
+- **Proxmox Backup Server**: *Configuration → Access Control → API Token*, then a permission on `/` with the **Audit** role, for the user and for the token. Then `./setup.sh --configure`.
+
+### The journal
+
+The **Journal** screen writes what changes, by itself: a device appears, stops answering and comes back (with how long it lasted), moves to another switch port, changes address, a VM is turned off, a device has not been seen for a week. Each device sheet has its own history. A lost ping or an incomplete scan is not written, and neither is a workstation turned off in the evening. For the first two hours NetCockpit learns what is already there and announces no new device. Kept for 6 months in `data/history.json`, on your machine only.
+
+### To improve
+
+**Alerts** screen, **To improve** tab: what NetCockpit already knows and deserves a look. Telnet open, an admin page without HTTPS, a system that no longer gets security updates (or soon will not), a factory SNMP community, VLANs set differently at each end of a link, VMs in no backup. It is not a security scan: no password is tried and nothing more is sent on the network. **Hide** puts a point aside in your browser.
 
 ## 11. Upgrade without losing anything
 

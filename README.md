@@ -85,6 +85,10 @@ Open **http://localhost:8088**. Without Docker: `pip install pyyaml requests && 
 | **Discovery** | nmap ping/ARP sweep and port fingerprinting, NetBIOS names, reverse DNS against your AD, domain controller auto-detection, traceroute to the Internet, new-device detection |
 | **Topology** | Hierarchical tree with grouping, per-site filter, "problems only" mode, export to print or PDF (A4 pages per building), SVG, draw.io (beta, editable) and PNG, live status every 15 s, mini map on the overview |
 | **Switches** | CDP/LLDP from ESXi (vCenter API) and Linux servers (lldpd); full map from SNMP: LLDP/CDP neighbours, MAC tables, ARP, port status, speed, traffic; or from the UniFi controller, with PoE and Wi-Fi clients |
+| **VLANs** | Every VLAN with its network, gateway, ports and devices; what routes between them; links set differently at each end |
+| **Journal** | New devices, outages and returns, ports and addresses that move, for the whole network and per device |
+| **Backups** | Last run of Veeam, Proxmox VE and Proxmox Backup Server jobs, alert when one fails or does not run |
+| **UPS, NAS, printers** | Runtime left, volumes and disks, toner, over SNMP; one small file per family, easy to extend |
 | **VMware** | Hosts, VMs, datastores, alarms, quick stats (vCenter or standalone ESXi), plus Zabbix native VMware monitoring |
 | **Servers** | Grafana Alloy agent (Linux & Windows): CPU, RAM, disks, services, systemd, Windows Event Log, journald; one-line install served by the cockpit |
 | **TV mode** | Full-screen view for the screen on the IT office wall: verdict, key figures, open problems, map and buildings, readable from across the room, refreshes by itself ([2-minute video, in French](https://youtu.be/iTcVKcgcrV8)) |
@@ -126,6 +130,7 @@ flowchart LR
 | vCenter / ESXi | Hosts, VMs, datastores, alarms, **switch and port of each host NIC** | A read-only account |
 | Agents | Resources, logs, switch and port of physical Linux servers | One command per server |
 | UniFi controller | Same for UniFi, plus PoE, access points and Wi-Fi clients, without SNMP | A local account with the View Only role |
+| Veeam, Proxmox Backup Server | Result of last night's backups | An account with the Backup Viewer role, an API token with the Audit role |
 | SNMP | Complete port-by-port topology, traffic, errors | A read-only community or SNMPv3 account, set on your switches (or asked from whoever manages them) |
 
 ## 🚀 Installation
@@ -214,6 +219,8 @@ What NetCockpit has really met. **Runs it**: used by the maintainer on a real ne
 | Proxmox VE 7, 8, 9 | Simulated |
 | Switches over SNMP v2c and v3: Cisco IOS, IOS XE and CBS, HPE Aruba CX, 2530 and 2930, Netgear, TP-Link, MikroTik, Juniper EX, D-Link | Simulated, from the makers' documentation |
 | UniFi Network controller: switches, access points, ports, PoE | Simulated |
+| Backups: Veeam Backup & Replication, Proxmox VE (vzdump), Proxmox Backup Server | Simulated |
+| UPS (APC, standard UPS-MIB), Synology NAS, network printers over SNMP | Simulated |
 | Firewalls, NAS, printers, cameras, UPS | Recognised by brand; nothing specific is read |
 | Raspberry Pi, other arm64 machines | Not tried (an image exists) |
 

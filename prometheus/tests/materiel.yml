@@ -1,0 +1,36 @@
+# promtool test rules : sauvegardes, onduleurs, NAS, toner
+rule_files:
+  - /p/rules/materiel.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'cockpit_backup_problem{source="Veeam", name="Files", target="NAS", result="ok"}'
+        values: '0x5 _x60'
+      - series: 'cockpit_backup_problem{source="Veeam", name="Files", target="NAS", result="failed"}'
+        values: '_x5 2x55'
+      - series: 'cockpit_backup_problem{source="Veeam", name="Laptops", target="NAS", result="warning"}'
+        values: '1x60'
+      - series: 'cockpit_gear_problem{node="ip:192.0.2.5", name="UPS-1", kind="ups", what="sur batterie, plus de courant", level="critical"}'
+        values: '1x60'
+      - series: 'cockpit_gear_problem{node="ip:192.0.2.6", name="PRN-1", kind="printer", what="Noir : presque vide", level="info"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: SauvegardeEnEchec
+        exp_alerts:
+          - exp_labels: { severity: warning, name: Files, source: Veeam, target: NAS }
+            exp_annotations: { summary: "La sauvegarde Files a échoué", description: "Veeam · NAS" }
+      - eval_time: 3m
+        alertname: MaterielEnDefautCritique
+        exp_alerts:
+          - exp_labels: { severity: critical, node: "ip:192.0.2.5", name: UPS-1, what: "sur batterie, plus de courant" }
+            exp_annotations: { summary: "UPS-1 : sur batterie, plus de courant" }
+      - eval_time: 50m
+        alertname: ConsommableBas
+        exp_alerts:
+          - exp_labels: { severity: info, node: "ip:192.0.2.6", name: PRN-1, what: "Noir : presque vide" }
+            exp_annotations: { summary: "PRN-1 : Noir : presque vide" }
+      - eval_time: 50m
+        alertname: MaterielEnDefaut
+        exp_alerts: []

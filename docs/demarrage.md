@@ -129,6 +129,8 @@ Ouvre `http://<IP de la VM>:8088`. Le premier scan prend **2 à 5 minutes**.
 | Switchs | Qui est branché sur quel port (via les ESXi, les serveurs Linux ou le SNMP). |
 | Inventaire | Tous les équipements, filtrables, exportables en CSV. |
 | Alertes | Tout ce qui ne va pas, quelle que soit la source (Prometheus, logs, Zabbix). |
+| Journal | Ce qui a changé sur le réseau et quand : nouveaux équipements, pannes et retours, prises et adresses qui changent. |
+| Services | Les sauvegardes de la nuit, les onduleurs, NAS et imprimantes, les sites web et leurs certificats, le DNS, Internet. |
 | Mode télé | Pour l'écran au mur du service : tout sur un écran, en gros, sans menu (voir ci-dessous). |
 
 En bas de la barre de gauche : la **pastille des sources** (vert = connecté, rouge = erreur, avec la raison), le bouton pour relancer un scan, **Personnaliser**, le thème jour/nuit et la langue. Sur téléphone, le bouton aux curseurs en haut ouvre les mêmes choix, et le bâtiment à afficher.
@@ -389,6 +391,32 @@ Avec des switchs ou des bornes UniFi, NetCockpit peut lire le **contrôleur UniF
 - **D'autres marques à côté d'UniFi** : les deux marchent ensemble, le SNMP pour les autres. Un switch UniFi lu aussi en SNMP n'apparaît qu'une fois, avec les ports du contrôleur.
 - Un appareil que le scan n'a pas vu est nommé sur son port, mais pas ajouté à l'inventaire : ajoute son réseau à la configuration.
 - Le contrôleur ne répond plus : une alerte au bout de 10 minutes (installation complète), et les derniers ports connus restent à l'écran une heure.
+
+### Onduleurs, NAS et imprimantes
+
+Ajoute leurs adresses dans `snmp.devices`, à côté des switchs (`./setup.sh --configure`, question SNMP), et autorise le SNMP en lecture sur chacun. NetCockpit les reconnaît tout seul et les montre dans l'écran **Services** et sur leur fiche :
+
+- **Onduleurs** : sur secteur ou sur batterie, charge, autonomie restante, puissance utilisée. APC / Schneider, et tous ceux qui suivent la norme (Eaton, Riello, Socomec, CyberPower, Vertiv…).
+- **NAS** : Synology, avec ses volumes, ses disques et sa température.
+- **Imprimantes** : toner, encre et tambours restants, pages imprimées.
+
+Ils sont lus toutes les 2 minutes. Une alerte part quand un onduleur passe sur batterie, quand un volume est dégradé ou presque plein, quand un disque lâche ; un toner bas n'est qu'une information. Une autre marque ? Chaque famille est un petit fichier dans [`cockpit/app/profiles`](../cockpit/app/profiles/README.md) : ajoute la tienne sans écrire de code, et partage-la.
+
+### Les sauvegardes de la nuit
+
+Dans l'écran **Services** : chaque sauvegarde avec son résultat, sa dernière exécution et la prochaine. Une alerte part quand l'une échoue ou ne tourne pas. En lecture seule : NetCockpit ne lance, n'arrête et ne modifie jamais une sauvegarde.
+
+- **Proxmox VE** : rien à faire, les sauvegardes (vzdump) sont lues avec le jeton de la virtualisation. Les VM qui ne sont dans aucun job sont listées.
+- **Veeam Backup & Replication** (version 11 ou plus) : dans Veeam, *Users and Roles*, donne le rôle **Backup Viewer** à un compte de service, sans deuxième facteur. Puis `./setup.sh --configure`, avec le compte écrit `DOMAINE/compte`. La machine de supervision doit joindre le port 9419 du serveur Veeam.
+- **Proxmox Backup Server** : *Configuration → Access Control → API Token*, puis une permission sur `/` avec le rôle **Audit**, pour l'utilisateur et pour le jeton. Puis `./setup.sh --configure`.
+
+### Le journal
+
+L'écran **Journal** écrit tout seul ce qui change : un équipement apparaît, ne répond plus puis revient (avec la durée), change de prise ou d'adresse, une VM est éteinte, un équipement n'est plus vu depuis une semaine. Chaque fiche a son propre historique. Un ping perdu ou un scan incomplet n'est pas noté, un poste éteint le soir non plus. Les deux premières heures, NetCockpit apprend ce qui est déjà là et n'annonce aucun nouvel équipement. Gardé 6 mois dans `data/history.json`, sur ta machine seulement.
+
+### À améliorer
+
+Écran **Alertes**, onglet **À améliorer** : ce que NetCockpit sait déjà et qui mérite un coup d'œil. Telnet ouvert, page d'administration sans HTTPS, système qui ne reçoit plus de mises à jour de sécurité (ou bientôt plus), communauté SNMP d'usine, VLAN réglés différemment aux deux bouts d'une liaison, VM dans aucune sauvegarde. Ce n'est pas un scan de sécurité : aucun mot de passe n'est essayé et rien de plus n'est envoyé sur le réseau. **Masquer** met un point de côté dans ton navigateur.
 
 ## 11. Mettre à jour sans rien perdre
 

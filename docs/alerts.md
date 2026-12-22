@@ -10,6 +10,8 @@ Rules live in `prometheus/rules/*.yml` (metrics) and `loki/rules/fake/*.yml` (lo
 | Zabbix | Every Zabbix problem (except pings already covered by Prometheus) · Zabbix unreachable |
 | SNMP | Port saturated (> 85 % for 15 min) · port errors · SNMP device silent |
 | UniFi | Controller no longer answering (10 min) |
+| Backups | Backup failed · backup late (did not run as planned) · Veeam or Proxmox Backup Server no longer answering (30 min) |
+| Hardware (SNMP) | UPS on battery, battery low or to replace · NAS volume degraded or almost full, disk failed · toner low (info) |
 | Logs | SSH brute force · disk I/O errors · OOM killer · critical journald messages · critical Windows events |
 | Self-monitoring | A monitoring component is down · discovery stuck · Watchdog (always firing, proves the pipeline works) |
 

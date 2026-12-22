@@ -85,6 +85,10 @@ Ouvre ensuite **http://localhost:8088**. Sans Docker : `pip install pyyaml reque
 | **Découverte** | Balayage nmap ping/ARP et empreinte des ports, noms NetBIOS, DNS inverse sur ton AD, détection automatique des contrôleurs de domaine, traceroute vers Internet, détection des nouveaux appareils |
 | **Topologie** | Arbre hiérarchique avec regroupement, filtre par site, mode « problèmes seulement », export pour imprimer ou en PDF (pages A4 par bâtiment), SVG, draw.io (bêta, modifiable) et PNG, état en direct toutes les 15 s, mini-carte sur la vue d'ensemble |
 | **Switchs** | CDP/LLDP via les ESXi (API vCenter) et les serveurs Linux (lldpd) ; carte complète en SNMP : voisins LLDP/CDP, tables MAC, ARP, état, vitesse et trafic des ports ; ou par le contrôleur UniFi, avec le PoE et les clients Wi-Fi |
+| **VLAN** | Chaque VLAN avec son réseau, sa passerelle, ses ports et ses équipements ; ce qui route entre eux ; les liaisons réglées différemment à chaque bout |
+| **Journal** | Nouveaux équipements, pannes et retours, prises et adresses qui changent, pour tout le réseau et par équipement |
+| **Sauvegardes** | Dernière exécution des jobs Veeam, Proxmox VE et Proxmox Backup Server, alerte si l'une échoue ou ne tourne pas |
+| **Onduleurs, NAS, imprimantes** | Autonomie restante, volumes et disques, toner, en SNMP ; un petit fichier par famille, facile à compléter |
 | **VMware** | Hôtes, VM, datastores, alarmes, statistiques (vCenter ou ESXi seul), plus la supervision VMware native de Zabbix |
 | **Serveurs** | Agent Grafana Alloy (Linux et Windows) : CPU, RAM, disques, services, systemd, journaux Windows, journald ; installation en une ligne, servie par le cockpit |
 | **Mode télé** | Vue plein écran pour l'écran au mur du service : verdict, chiffres clés, problèmes en cours, carte et bâtiments, lisible de loin, mise à jour toute seule ([vidéo de 2 minutes](https://youtu.be/iTcVKcgcrV8)) |
@@ -126,6 +130,7 @@ flowchart LR
 | vCenter / ESXi | Hôtes, VM, datastores, alarmes, **switch et port de chaque carte réseau des hôtes** | Un compte en lecture seule |
 | Agents | Ressources, logs, switch et port des serveurs Linux physiques | Une commande par serveur |
 | Contrôleur UniFi | Pareil pour UniFi, avec le PoE, les bornes et les clients Wi-Fi, sans SNMP | Un compte local avec le rôle View Only |
+| Veeam, Proxmox Backup Server | Le résultat des sauvegardes de la nuit | Un compte avec le rôle Backup Viewer, un jeton d'API avec le rôle Audit |
 | SNMP | Topologie complète port par port, trafic, erreurs | Une communauté ou un compte SNMPv3 en lecture seule, réglé sur tes switchs (ou demandé à qui les gère) |
 
 ## 🚀 Installation
@@ -214,6 +219,8 @@ Ce que NetCockpit a vraiment rencontré. **En service** : utilisé par le mainte
 | Proxmox VE 7, 8, 9 | Simulé |
 | Switchs en SNMP v2c et v3 : Cisco IOS, IOS XE et CBS, HPE Aruba CX, 2530 et 2930, Netgear, TP-Link, MikroTik, Juniper EX, D-Link | Simulé, d'après la documentation des constructeurs |
 | Contrôleur UniFi Network : switchs, bornes, ports, PoE | Simulé |
+| Sauvegardes : Veeam Backup & Replication, Proxmox VE (vzdump), Proxmox Backup Server | Simulé |
+| Onduleurs (APC, norme UPS-MIB), NAS Synology, imprimantes réseau en SNMP | Simulé |
 | Pare-feu, NAS, imprimantes, caméras, onduleurs | Marque reconnue ; rien de spécifique n'est lu |
 | Raspberry Pi, autres machines arm64 | Pas essayé (une image existe) |
 

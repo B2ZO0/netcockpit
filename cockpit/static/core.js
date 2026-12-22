@@ -42,10 +42,12 @@ const App = (() => {
     palette: '<path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4.5 4H16a2 2 0 0 0-1.4 3.4A1.5 1.5 0 0 1 12 22z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15.5" cy="7.5" r="1.2"/>',
     cube: '<path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/>',
     hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
+    battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M11 8.5 8.5 12h4L10 15.5"/>',
+    save: '<rect x="3" y="4" width="18" height="6" rx="2"/><path d="M5 10v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8M9.5 14.5l2.5 2.5 2.5-2.5M12 11v6"/>',
     trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
   };
   const ROLE_ICON = { server: "server", dc: "key", vm: "vm", esxi: "layers", hypervisor: "layers", switch: "switch", network: "switch",
-    firewall: "shield", router: "router", gateway: "router", internet: "globe", isp: "cloud", nas: "database", printer: "printer",
+    firewall: "shield", router: "router", gateway: "router", internet: "globe", isp: "cloud", nas: "database", ups: "battery", printer: "printer",
     windows: "windows", linux: "terminal", camera: "camera", phone: "phone", wifi: "wifi", subnet: "network", site: "building",
     device: "monitor", other: "monitor", mobile: "mobile", group: "group" };
 
@@ -106,6 +108,10 @@ const App = (() => {
       if (s == null) return "—";
       const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600);
       return d ? t("dur.dh", { d, h }) : t("dur.hm", { h, m: Math.floor((s % 3600) / 60) });
+    },
+    span(s) {                                                          // durée d'une coupure : « 17 min », « 2 h 05 », « 3 j 4 h »
+      const m = Math.round(s / 60);
+      return m < 60 ? t("time.min2", { n: m }) : m < 1440 ? t("time.h2", { h: Math.floor(m / 60), m: String(m % 60).padStart(2, "0") }) : t("dur.dh", { d: Math.floor(m / 1440), h: Math.floor((m % 1440) / 60) });
     },
     bps(v) {
       if (v == null) return "—";
@@ -311,6 +317,35 @@ const App = (() => {
   // « port 3 », que le switch dise « Gi1/0/3 », « 3 » ou « Port 3 » (UniFi) ; un client Wi-Fi n'a pas de port
   const portText = (p, bold) => { const v = esc(String(p).replace(/^Port /, "")); return p === "Wi-Fi" ? v : `${t("d.port")} ${bold ? `<b>${v}</b>` : v}`; };
 
+  // ------------------------------------------------------------ onduleur, NAS, imprimante (SNMP)
+  const GLEVEL = { ok: "var(--up)", info: "var(--info)", warn: "var(--warning)", bad: "var(--down)" };
+  const gword = (key, x) => { const w = x.word ? `${key}.${x.word}` : ""; const k = `gw.${w}`; return w && t(k) !== k ? t(k) : x.word ? t(`gw.${x.word}`) : x.level === "ok" ? t(key === "power" ? "gw.mains" : "gw.ok") : x.level === "info" ? "–" : t("gw.fault"); };
+  const gval = (v) => (v.unit === "min" ? t("time.min2", { n: v.value }) : `${Number(v.value).toLocaleString(I18n.locale)}${v.unit ? `${v.unit === "%" && I18n.lang !== "fr" ? "" : " "}${esc(v.unit)}` : ""}`);
+  function gearBody(g) {
+    const vals = g.values.map((v) => `<div class="gv"><span class="muted">${t(`gk.${v.key}`)}</span><b style="${["warn", "bad"].includes(v.level) ? `color:${GLEVEL[v.level]}` : ""}">${v.value != null ? gval(v) : esc(gword(v.key, v))}</b></div>`).join("");
+    const rows = Object.entries(g.tables || {}).map(([k, list]) => (k === "disks" ? `<div class="gt"><span class="muted">${t("gk.disks")}</span><div class="gdisks">${list.map((r) =>
+      `<span class="gdisk" style="--c:${GLEVEL[r.level]}" title="${esc(`${r.name} : ${gword(k, r)}${r.temperature ? `, ${r.temperature} °C` : ""}`)}">${esc((String(r.name).match(/\d+/) || [r.name])[0])}</span>`).join("")}</div></div>`
+      : list.map((r) => `<div class="gt"><span>${esc(r.name)}${r.word ? ` <em style="color:${GLEVEL[r.level]}">${esc(gword(k, r))}</em>` : ""}</span>${r.pct != null ? `<span class="gbar"><i style="width:${r.pct}%;background:${GLEVEL[r.level]}"></i></span><b>${fmt.pct(r.pct)}</b>` : `<b>${esc(gword(k, r))}</b>`}</div>`).join(""))).join("");
+    return `<div class="gvals">${vals}</div>${rows}${g.stale ? `<p class="muted">${t("gear.stale")}</p>` : ""}`;
+  }
+
+  // ------------------------------------------------------------ journal : une phrase par changement
+  const HCOLOR = { new: "info", back: "info", down: "down", up: "up", off: "off", on: "up", gone: "absent", port: "magenta", ip: "magenta", many: "info" };
+  const portName = (p) => `${esc(p[0])} ${esc(String(p[1]).replace(/^Port /, ""))}`;
+  function eventText(e, self) {
+    const n = self ? "" : `<b>${esc(nm(e.name) || e.ip || "?")}</b> `;
+    const v = e.kind === "port" ? { a: portName(e.was), b: portName(e.now) } : e.kind === "ip" ? { a: `<span class="mono">${esc(e.was)}</span>`, b: `<span class="mono">${esc(e.now)}</span>` }
+      : e.kind === "up" ? { d: e.lasted >= 60 ? fmt.span(e.lasted) : t("time.lessMin") } : e.kind === "many" ? { n: e.count } : e.last ? { t: fmt.dt(e.last) } : {};
+    const s = t(`h.${e.kind}`, v);
+    return self ? s.charAt(0).toUpperCase() + s.slice(1) : n + s;
+  }
+  function timeline(h) {
+    if (!h || !h.watched) return "";
+    const known = h.first && h.first > h.watched + 60 ? t("h.since", { t: fmt.dt(h.first) }) : t("h.watched", { t: fmt.dt(h.watched) });
+    return `<div class="d-sec"><h4>${t("h.title")}</h4><div class="tl">${h.events.map((e) => `<div class="tl-i" style="--c:var(--${HCOLOR[e.kind]})"><span>${eventText(e, true)}</span><time>${fmt.dt(e.t)}</time></div>`).join("")}
+      ${h.events.some((e) => e.kind === "new") ? "" : `<div class="tl-i" style="--c:var(--line2)"><span class="muted">${known}</span></div>`}</div></div>`;
+  }
+
   async function openNode(id) {
     if (!id) return;
     drawerId = id;
@@ -379,7 +414,8 @@ const App = (() => {
       ${ai ? `<div class="d-actions">${ai}</div><div id="d-ai-out"></div>` : ""}
       ${plug}
       <div class="d-sec"><h4>${t("d.identity")}</h4><div class="kv">${rows.join("")}</div></div>
-      ${res}${sw}${children}${logs}
+      ${n.gear ? `<div class="d-sec"><h4>${t(`gear.${n.gear.kind}`)}</h4>${gearBody(n.gear)}</div>` : ""}
+      ${res}${sw}${children}${timeline(n.history)}${logs}
       ${n.links && n.links.length ? `<div class="d-sec"><h4>${t("d.open")}</h4><div class="d-actions">${n.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("")}</div></div>` : ""}`;
     hydrateIcons($("#drawer"));
     $$("#drawer [data-node]").forEach((el) => el.addEventListener("click", () => openNode(el.dataset.node)));
@@ -472,6 +508,6 @@ const App = (() => {
   }
 
   return { words, allSites, guideUrl, ICONS, ROLE_ICON, COLORS, LABELS, icon, roleIcon, roleLabel, nm, iconUri, svg, esc, $, $$, fmt, bar, meter, lamp, segBar, spark, areaChart, md,
-    statusBadge, sevBadge, pctColor, api, post, register, state, store, setFeatures, setSite, setAlertCount, alertText, openNode, closeDrawer, hydrateIcons,
+    statusBadge, sevBadge, pctColor, api, post, register, state, store, setFeatures, setSite, setAlertCount, alertText, eventText, gearBody, HCOLOR, GLEVEL, openNode, closeDrawer, hydrateIcons,
     aiBox, onRestyle, toast, init, restyle, setTheme, refresh };
 })();

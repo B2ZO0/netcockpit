@@ -32,6 +32,7 @@ T = {
         "h_gw": "Astuce : ipconfig, ligne « Passerelle par défaut ». C'est souvent le firewall ou la box.",
         "h_vc": "L'adresse que tu ouvres dans le navigateur pour gérer ton vCenter ou ton ESXi. Il faut un compte en lecture seule (guide docs/demarrage.md, section 6). Pas de VMware : Entrée.",
         "h_uni": "Du matériel UniFi ? Dans le contrôleur : Settings → Admins & Users, crée un compte local (Restrict to local access only) avec le rôle View Only. Donne l'adresse du contrôleur, de la passerelle ou de la CloudKey. Pas d'UniFi : Entrée.",
+        "h_bak": "L'état des sauvegardes de la nuit. Veeam Backup & Replication : l'adresse du serveur et un compte avec le rôle Backup Viewer (écrit DOMAINE/compte). Proxmox Backup Server : un jeton d'API avec le rôle Audit. Les sauvegardes de Proxmox VE sont lues toutes seules.",
         "h_snmp": "La communauté SNMP est un mot de passe partagé en lecture seule, réglé sur tes switchs (ou demandé à qui gère ton réseau). Teste-la d'abord : snmpget -v2c -c <communauté> <IP-switch> 1.3.6.1.2.1.1.5.0. Compte SNMPv3 (souvent avec Cisco ou Aruba) : réponds v3. Pas de SNMP : Entrée.",
         "h_tg": "Jeton donné par @BotFather dans Telegram (commande /newbot). Détails : docs/demarrage.md, section 9.",
         "h_zbx": "Zabbix ajoute la supervision VMware native et la découverte SNMP. Si cette machine a moins de 4 Go de RAM, réponds n.",
@@ -65,6 +66,10 @@ T = {
         "vc_keep": "VMware déjà configuré ({v}). Entrée pour garder, ou nouvelle adresse",
         "vcu": "Utilisateur en lecture seule (ex. supervision ou supervision@vsphere.local)",
         "vcp": "Mot de passe de cet utilisateur (rien ne s'affiche) : ",
+        "vee": "Serveur Veeam Backup & Replication : adresse (Entrée pour passer)", "vee_keep": "Veeam déjà configuré ({v}). Entrée pour garder, ou nouvelle adresse",
+        "veeu": "  Compte Veeam en lecture seule (DOMAINE/compte)", "veep": "  Mot de passe de ce compte (rien ne s'affiche) : ",
+        "pbs": "Proxmox Backup Server : adresse (Entrée pour passer)", "pbs_keep": "Proxmox Backup Server déjà configuré ({v}). Entrée pour garder, ou nouvelle adresse",
+        "pbsi": "  Identifiant du jeton (compte@pbs!nom)", "pbss": "  Secret du jeton (rien ne s'affiche) : ",
         "uni": "Contrôleur UniFi Network : adresse (Entrée pour passer)",
         "uni_keep": "UniFi déjà configuré ({v}). Entrée pour garder, ou nouvelle adresse",
         "uniu": "  Compte local en lecture seule",
@@ -98,6 +103,7 @@ T = {
         "h_gw": "Tip: ipconfig, line \"Default Gateway\". Usually your firewall or router.",
         "h_vc": "The address you open in your browser to manage vCenter or ESXi. A read-only account is needed (docs/getting-started.md, section 6). No VMware: press Enter.",
         "h_uni": "UniFi devices? In the controller: Settings → Admins & Users, create a local account (Restrict to local access only) with the View Only role. Give the address of the controller, the gateway or the CloudKey. No UniFi: press Enter.",
+        "h_bak": "How last night's backups went. Veeam Backup & Replication: the address of the server and an account with the Backup Viewer role (written DOMAIN/account). Proxmox Backup Server: an API token with the Audit role. The backups of Proxmox VE are read by themselves.",
         "h_snmp": "The SNMP community is a shared read-only password, set on your switches (or asked from whoever manages your network). Test it first: snmpget -v2c -c <community> <switch-IP> 1.3.6.1.2.1.1.5.0. An SNMPv3 account (often with Cisco or Aruba): answer v3. No SNMP: press Enter.",
         "h_tg": "Token given by @BotFather in Telegram (/newbot command). Details: docs/getting-started.md, section 9.",
         "h_zbx": "Zabbix adds native VMware monitoring and SNMP discovery. If this machine has less than 4 GB of RAM, answer n.",
@@ -131,6 +137,10 @@ T = {
         "vc_keep": "VMware already configured ({v}). Enter to keep, or a new address",
         "vcu": "Read-only user (e.g. monitoring or monitoring@vsphere.local)",
         "vcp": "Password of that user (nothing is shown): ",
+        "vee": "Veeam Backup & Replication server: address (Enter to skip)", "vee_keep": "Veeam already configured ({v}). Enter to keep, or a new address",
+        "veeu": "  Read-only Veeam account (DOMAIN/account)", "veep": "  Password of that account (nothing is shown): ",
+        "pbs": "Proxmox Backup Server: address (Enter to skip)", "pbs_keep": "Proxmox Backup Server already configured ({v}). Enter to keep, or a new address",
+        "pbsi": "  Token ID (account@pbs!name)", "pbss": "  Token secret (nothing is shown): ",
         "uni": "UniFi Network controller: address (Enter to skip)",
         "uni_keep": "UniFi already configured ({v}). Enter to keep, or a new address",
         "uniu": "  Read-only local account",
@@ -504,6 +514,19 @@ def main():
         pw = ask.secret("unip")
         if pw:
             env_new["UNIFI_PASSWORD"] = pw
+    ask.hint("h_bak")
+    bak = {}
+    for key, var, port, who, secret, uvar, pvar in (("vee", "VEEAM_URL", 9419, "veeu", "veep", "VEEAM_USER", "VEEAM_PASSWORD"),
+                                                    ("pbs", "PBS_URL", 8007, "pbsi", "pbss", "PBS_TOKEN_ID", "PBS_TOKEN_SECRET")):
+        cur = bak[var] = env.get(var, "")
+        host = ask(f"{key}_keep", "", v=cur) if cur else ask(key)
+        if host:
+            url = (host if host.startswith(("http://", "https://")) else f"https://{host}").rstrip("/")
+            env_new[var] = url if re.search(r":\d+$", url) else f"{url}:{port}"
+            env_new[uvar] = ask(who, env.get(uvar, "")).replace("\\", "/")
+            pw = ask.secret(secret)
+            if pw:
+                env_new[pvar] = pw
     snmp_cfg = cfg.get("snmp") or {}
     ask.hint("h_snmp")
     had = env.get("SNMP_COMMUNITY", "") or str(snmp_cfg.get("community") or "")
@@ -568,6 +591,9 @@ def main():
     if env_new.get("UNIFI_URL") or uni_cur:
         creds = env_new.get("UNIFI_USER") and (env_new.get("UNIFI_PASSWORD") or env.get("UNIFI_PASSWORD"))
         print(f"    UniFi {env_new.get('UNIFI_URL') or uni_cur}" + ("" if creds or not env_new.get("UNIFI_URL") else f"  {s['nocreds']}"))
+    for label, var, need in (("Veeam", "VEEAM_URL", ("VEEAM_USER", "VEEAM_PASSWORD")), ("Proxmox Backup Server", "PBS_URL", ("PBS_TOKEN_ID", "PBS_TOKEN_SECRET"))):
+        if env_new.get(var) or bak[var]:
+            print(f"    {label} {env_new.get(var) or bak[var]}" + ("" if all(env_new.get(k) or env.get(k) for k in need) else f"  {s['nocreds']}"))
     if not light:
         print(f"    Zabbix {env_new['ENABLE_ZABBIX']}")
     if interactive and ask.raw("\n" + s["save"], s["yes"][0]).lower() not in s["yes"]:

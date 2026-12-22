@@ -12,9 +12,9 @@ from unifi import port_name
 from scanner import ROLE_LABELS, VENDOR_ROLES, classify, is_private
 
 RETAIN_SECONDS = 7 * 86400
-IMPORTANT = {"firewall", "router", "gateway", "switch", "network", "wifi", "esxi", "hypervisor", "server", "dc", "nas", "vm"}
+IMPORTANT = {"firewall", "router", "gateway", "switch", "network", "wifi", "esxi", "hypervisor", "server", "dc", "nas", "ups", "vm"}
 CATEGORY = {
-    "server": "servers", "dc": "servers", "vm": "servers", "esxi": "servers", "hypervisor": "servers", "nas": "servers",
+    "server": "servers", "dc": "servers", "vm": "servers", "esxi": "servers", "hypervisor": "servers", "nas": "servers", "ups": "servers",
     "linux": "servers", "windows": "workstations", "device": "other", "mobile": "mobile",
     "printer": "printers", "phone": "phones", "camera": "cameras", "wifi": "network", "network": "network",
     "switch": "network", "firewall": "network", "router": "network", "gateway": "network", "other": "other",
@@ -71,6 +71,7 @@ class Model:
         self.nodes = {}
         self.extra_edges = []
         self.switch_ports = {}      # switch_id -> {port_name: {...}}
+        self.gear = {}              # adresse d'un onduleur, d'un NAS ou d'une imprimante lus en SNMP -> son nœud
         self.vlan_sources = []      # (switch_id, lecture SNMP) : VLAN et adresses de routage (vlans.view)
         self.strip = cfg["names"].get("strip_domain", True)
 
@@ -206,7 +207,7 @@ def twins(devices, scan_start, site_of=lambda ip: None):
     return stale, first
 
 
-def build(cfg, scan, vc, snmp_state, agents, lldp, now=None, unifi=None):
+def build(cfg, scan, vc, snmp_state, agents, lldp, now=None, unifi=None, gear=()):
     """Construit le modèle (sans les états en direct)."""
     now = now or time.time()
     m = Model(cfg)
@@ -499,6 +500,18 @@ def build(cfg, scan, vc, snmp_state, agents, lldp, now=None, unifi=None):
     for nid, n in m.nodes.items():   # réseaux "autres" créés à la volée
         if n["role"] == "subnet" and not n["parent"]:
             m.set_parent(nid, top_lan, label="routé", kind="route")
+
+    # Onduleurs, NAS et imprimantes lus en SNMP (gear.py)
+    at = {n["ip"]: n["id"] for n in m.nodes.values() if n.get("ip")} if gear else {}
+    for d in gear:
+        nid = m.gear[d["ip"]] = at.get(d["ip"]) or m.by_ip(d["ip"])
+        if nid not in m.nodes:
+            m.node(nid, ip=d["ip"], name=d["ip"], source="snmp", alert=d["kind"] != "printer")
+            m.set_parent(nid, m.subnet_node(d["ip"]), kind="lan")
+        n = m.nodes[nid]
+        n["gear"] = d
+        if not cfg["overrides"].get(d["ip"], {}).get("role"):
+            n["role"] = d["kind"]
 
     # Libellés, catégories, alertabilité
     for n in m.nodes.values():

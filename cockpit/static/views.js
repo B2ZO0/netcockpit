@@ -623,8 +623,64 @@
 
   // ================================================================ ALERTES
   const al = { sev: "", src: "" };
+  // ------------------------------------------------------------ « À améliorer » : ce que le cockpit sait déjà et qui mérite un coup de main
+  const adv = { open: new Set() };
+  const tabsFor = (attr, items) => `<div class="seg vl-tabs">${items.map(([k, on, label]) => `<button data-${attr}="${k}" class="${on ? "on" : ""}">${label}</button>`).join("")}</div>`;
+  const alTabs = (on) => tabsFor("alv", [["", !on, t("nav.alerts")], ["advice", on, t("ad.tab")]]);
+  function bindAlTabs(el) {
+    $$("[data-alv]", el).forEach((b) => b.addEventListener("click", () => {
+      const h = b.dataset.alv ? "#/alerts?view=advice" : "#/alerts";
+      if (location.hash !== h) { history.replaceState(null, "", h); App.refresh(true); }
+    }));
+  }
+  async function adviceView(el) {
+    const d = await api("api/advice");
+    const hide = new Set(App.store.get("advice.hidden", []) || []);
+    const text = (i) => ({ name: esc(i.name || ""), date: i.date ? new Date(`${i.date}T12:00:00`).toLocaleDateString(I18n.locale, { day: "numeric", month: "long", year: "numeric" }) : "", n: i.count, d: i.days });
+    const item = (i) => { const open = adv.open.has(i.id), off = hide.has(i.id), v = text(i); return `<div class="panel ad-item${off ? " ad-off" : ""}"><span class="ad-dot" style="--c:var(--${i.level === "warn" ? "warning" : "info"})"></span>
+      <div><h3>${t(`ad.${i.kind}.t`, v)}</h3><p class="muted">${t(`ad.${i.kind}.w`, v)}</p><p>${t(`ad.${i.kind}.h`, v)}</p>
+      ${i.devices.length ? `<button class="linkish" data-adv="${esc(i.id)}" aria-expanded="${open}">${open ? t("ad.less") : t("ad.show", { n: i.count })}</button>` : ""}
+      ${open ? `<div class="vl-list">${i.devices.map((x) => `<button data-node="${esc(x.id)}">${roleIcon(x.role)}<b>${esc(I18n.name(x.name))}</b><span class="mono muted">${esc(x.what || x.ip || "")}</span></button>`).join("")}</div>` : ""}</div>
+      <button class="ack-btn" data-advoff="${esc(i.id)}">${t(off ? "mute.show" : "ad.hide")}</button></div>`; };
+    const seen = d.items.filter((i) => !hide.has(i.id)), off = d.items.filter((i) => hide.has(i.id));
+    $("#page-sub").textContent = t("ad.sub", { n: seen.length });
+    el.innerHTML = `<div class="stack">${alTabs(true)}<p class="muted" style="margin:0">${t("ad.intro")}</p>${seen.map(item).join("") || `<div class="panel">${calm(t("ad.none"))}</div>`}
+      ${off.length ? `<details class="muted-panel panel"><summary>${t("ad.hidden", { n: off.length })}</summary><div class="stack" style="margin-top:12px">${off.map(item).join("")}</div></details>` : ""}</div>`;
+    bindAlTabs(el); bindNodes(el); App.hydrateIcons(el);
+    $$("[data-adv]", el).forEach((b) => b.addEventListener("click", () => { const k = b.dataset.adv; if (!adv.open.delete(k)) adv.open.add(k); App.refresh(false); }));
+    $$("[data-advoff]", el).forEach((b) => b.addEventListener("click", () => { const k = b.dataset.advoff; if (!hide.delete(k)) hide.add(k); App.store.set("advice.hidden", [...hide]); App.refresh(false); }));
+  }
+
+  // ================================================================ JOURNAL
+  const hs = { kind: "", days: 30 };
+  const HGROUP = { new: ["new", "back", "many"], out: ["down", "up"], move: ["port", "ip"], vm: ["off", "on"], gone: ["gone"] };
+  App.register("history", {
+    async render(el) {
+      const d = await api(`api/history?days=${hs.days}`);
+      const keep = HGROUP[hs.kind], list = d.events.filter((e) => !keep || keep.includes(e.kind));
+      const count = (k) => d.events.filter((e) => HGROUP[k].includes(e.kind)).length;
+      const chip = (k, n) => `<button class="chip ${hs.kind === k ? "on" : ""}" data-hk="${k}">${t(k ? `h.g.${k}` : "h.g.all")} (${n})</button>`;
+      const dayOf = (ts) => new Date(ts * 1000).toDateString(), today = new Date().toDateString(), yest = new Date(Date.now() - 864e5).toDateString();
+      const head = (ts) => { const k = dayOf(ts); return k === today ? t("h.today") : k === yest ? t("h.yesterday") : new Date(ts * 1000).toLocaleDateString(I18n.locale, { weekday: "long", day: "numeric", month: "long" }); };
+      const days = [];
+      list.forEach((e) => { const k = dayOf(e.t); if (!days.length || days[days.length - 1].k !== k) days.push({ k, t: e.t, rows: [] }); days[days.length - 1].rows.push(e); });
+      $("#page-sub").textContent = t("h.sub", { n: d.total });
+      el.innerHTML = `<div class="toolbar">${chip("", d.events.length)}${Object.keys(HGROUP).map((k) => chip(k, count(k))).join("")}
+          <select id="h-days" class="count" aria-label="${esc(t("h.period"))}">${[1, 7, 30, 180].map((n) => `<option value="${n}" ${n === hs.days ? "selected" : ""}>${t("h.last", { n })}</option>`).join("")}</select></div>
+        ${d.learning ? `<div class="notice"><h3>${t("h.learnT")}</h3>${t("h.learn")}</div>` : ""}
+        ${days.length ? days.map((g) => `<div class="panel h-day"><h2>${esc(head(g.t))}</h2><div class="h-list">${g.rows.map((e) =>
+          `<div class="h-row" ${e.node ? `data-node="${esc(e.node)}"` : ""} style="--c:var(--${App.HCOLOR[e.kind]})"><time>${fmt.time(e.t)}</time><span class="h-ic">${roleIcon(e.role || "group")}</span><span class="h-txt">${App.eventText(e)}</span><span class="muted h-site">${esc(I18n.name(e.site || ""))}</span></div>`).join("")}</div></div>`).join("")
+          : `<div class="panel">${empty("clock", t("h.none"), t("h.noneHint"))}</div>`}
+        ${d.total > d.events.length ? `<p class="muted">${t("h.more", { n: d.events.length })}</p>` : ""}`;
+      $$("[data-hk]", el).forEach((b) => b.addEventListener("click", () => { hs.kind = b.dataset.hk; App.refresh(false); }));
+      $("#h-days").addEventListener("change", (e) => { hs.days = Number(e.target.value); App.refresh(true); });
+      bindNodes(el);
+    },
+  });
+
   App.register("alerts", {
     async render(el) {
+      if (new URLSearchParams(location.hash.split("?")[1] || "").get("view") === "advice") return adviceView(el);
       const d = await api("api/alerts");
       App.setFeatures(d.features);
       const all = d.alerts;
@@ -634,7 +690,7 @@
       const srcs = [...new Set(all.map((a) => a.source))];
       const f = d.features;
       const chip = (sev, key, n) => `<button class="chip ${al.sev === sev ? "on" : ""}" data-sev="${sev}">${t(key, { n })}</button>`;
-      el.innerHTML = `<div class="toolbar">${chip("", "al.all", all.length)}${chip("critical", "al.critical", c.critical)}${chip("warning", "al.warning", c.warning)}${chip("info", "al.info", c.info)}
+      el.innerHTML = `${alTabs(false)}<div class="toolbar mt">${chip("", "al.all", all.length)}${chip("critical", "al.critical", c.critical)}${chip("warning", "al.warning", c.warning)}${chip("info", "al.info", c.info)}
           <span style="width:12px"></span>${srcs.map((s) => `<button class="chip ${al.src === s ? "on" : ""}" data-src="${esc(s)}">${esc(s)}</button>`).join("")}
           <span class="count">${f.alertmanager_url ? `<a href="${esc(f.alertmanager_url)}/#/silences/new" target="_blank" rel="noopener">${t("al.silence")} ↗</a>` : ""}</span>
           ${f.ai ? `<button class="ai" id="al-ai">${App.svg("sparkle")}${t("al.ai")}</button>` : ""}</div>
@@ -645,6 +701,7 @@
           `<div class="aitem" ${a.node ? `data-node="${esc(a.node)}"` : ""}><span class="sev" style="background:${sevVar(a.severity)}"></span><div><b>${App.alertText(a)}</b>
           <div class="meta">${sevBadge(a.severity)}<span>${a.muted.until ? t("mute.until", { by: esc(a.muted.by), t: fmt.dt(a.muted.until) }) : t("mute.forever", { by: esc(a.muted.by) })}</span>${a.muted.quiet ? `<span>${t("mute.isQuiet")}</span>` : ""}</div></div>
           <div class="when"><button type="button" class="ack-btn" data-unmute="${esc(a.id)}">${t("mute.show")}</button></div></div>`).join("")}</div></details>` : ""}`;
+      bindAlTabs(el);
       $$("[data-sev]", el).forEach((b) => b.addEventListener("click", () => { al.sev = b.dataset.sev; App.state.current.render(el); }));
       $$("[data-src]", el).forEach((b) => b.addEventListener("click", () => { al.src = al.src === b.dataset.src ? "" : b.dataset.src; App.state.current.render(el); }));
       const b = $("#al-ai");
@@ -660,17 +717,46 @@
   });
 
   // ================================================================ SERVICES
+  // sauvegardes de la nuit : Veeam, Proxmox VE, Proxmox Backup Server
+  const bk = { all: false };
+  const BRES = { ok: "up", warning: "warning", failed: "down", late: "warning", running: "info", none: "unknown", off: "off" };
+  function backupPanel(b) {
+    if (!b || !b.sources.length) return `<div class="panel">${empty("save", t("bk.empty"), t("bk.emptyHint"))}</div>`;
+    const c = b.count, bad = c.failed + c.late, jobs = b.sources.flatMap((s) => s.jobs), many = b.sources.length > 1;
+    const rank = ["failed", "late", "warning", "running", "ok", "none", "off"];
+    jobs.sort((x, y) => rank.indexOf(x.result) - rank.indexOf(y.result) || (y.last || 0) - (x.last || 0));
+    const show = bk.all ? jobs : jobs.slice(0, Math.max(8, jobs.filter((j) => rank.indexOf(j.result) < 3).length));
+    const open = b.sources.flatMap((s) => s.unprotected);
+    const verdict = !jobs.length ? "" : bad ? `<span class="badge b-down">${lamp("down")}${t("bk.bad", { n: bad })}</span>` : c.warning ? `<span class="badge b-warning">${lamp("warning")}${t("bk.warn", { n: c.warning })}</span>` : `<span class="badge b-up">${lamp("up")}${t("bk.good")}</span>`;
+    return `<div class="panel"><div class="bk-head"><h2>${t("bk.title")}</h2>${verdict}<span class="muted">${b.last ? t("bk.last", { t: fmt.dt(b.last) }) : ""}</span></div>
+      ${b.sources.filter((s) => !s.up).map((s) => `<div class="notice" style="margin-bottom:10px"><b>${esc(s.source)}</b> : ${esc(s.error || "?")}</div>`).join("")}
+      ${jobs.length ? `<div class="vl-scroll"><table class="t bk-table"><thead><tr><th>${t("col.status")}</th><th>${t("bk.job")}</th><th>${t("bk.when")}</th><th>${t("bk.next")}</th><th>${t("bk.target")}</th></tr></thead><tbody>${show.map((j) => `<tr>
+        <td><span class="badge b-${BRES[j.result]}">${lamp(BRES[j.result])}${t(`bk.r.${j.result}`)}</span>${j.running && j.result !== "running" ? ` <span class="muted">${t("bk.r.running")}</span>` : ""}</td>
+        <td><b>${esc(j.name)}</b><div class="muted" style="font-size:11.5px">${[many ? esc(j.source) : "", esc(j.kind), j.count ? t("bk.objects", { n: j.count }) : "", j.size ? fmt.bytes(j.size) : ""].filter(Boolean).join(" · ")}</div>${j.message ? `<div class="bk-msg">${esc(j.message)}</div>` : ""}</td>
+        <td title="${esc(fmt.dt(j.last))}">${fmt.ago(j.last)}</td><td class="muted">${j.next ? fmt.dt(j.next) : "–"}</td><td class="muted">${esc(j.target)}</td></tr>`).join("")}</tbody></table></div>
+        ${jobs.length > show.length || bk.all ? `<button class="linkish mt" id="bk-more">${bk.all ? t("ad.less") : t("bk.all", { n: jobs.length })}</button>` : ""}` : `<p class="muted">${t("bk.noJob")}</p>`}
+      ${open.length ? `<div class="bk-open"><b>${t("bk.open", { n: open.length })}</b> <span class="muted">${esc(open.slice(0, 12).map((x) => x.name).join(", "))}${open.length > 12 ? "…" : ""}</span></div>` : ""}</div>`;
+  }
+  function gearPanel(list) {
+    if (!list || !list.length) return "";
+    return `<h2 class="sec-h">${t("gear.title")}</h2><div class="gear-grid">${list.map((g) => `<div class="panel gear" ${g.node ? `data-node="${esc(g.node)}"` : ""}>
+      <div class="gear-h"><div class="tile-ic" style="--c:${App.GLEVEL[g.level]}">${roleIcon(g.kind)}</div><div><h3>${esc(I18n.name(g.name))}</h3><div class="muted">${esc(["UPS", "Printer"].includes(g.brand) ? t(`gear.${g.kind}`) : `${t(`gear.${g.kind}`)} ${g.brand}`)} · <span class="mono">${esc(g.ip)}</span></div></div></div>${App.gearBody(g)}</div>`).join("")}</div>`;
+  }
+
   App.register("services", {
     async render(el) {
       const d = await api("api/services");
       const st = (u) => statusBadge(u === 1 ? "up" : u === 0 ? "down" : "unknown");
-      el.innerHTML = `<div class="grid g-2" style="align-items:start">
+      el.innerHTML = `${backupPanel(d.backups)}${gearPanel(d.gear)}<div class="grid g-2 mt" style="align-items:start">
         <div class="panel"><h2>${t("svc.web")}</h2>${d.http.length ? `<table class="t"><thead><tr><th>${t("col.name")}</th><th>${t("col.status")}</th><th>${t("col.response")}</th><th>${t("col.code")}</th><th>${t("col.cert")}</th></tr></thead><tbody>${d.http.map((x) =>
           `<tr><td><b>${esc(x.name)}</b><div class="muted mono" style="font-size:11px">${esc(x.url)}</div></td><td>${st(x.up)}</td><td class="num">${x.duration_ms != null ? x.duration_ms + " ms" : "—"}</td><td>${x.code ?? "—"}</td>
            <td>${x.cert_days != null ? `<span class="badge ${x.cert_days < 15 ? "b-warning" : "b-up"}">${t("svc.days", { n: x.cert_days })}</span>` : "—"}</td></tr>`).join("")}</tbody></table>`
           : nothing("globe", t("svc.noHttp"))}</div>
         <div class="stack"><div class="panel"><h2>${t("svc.dns")}</h2><table class="t"><tbody>${d.dns.map((x) => `<tr><td><b>${esc(x.name)}</b> <span class="muted mono">${esc(x.ip)}</span></td><td>${st(x.up)}</td><td class="num">${x.duration_ms != null ? x.duration_ms + " ms" : "—"}</td></tr>`).join("") || `<tr><td>${nothing("server", t("svc.none"))}</td></tr>`}</tbody></table></div>
         <div class="panel"><h2>${t("svc.inet")}</h2><table class="t"><tbody>${d.internet.map((x) => `<tr><td><b>${esc(x.name)}</b> <span class="muted mono">${esc(x.ip)}</span></td><td>${st(x.up)}</td><td class="num">${fmt.ms(x.latency_ms)}</td></tr>`).join("")}</tbody></table></div></div></div>`;
+      const more = $("#bk-more");
+      if (more) more.addEventListener("click", () => { bk.all = !bk.all; App.refresh(false); });
+      bindNodes(el); App.hydrateIcons(el);
     },
   });
 
@@ -678,9 +764,9 @@
   // ================================================================ MISE EN ROUTE
   const ANCHORS = {
     fr: { sites: "5-ajouter-un-bâtiment-ou-changer-dadressage", vmware: "6-connecter-vmware-vcenter-ou-esxi-seul", zabbix: "7-zabbix",
-      agents: "8-installer-les-agents-sur-les-serveurs", notif: "9-recevoir-les-alertes-sur-telegram", brief: "le-brief-du-matin", snmp: "10-voir-les-ports-des-switchs-snmp-ubiquiti-unifi", unifi: "contrôleur-unifi", full: "installation-légère", trouble: "12-dépannage" },
+      agents: "8-installer-les-agents-sur-les-serveurs", notif: "9-recevoir-les-alertes-sur-telegram", brief: "le-brief-du-matin", snmp: "10-voir-les-ports-des-switchs-snmp-ubiquiti-unifi", unifi: "contrôleur-unifi", backups: "les-sauvegardes-de-la-nuit", full: "installation-légère", trouble: "12-dépannage" },
     en: { sites: "5-add-a-building-or-change-addressing", vmware: "6-connect-vmware-vcenter-or-standalone-esxi", zabbix: "7-zabbix",
-      agents: "8-install-the-server-agents", notif: "9-get-alerts-on-telegram", brief: "the-morning-briefing", snmp: "10-see-switch-ports-snmp-ubiquiti-unifi", unifi: "unifi-controller", full: "light-install", trouble: "12-troubleshooting" },
+      agents: "8-install-the-server-agents", notif: "9-get-alerts-on-telegram", brief: "the-morning-briefing", snmp: "10-see-switch-ports-snmp-ubiquiti-unifi", unifi: "unifi-controller", backups: "last-nights-backups", full: "light-install", trouble: "12-troubleshooting" },
   };
   // jeton des agents, demandé par la personne connectée (bouton) : gardé en mémoire de cette page seulement
   let shownToken = "";
@@ -758,6 +844,10 @@
     add({ key: "snmp", optional: true, title: t("su.sn.t"), state: sn.configured ? (sn.errors ? "warn" : "done") : "todo",
       sum: sn.configured ? t("su.sn.ok", { n: sn.devices, e: sn.errors ? t("su.sn.errs", { n: sn.errors }) : "" }) + ((sn.waiting || []).length ? ` ${t("su.sn.waiting", { l: sn.waiting.join(", ") })}` : "") : t("su.sn.none"),
       how: `<p>${t("su.sn.how")}</p>${conf}` });
+    const bks = (d.backups || {}).sources || [], bko = bks.filter((x) => !x.up);
+    add({ key: "backups", optional: true, title: t("su.bk.t"), state: !bks.length ? "todo" : bko.length ? "warn" : "done",
+      sum: !bks.length ? t("su.bk.none") : bko.length ? bko.map((x) => `${x.name} : ${x.error || "?"}`).join(" · ") : t("su.bk.ok", { l: bks.map((x) => x.name).join(", "), n: bks.reduce((a, x) => a + x.jobs, 0) }),
+      how: `<p>${t("su.bk.how")}</p>${conf}` });
     if (!d.light) add({ key: "web", optional: true, title: t("su.web.t"), state: d.http_checks ? "done" : "todo",
       sum: d.http_checks ? t("su.web.ok", { n: d.http_checks }) : t("su.web.none"),
       how: `<p>${t("su.web.how")}</p>${cmd('http_checks:\n  - { name: Intranet, url: "https://intranet.example.local" }\n  - { name: Webmail, url: "https://mail.example.com" }')}` });

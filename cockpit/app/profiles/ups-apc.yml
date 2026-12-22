@@ -1,0 +1,18 @@
+# APC / Schneider Electric (PowerNet-MIB)
+name: APC
+kind: ups
+test: .1.3.6.1.4.1.318.1.1.1.4.1.1.0
+values:
+  - key: power
+    oid: .1.3.6.1.4.1.318.1.1.1.4.1.1.0
+    states: { 1: info, 2: ok, 3: [bad, battery], 4: [info, boost], 5: info, 6: [warn, bypass], 7: [bad, none], 8: info, 9: [warn, bypass], 10: [bad, bypass], 12: [info, trim] }
+  - key: battery_state
+    oid: .1.3.6.1.4.1.318.1.1.1.2.1.1.0
+    states: { 1: info, 2: ok, 3: [bad, low], 4: [bad, fault] }
+  - key: replace
+    oid: .1.3.6.1.4.1.318.1.1.1.2.2.4.0
+    states: { 1: ok, 2: [warn, replace] }
+  - { key: battery, oid: .1.3.6.1.4.1.318.1.1.1.2.2.1.0, unit: "%", warn_below: 60, bad_below: 25 }
+  - { key: runtime, oid: .1.3.6.1.4.1.318.1.1.1.2.2.3.0, unit: min, ticks: true, bad_below: 5 }
+  - { key: load, oid: .1.3.6.1.4.1.318.1.1.1.4.2.3.0, unit: "%", warn_above: 80, bad_above: 95 }
+  - { key: temperature, oid: .1.3.6.1.4.1.318.1.1.1.2.2.2.0, unit: "°C", warn_above: 40 }

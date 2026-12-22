@@ -1,0 +1,51 @@
+groups:
+  - name: sauvegardes
+    rules:
+      - alert: SauvegardeEnEchec
+        expr: max by (name, source, target) (cockpit_backup_problem{result="failed"}) == 2
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "La sauvegarde {{ $labels.name }} a échoué"
+          description: "{{ $labels.source }}{{ if $labels.target }} · {{ $labels.target }}{{ end }}"
+
+      - alert: SauvegardeEnRetard
+        expr: max by (name, source, target) (cockpit_backup_problem{result="late"}) == 1
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "La sauvegarde {{ $labels.name }} n'a pas tourné comme prévu"
+          description: "{{ $labels.source }}{{ if $labels.target }} · {{ $labels.target }}{{ end }}"
+
+      - alert: SauvegardesInjoignables
+        expr: cockpit_backup_source_up{source!="Proxmox VE"} == 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.source }} ne répond plus au cockpit : l'état des sauvegardes n'est plus lu"
+          description: "{{ $labels.error }}"
+
+  - name: materiel
+    rules:
+      # Onduleurs et NAS lus en SNMP : sur batterie, volume dégradé, disque en panne…
+      - alert: MaterielEnDefautCritique
+        expr: max by (node, name, what) (cockpit_gear_problem{level="critical"}) == 1
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.name }} : {{ $labels.what }}"
+
+      - alert: MaterielEnDefaut
+        expr: max by (node, name, what) (cockpit_gear_problem{level="warning"}) == 1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.name }} : {{ $labels.what }}"
+
+      # Toner, encre, tambour
+      - alert: ConsommableBas
+        expr: max by (node, name, what) (cockpit_gear_problem{level="info"}) == 1
+        for: 30m
+        labels: { severity: info }
+        annotations:
+          summary: "{{ $labels.name }} : {{ $labels.what }}"

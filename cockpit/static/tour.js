@@ -1,5 +1,5 @@
 /* NetCockpit : « Nouveautés de la 1.3 », une courte visite montrée une fois après la mise à jour.
-   Cinq étapes, passables à tout moment, à revoir depuis Personnaliser. Jamais en mode télé. */
+   Huit étapes, passables à tout moment, à revoir depuis Personnaliser. Jamais en mode télé. */
 const Tour = (() => {
   const VERSION = "1.3";
   const { $, esc, store } = App;
@@ -11,6 +11,9 @@ const Tour = (() => {
     { k: "team", at: ['[data-card="problems"]'] },
     { k: "soon", at: ['[data-card="upcoming"]'] },
     { k: "map", at: ['#nav a[data-view="topology"]'] },
+    { k: "vlan", at: ['#nav a[data-view="switches"]'] },
+    { k: "journal", at: ['#nav a[data-view="history"]'] },
+    { k: "backup", at: ['#nav a[data-view="services"]'] },
   ];
   let step = 0, box, hl;
 

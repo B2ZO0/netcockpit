@@ -52,6 +52,11 @@ After any change: `./setup.sh`.
 | `UNIFI_USER`, `UNIFI_PASSWORD` | Local account of the controller, View Only role. |
 | `UNIFI_SITE` | Name of one UniFi site. Empty = every site the account can see. |
 | `UNIFI_VERIFY_TLS` | `true` to check the controller's certificate (it must be signed by a known authority). |
+| `VEEAM_URL` | Veeam Backup & Replication server: `https://192.0.2.20:9419`. Empty = none. |
+| `VEEAM_USER`, `VEEAM_PASSWORD` | Account with the Backup Viewer role, written `DOMAIN/account`, without a second factor. |
+| `PBS_URL` | Proxmox Backup Server: `https://192.0.2.21:8007`. Empty = none. |
+| `PBS_TOKEN_ID`, `PBS_TOKEN_SECRET` | API token (`account@pbs!name`) with the Audit role on `/`. |
+| `VEEAM_VERIFY_TLS`, `PBS_VERIFY_TLS` | `true` to check their certificate (it must be signed by a known authority). |
 | `SNMP_COMMUNITY` | Read-only SNMP v2c community. |
 | `SNMP_V3_USER` | Read-only SNMPv3 account, tried before the community. Empty = none. Zabbix does not use it. |
 | `SNMP_V3_AUTH_PROTOCOL`, `SNMP_V3_AUTH_PASSWORD` | `MD5`, `SHA` (default), `SHA224`, `SHA256`, `SHA384`, `SHA512`. At least 8 characters. |

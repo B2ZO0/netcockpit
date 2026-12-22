@@ -1,0 +1,15 @@
+# Standard UPS-MIB (RFC 1628): Eaton, Riello, Socomec, CyberPower, Vertiv and many network cards
+name: UPS
+kind: ups
+test: .1.3.6.1.2.1.33.1.2.1.0
+values:
+  - key: power
+    oid: .1.3.6.1.2.1.33.1.4.1.0
+    states: { 1: info, 2: [bad, none], 3: ok, 4: [warn, bypass], 5: [bad, battery], 6: [info, boost], 7: [info, trim] }
+  - key: battery_state
+    oid: .1.3.6.1.2.1.33.1.2.1.0
+    states: { 1: info, 2: ok, 3: [bad, low], 4: [bad, depleted] }
+  - { key: battery, oid: .1.3.6.1.2.1.33.1.2.4.0, unit: "%", warn_below: 60, bad_below: 25 }
+  - { key: runtime, oid: .1.3.6.1.2.1.33.1.2.3.0, unit: min, bad_below: 5 }
+  - { key: load, oid: .1.3.6.1.2.1.33.1.4.4.1.5.1, unit: "%", warn_above: 80, bad_above: 95 }
+  - { key: temperature, oid: .1.3.6.1.2.1.33.1.2.7.0, unit: "°C", warn_above: 40 }

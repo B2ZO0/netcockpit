@@ -1,0 +1,29 @@
+# Synology DSM (Control Panel, Terminal & SNMP), from the maker's MIB guide
+name: Synology
+kind: nas
+test: .1.3.6.1.4.1.6574.1.1.0
+values:
+  - key: system
+    oid: .1.3.6.1.4.1.6574.1.1.0
+    states: { 1: ok, 2: [bad, fault] }
+  - key: power
+    oid: .1.3.6.1.4.1.6574.1.3.0
+    states: { 1: ok, 2: [bad, fault] }
+  - key: fan
+    oid: .1.3.6.1.4.1.6574.1.4.1.0
+    states: { 1: ok, 2: [bad, fault] }
+  - { key: temperature, oid: .1.3.6.1.4.1.6574.1.2.0, unit: "°C", warn_above: 60, bad_above: 70 }
+tables:
+  - key: volumes
+    name: .1.3.6.1.4.1.6574.3.1.1.2
+    state: .1.3.6.1.4.1.6574.3.1.1.3
+    states: { 1: ok, 2: [warn, repairing], 7: [info, syncing], 8: [info, checking], 11: [bad, degraded], 12: [bad, crashed], 13: [info, checking] }
+    free: .1.3.6.1.4.1.6574.3.1.1.4
+    total: .1.3.6.1.4.1.6574.3.1.1.5
+    warn_above: 85
+    bad_above: 95
+  - key: disks
+    name: .1.3.6.1.4.1.6574.2.1.1.2
+    state: .1.3.6.1.4.1.6574.2.1.1.5
+    states: { 1: ok, 2: info, 3: info, 4: [bad, fault], 5: [bad, crashed] }
+    temperature: .1.3.6.1.4.1.6574.2.1.1.6

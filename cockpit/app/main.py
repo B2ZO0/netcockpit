@@ -13,12 +13,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
 import acks
+import advice
 import ai
 import auth
 import briefing
 import config as C
+import backups
 import building
 import forecast
+import gear
+import history
 import model as M
 import probes
 import report
@@ -86,6 +90,12 @@ PVE = Proxmox(C.PROXMOX_URL, C.PROXMOX_TOKEN_ID, C.PROXMOX_TOKEN_SECRET, C.PROXM
 UNF = Unifi(C.UNIFI_URL, C.UNIFI_USER, C.UNIFI_PASSWORD, C.UNIFI_SITE, C.UNIFI_VERIFY_TLS) \
     if C.UNIFI_URL and C.UNIFI_USER and C.UNIFI_PASSWORD else None
 
+GEAR = gear.Gear(lambda: S.accounts(CFG), lambda: CFG["snmp"]["devices"])
+HIST = history.History(C.DATA_DIR / "history.json")
+BACKUPS = ([backups.Veeam(C.VEEAM_URL, C.VEEAM_USER, C.VEEAM_PASSWORD, C.VEEAM_VERIFY_TLS)] if C.VEEAM_URL and C.VEEAM_USER and C.VEEAM_PASSWORD else []) \
+    + ([backups.PBS(C.PBS_URL, C.PBS_TOKEN_ID, C.PBS_TOKEN_SECRET, C.PBS_VERIFY_TLS)] if C.PBS_URL and C.PBS_TOKEN_ID and C.PBS_TOKEN_SECRET else []) \
+    + ([backups.ProxmoxBackups(PVE)] if PVE else [])
+
 
 def virt():
     """État de la virtualisation, toutes plateformes confondues (vCenter/ESXi et Proxmox VE), ou None."""
@@ -120,6 +130,49 @@ def collect_live():
     return live
 
 
+# Problèmes de matériel (gear.py) : phrases pour les notifications, dans la langue de NOTIFY_LANG. Sans le chiffre mesuré :
+# une alerte par problème, pas une par pour cent perdu.
+WHAT = {"power:battery": ("sur batterie, plus de courant", "on battery, no mains power"), "power:none": ("ne fournit plus de courant", "gives no power"),
+        "power:bypass": ("en bypass, sans protection", "in bypass, no protection"), "power": ("défaut d'alimentation", "power fault"),
+        "battery_state": ("batterie faible", "battery low"), "battery": ("batterie faible", "battery low"), "runtime": ("bientôt vide", "almost empty"),
+        "load": ("trop chargé", "overloaded"), "temperature": ("trop chaud", "too hot"), "replace": ("batterie à remplacer", "battery to replace"),
+        "system": ("en défaut", "faulty"), "fan": ("ventilateur en panne", "fan failure"), "volumes": ("presque plein", "almost full"),
+        "volumes:degraded": ("dégradé, un disque a lâché", "degraded, a disk failed"), "volumes:crashed": ("en panne", "crashed"),
+        "volumes:repairing": ("en réparation", "repairing"), "disks": ("disque en panne", "disk failed"), "supplies": ("presque vide", "almost empty")}
+SUPPLY = ("supplies",)
+
+
+def gear_node(mdl, d):
+    return (mdl and mdl.nodes.get(mdl.gear.get(d["ip"]))) or {}
+
+
+def gear_problems():
+    """[(équipement, problème, gravité, phrase)]. Un toner bas n'est qu'une information."""
+    i = 1 if briefing.lang() == "en" else 0
+    out = []
+    for d in GEAR.state["devices"]:
+        for p in d["problems"]:
+            say = WHAT.get(f"{p['key']}:{p['word']}") or WHAT.get(p["key"]) or ("en défaut", "faulty")
+            out.append((d, p, "info" if p["key"] in SUPPLY else "critical" if p["level"] == "bad" else "warning", f"{p['name']} : {say[i]}" if p["name"] else say[i]))
+    return out
+
+
+def own_alerts():
+    """Installation légère, sans Prometheus : les mêmes alertes que prometheus/rules/materiel.yml."""
+    mdl = _cache.get("model")
+    out = []
+    for d, p, sev, what in gear_problems():
+        n = gear_node(mdl, d)
+        name = n.get("name") or d["ip"]
+        out.append({"id": f"nc:gear:{d['ip']}:{p['key']}:{p['name']}", "source": "NetCockpit", "name": "ConsommableBas" if sev == "info" else "MaterielEnDefaut", "severity": sev,
+                    "summary": f"{name} : {what}", "description": None, "since": None, "keys": [n.get("id") or d["ip"]], "labels": {"name": name}})
+    for j in backups.problems(BACKUPS):
+        out.append({"id": f"nc:backup:{j['id']}"[:200], "source": "NetCockpit", "name": "SauvegardeEnEchec", "severity": "warning", "summary": None,
+                    "say": {"k": "backup." + j["result"], "name": j["name"]}, "description": j["message"] or None, "since": j["last"], "keys": [], "labels": {"name": j["name"]}})
+        out[-1]["summary"] = f"Sauvegarde {j['name']} : {j['result']}"
+    return out
+
+
 def collect_alerts():
     out = []
     am = SRC.alertmanager_alerts(MUTES.silences())
@@ -137,7 +190,7 @@ def collect_alerts():
                     "keys": [lab.get(k) for k in ("node", "instance", "ip", "host", "esxhostname", "vmname", "vm", "entity", "datastore", "name")],
                     "labels": lab})
     if PROBES:
-        out += PROBES.alerts()
+        out += PROBES.alerts() + own_alerts()
     if ZBX and ZBX.state["up"]:
         for p in ZBX.state["problems"]:
             out.append({"id": f"zbx:{p['eventid']}", "source": "Zabbix", "name": p["problem"], "severity": p["severity"],
@@ -167,7 +220,7 @@ def current(force=False):
         if not force and _cache.get("model") and time.time() - _cache["t"] < 15:
             return _cache["model"], _cache["live"]
         live = collect_live()
-        mdl = M.build(CFG, SCAN, virt(), SNMP_STATE, live["agents"], live["lldp"], unifi=UNF and UNF.state)
+        mdl = M.build(CFG, SCAN, virt(), SNMP_STATE, live["agents"], live["lldp"], unifi=UNF and UNF.state, gear=GEAR.state["devices"])
         M.apply_live(mdl, live)
         _cache.update(t=time.time(), model=mdl, live=live)
         return mdl, live
@@ -338,7 +391,8 @@ def setup_status():
         "unifi": {"configured": bool(UNF), "detected": sum(1 for n in devices if "ubiquiti" in str(n.get("vendor") or "").lower()), "up": bool(UNF and UNF.state["up"]), "error": UNF and UNF.state["error"],
                   "switches": len([d for d in (UNF.state["devices"] if UNF else []) if d["kind"] == "switch"]),
                   "aps": len([d for d in (UNF.state["devices"] if UNF else []) if d["kind"] == "ap"])},
-        "http_checks": len(CFG["http_checks"]),
+        "backups": {"sources": [{"name": s.name, "up": s.state["up"], "error": s.state["error"], "jobs": len(s.state["jobs"])} for s in BACKUPS]},
+        "gear": len(GEAR.state["devices"]), "http_checks": len(CFG["http_checks"]),
         "ai": bool(ai.info()),
         "install_dir": C.INSTALL_DIR or None,
     }
@@ -388,7 +442,22 @@ def services():
         rtt = SRC.prom_map(f'probe_icmp_duration_seconds{{job="blackbox_icmp", instance="{ip}", phase="rtt"}}').get(ip)
         ok = SRC.prom_map(f'probe_success{{job="blackbox_icmp", instance="{ip}"}}').get(ip)
         inet.append({"name": t.get("name") or ip, "ip": ip, "up": ok, "latency_ms": round(rtt * 1000, 1) if rtt else None})
-    return {"http": http, "dns": dns, "internet": inet}
+    return {"http": http, "dns": dns, "internet": inet, "backups": backups.view(BACKUPS), "gear": gear_view()}
+
+
+def gear_view(site=None):
+    mdl, _ = current()
+    out = []
+    for d in GEAR.state["devices"]:
+        n = gear_node(mdl, d)
+        out.append(dict(d, node=n.get("id"), name=n.get("name") or d["ip"], site=n.get("site")))
+    return sorted(out, key=lambda d: (gear.KINDS.index(d["kind"]), -gear.LEVELS.index(d["level"]), str(d["name"]).lower()))
+
+
+def advice_view(site=None):
+    mdl, _ = current()
+    ports = {ip: d.get("ports") for ip, d in list(SCAN["devices"].items())}
+    return {"items": advice.build(mdl, CFG, ports, [s.state for s in BACKUPS], auth.active(), site)}
 
 
 def plugged(mdl, n, p):
@@ -445,6 +514,8 @@ def node_detail(nid):
     if n["id"] in mdl.switch_ports:
         sv = M.switches_view(mdl, traffic())
         d["switch"] = next((s for s in sv["switches"] if s["id"] == nid), None)
+    d["gear"] = n.get("gear")
+    d["history"] = HIST.of(nid)
     d["links"] = node_links(n, features())
     return d
 
@@ -586,7 +657,17 @@ def write_json_atomic(path, obj):
 PREFERRED_PORTS = [22, 443, 3389, 445, 53, 80, 8443, 902, 8006]
 
 
+TARGETS_LOCK = threading.Lock()
+
+
 def write_targets():
+    """Le scan et la lecture des hyperviseurs l'appellent chacun de leur côté : un seul à la fois, sinon l'un enlève à l'autre le
+    fichier qu'il est en train d'écrire."""
+    with TARGETS_LOCK:
+        _write_targets()
+
+
+def _write_targets():
     mdl, _ = current(force=True)
     icmp, tcp = [], []
     watch_ports = {str(w.get("ip")): w.get("port") for w in CFG["watch"] if w.get("port")}
@@ -764,7 +845,9 @@ def poll_snmp():
     creds = S.accounts(CFG)
     if not creds:
         return
-    targets = snmp_expected()
+    if time.time() - GEAR.state["updated"] > 90:
+        GEAR.poll()                              # un onduleur, un NAS ou une imprimante déclarés ne sont pas des switchs
+    targets = [ip for ip in snmp_expected() if not GEAR.ours(ip)]
     seen = [ip for ip, d in list(SCAN["devices"].items()) if scanner.classify(d) in NETWORK_ROLES]
     first = CFG["snmp"].get("try_discovered") and SCAN.get("snmp_ok") is None      # mise à jour : une dernière fois comme avant
     if first:
@@ -820,6 +903,39 @@ def vcenter_loop():
         except Exception:
             log.exception("écriture des cibles")
         time.sleep(120)
+
+
+def gear_loop():
+    """Onduleurs, NAS et imprimantes : toutes les 2 minutes, une coupure de courant n'attend pas le prochain scan."""
+    while True:
+        time.sleep(120)
+        try:
+            if S.accounts(CFG):
+                GEAR.poll()
+        except Exception:
+            log.exception("lecture du matériel")
+
+
+def backups_loop():
+    time.sleep(5)
+    while True:
+        waiting = False
+        for s in BACKUPS:
+            if isinstance(s, backups.ProxmoxBackups) and not PVE.state["updated"]:
+                waiting = True                   # la liste des VM arrive avec la première lecture de Proxmox
+                continue
+            s.poll()
+        time.sleep(10 if waiting else 300)
+
+
+def history_loop():
+    while True:
+        time.sleep(60)
+        try:
+            if SCAN.get("last_scan"):
+                HIST.observe(current()[0].nodes)
+        except Exception:
+            log.exception("historique")
 
 
 def zabbix_loop():
@@ -912,6 +1028,24 @@ def metrics_text():
                 out.append(_line("cockpit_vmware_alarm", {"entity": a["entity"], "alarm": a["alarm"], "status": a["status"]}, 1))
     if UNF:
         out.append(_line("cockpit_unifi_up", {"error": UNF.state["error"]}, 1 if UNF.state["up"] else 0))
+    for d, p, sev, what in gear_problems():
+        n = gear_node(mdl, d)
+        out.append(_line("cockpit_gear_problem", {"node": n.get("id"), "name": n.get("name") or d["ip"], "kind": d["kind"], "what": what, "level": sev}, 1))
+    for d in GEAR.state["devices"]:
+        n = gear_node(mdl, d)
+        for v in d["values"]:
+            if v.get("value") is not None:
+                out.append(_line("cockpit_gear_value", {"node": n.get("id"), "name": n.get("name") or d["ip"], "key": v["key"], "unit": v["unit"]}, v["value"]))
+    names = set()
+    for s in BACKUPS:
+        out.append(_line("cockpit_backup_source_up", {"source": s.name, "error": s.state["error"]}, 1 if s.state["up"] else 0))
+        for j in s.state["jobs"]:
+            if (s.name, j["name"], j["target"]) in names:
+                continue
+            names.add((s.name, j["name"], j["target"]))
+            out.append(_line("cockpit_backup_problem", {"source": s.name, "name": j["name"], "target": j["target"], "result": j["result"]}, backups.LEVEL.get(j["result"], 0)))
+            if j["last"]:
+                out.append(_line("cockpit_backup_last_timestamp_seconds", {"source": s.name, "name": j["name"], "target": j["target"]}, round(j["last"])))
     if ZBX:
         out.append(_line("cockpit_zabbix_up", {}, 1 if ZBX.state["up"] else 0))
         for p in ZBX.state["problems"]:
@@ -1087,6 +1221,11 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/vlans":
                 mdl, _ = current()
                 return self._send(200, dict(vlans.view(mdl, site), snmp=bool(S.accounts(CFG))))
+            if p == "/api/history":
+                days = qs.get("days", "30")
+                return self._send(200, HIST.view(site, int(days) if days.isdigit() and 0 < int(days) <= 180 else 30))
+            if p == "/api/advice":
+                return self._send(200, advice_view(site))
             if p == "/api/alerts":
                 mdl, live = current()
                 shown, muted = site_alerts(mdl, live, site, with_muted=True)
@@ -1277,6 +1416,11 @@ def main():
         FORECAST.get()                               # first disk forecast in the background
     if VC or PVE or UNF:
         threading.Thread(target=vcenter_loop, daemon=True, name="vcenter").start()
+    threading.Thread(target=history_loop, daemon=True, name="history").start()
+    if CFG["snmp"]["devices"]:
+        threading.Thread(target=gear_loop, daemon=True, name="gear").start()
+    if BACKUPS:
+        threading.Thread(target=backups_loop, daemon=True, name="backups").start()
     if ZBX:
         threading.Thread(target=zabbix_loop, daemon=True, name="zabbix").start()
     if BRIEF.schedule:

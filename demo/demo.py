@@ -34,7 +34,7 @@ if LIGHT:
 cfg = open(CONFIG_SRC, encoding="utf-8").read()
 if WITH_SNMP:
     cfg = cfg.replace('community: ""          # or', 'community: "demo"      # or').replace(
-        "devices: []            # IPs", "devices: [10.10.0.250, 10.10.0.251, 10.10.0.252, 10.20.0.250]   # IPs")
+        "devices: []            # IPs", "devices: [10.10.0.250, 10.10.0.251, 10.10.0.252, 10.20.0.250, 10.10.0.30, 10.10.0.60, 10.10.0.62]   # IPs")
 cfg = cfg.replace("http_checks:\n", 'http_checks:\n  - { name: Intranet, url: "https://intranet.example.local" }\n  - { name: Public website, url: "https://www.example.com" }\n')
 open(f"{WORK}/cockpit.yml", "w", encoding="utf-8").write(cfg)
 
@@ -56,6 +56,7 @@ for i, n in ((5, "esx01"), (6, "esx02")):
     add(f"10.10.0.{i}", "Dell Inc.", [22, 80, 443, 902], n, None, "b0:26:28")
 add("10.10.0.7", "VMware", [22, 443], "vcenter", None, "00:50:56")
 add("10.10.0.30", "Synology Incorporated", [22, 80, 443, 445, 5000], "nas01", "NAS01", "00:11:32")
+add("10.10.0.62", "American Power Conversion", [80, 443], "ups-rack", None, "00:c0:b7")
 add("10.10.0.31", "Hewlett Packard", [22, 135, 445, 3389], "srv-backup", "BACKUP01", "94:57:a5")
 add("10.10.0.250", "Aruba, a Hewlett Packard Enterprise Company", [22, 23, 80, 443], None, None, "88:3a:30")
 add("10.10.0.251", "Aruba, a Hewlett Packard Enterprise Company", [22, 80, 443], None, None, "88:3a:30")
@@ -160,7 +161,20 @@ def tagged_vlans(ip, port):
         return set(VLANS) - {home_vlan(ip, port)} - ({40} if ip == "10.20.0.250" and port == 48 else set())
     plugged = PLUG[ip].get(port, "")
     return {30} if 150 <= int(plugged.split(".")[-1] or 0) < 160 else {40, 99} if plugged.endswith((".245", ".246")) else set()
+def _col(oid, vals): return {f"{oid}.{i}": str(v) for i, v in enumerate(vals, 1)}
+SYN, APC, PRT = ".1.3.6.1.4.1.6574", ".1.3.6.1.4.1.318.1.1.1", ".1.3.6.1.2.1.43"
+GEAR = {
+    "10.10.0.30": {f"{SYN}.1.1.0": "1", f"{SYN}.1.3.0": "1", f"{SYN}.1.4.1.0": "1", f"{SYN}.1.2.0": "43",
+                   **_col(f"{SYN}.3.1.1.2", ["Volume 1", "Volume 2"]), **_col(f"{SYN}.3.1.1.3", [1, 1]), **_col(f"{SYN}.3.1.1.4", [5.1e12, 1.02e12]), **_col(f"{SYN}.3.1.1.5", [16e12, 8e12]),
+                   **_col(f"{SYN}.2.1.1.2", [f"Disk {k}" for k in range(1, 7)]), **_col(f"{SYN}.2.1.1.5", [1] * 6), **_col(f"{SYN}.2.1.1.6", [36, 37, 37, 38, 36, 35])},
+    "10.10.0.62": {f"{APC}.4.1.1.0": "2", f"{APC}.2.1.1.0": "2", f"{APC}.2.2.4.0": "1", f"{APC}.2.2.1.0": "100", f"{APC}.2.2.3.0": "0:0:42:00.00", f"{APC}.4.2.3.0": "34", f"{APC}.2.2.2.0": "26"},
+    "10.10.0.60": {f"{PRT}.5.1.1.1.1": "3", f"{PRT}.10.2.1.4.1.1": "48213", **_col(f"{PRT}.11.1.1.6.1", ["Black Toner", "Cyan Toner", "Magenta Toner", "Yellow Toner"]),
+                   **_col(f"{PRT}.11.1.1.9.1", [62, 7, 41, 55]), **_col(f"{PRT}.11.1.1.8.1", [100] * 4)},
+}
 def fake_walk(ip, community, oid, timeout=60, tool="snmpwalk", octets=False):
+    if ip in GEAR:
+        g = dict(GEAR[ip], **{snmp.OID["sysObjectID"]: ".1.3.6.1.4.1.8072.3.2.10"})
+        return {"": g[oid]} if oid in g else {k[len(oid) + 1:]: v for k, v in g.items() if k.startswith(oid + ".")}
     if ip not in SW:
         return {}
     sw = SW[ip]; n = sw["n"]
@@ -261,6 +275,7 @@ AM = [
   {"labels": {"alertname": "DisquePleinWindows", "severity": "warning", "instance": "FILESRV01", "volume": "D:"}, "annotations": {"summary": "Disk D: is 93% full on FILESRV01"}, "startsAt": ago(190), "fingerprint": "a3"},
   {"labels": {"alertname": "CertificatExpireBientot", "severity": "warning", "instance": "https://intranet.example.local", "name": "Intranet"}, "annotations": {"summary": "Intranet certificate expires in 9 days"}, "startsAt": ago(1500), "fingerprint": "a4"},
   {"labels": {"alertname": "NouvelEquipementSurLeReseau", "severity": "info", "ip": "10.20.0.153", "vendor": "Yealink"}, "annotations": {"summary": "New device on the network: 10.20.0.153 (Yealink)"}, "startsAt": ago(25), "fingerprint": "a5"},
+  {"labels": {"alertname": "SauvegardeEnEchec", "severity": "warning", "name": "File server", "source": "Veeam", "target": "Repo-NAS"}, "annotations": {"summary": "The backup File server failed", "description": "Veeam · Repo-NAS"}, "startsAt": ago(1170), "fingerprint": "a6"},
   {"labels": {"alertname": "Watchdog", "severity": "none"}, "annotations": {}, "startsAt": ago(600), "fingerprint": "w"},
 ]
 if SWITCH_DOWN:
@@ -268,7 +283,8 @@ if SWITCH_DOWN:
         AM.append({"labels": {"alertname": "EquipementInjoignable", "severity": "warning", "node": f"ip:{_ip}", "name": _n, "role": _r},
                    "annotations": {"summary": f"{_n} ({_r}) does not answer ping"}, "startsAt": ago(6), "fingerprint": f"s{_k}"})
 if os.environ.get("DEMO_LANG") == "fr":   # as NetCockpit's own French rules word them (prometheus/rules)
-    FR_TEXT = {"AgentMuet": {"summary": "PRINTSRV01 n'envoie plus de données", "description": "Serveur éteint, planté, ou agent Alloy arrêté."},
+    FR_TEXT = {"SauvegardeEnEchec": {"summary": "La sauvegarde File server a échoué", "description": "Veeam · Repo-NAS"},
+               "AgentMuet": {"summary": "PRINTSRV01 n'envoie plus de données", "description": "Serveur éteint, planté, ou agent Alloy arrêté."},
                "EquipementInjoignable": {"summary": "PRINTSRV01 (vm) ne répond plus"},
                "DisquePleinWindows": {"summary": "Disque D: plein à 93 % sur FILESRV01"},
                "CertificatExpireBientot": {"summary": "Certificat de Intranet expire dans 9 jours"},
@@ -524,6 +540,53 @@ def uni_mac(ip):
 
 if WITH_SNMP:
     main.UNF = FakeUnifi()
+
+
+# ---------- simulated Veeam: last night's jobs, one of them failed
+class FakeVeeam(main.backups.Veeam):
+    def __init__(s):
+        super().__init__("https://veeam.example.local", "EXAMPLE/netcockpit", "demo")
+    def _get(s, path):
+        night = time.mktime(time.localtime(time.time())[:3] + (0, 0, 0, 0, 0, -1)) - 3600 * 2      # 22:00 the day before
+        iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+        J = [("Servers - daily", "VSphereBackup", "Success", 0, 9, "Repo-NAS", 412e9), ("SQL01 - every 4 h", "VSphereBackup", "Success", 5.2, 1, "Repo-NAS", 38e9),
+             ("File server", "VSphereBackup", "Failed", 1.5, 1, "Repo-NAS", 0), ("Domain controllers", "VSphereBackup", "Success", 0.5, 2, "Repo-NAS", 61e9),
+             ("Copy to Site B", "BackupCopy", "Warning", 4, 12, "Repo-SiteB", 455e9), ("Laptops", "WindowsAgentBackup", "Success", -10, 14, "Repo-NAS", 73e9)]
+        return {"data": [{"id": f"0000-{k}", "name": n, "type": t, "status": "Inactive", "lastResult": r, "lastRun": iso(night + h * 3600), "nextRun": iso(max(time.time() + 3600, night + 86400 + h * 3600)),
+                          "objectsCount": c, "repositoryName": repo, "sessionProgress": {"processedSize": size}} for k, (n, t, r, h, c, repo, size) in enumerate(J)]}
+if not LIGHT:
+    main.BACKUPS = [FakeVeeam()]
+_advice = main.advice.build     # the demo has no password on purpose
+main.advice.build = lambda *a, **k: [i for i in _advice(*a, **k) if i["kind"] != "password"]
+
+
+def seed_history():
+    """Three weeks of a network's life, written once the first two scans are done."""
+    H = main.HIST
+    H.observe(main.current()[0].nodes)
+    now = time.time()
+    day = lambda d, h, m=0: time.mktime(time.localtime(now - d * 86400)[:3] + (h, m, 0, 0, 0, -1))
+    nodes = main.current()[0].nodes
+    by = {n["name"]: n for n in nodes.values()}
+    key = {e["id"]: e["key"] for e in H.known.values()}
+    E = [(20, 9, 12, "new", "pcb-117", {}), (19, 14, 3, "port", "pc-104", {"was": ["SW-A-FLOOR1", "1/1/9"], "now": ["SW-A-FLOOR1", "1/1/5"]}), (17, 2, 41, "down", "SW-A-FLOOR2", {}),
+         (17, 2, 58, "up", "SW-A-FLOOR2", {"lasted": 1020}), (15, 10, 20, "new", "laptop-hr", {}), (13, 8, 47, "ip", "prn-siteb", {"was": "10.20.0.41", "now": "10.20.0.60"}),
+         (11, 22, 5, "off", "LEGACY-2012", {}), (9, 11, 32, "port", "pc-110", {"was": ["SW-A-FLOOR2", "1/1/18"], "now": ["SW-A-FLOOR1", "1/1/11"]}), (8, 16, 0, "new", "ups-rack", {}),
+         (6, 3, 15, "down", "glpi", {}), (6, 3, 21, "up", "glpi", {"lasted": 360}), (4, 9, 30, "new", "laptop-sales", {}), (3, 13, 44, "port", "pcb-104", {"was": ["SW-SITE-B", "1/1/21"], "now": ["SW-SITE-B", "1/1/5"]}),
+         (2, 5, 2, "down", "nas01", {}), (2, 5, 9, "up", "nas01", {"lasted": 420}), (1, 10, 8, "ip", "pc-103", {"was": "10.10.0.187", "now": "10.10.0.103"})]
+    with H.lock:
+        H.since = now - 21 * 86400
+        for d, h, m, kind, name, kw in E:
+            n = by.get(name)
+            if n:
+                H.events.append(dict({"t": int(day(d, h, m)), "kind": kind, "key": key.get(n["id"]), "node": n["id"], "name": n["name"], "ip": n.get("ip"), "role": n["role"], "site": n.get("site")}, **kw))
+        for name, ago_min, kind in (("PRINTSRV01", 38, "down"), ("10.20.0.153", 25, "new")):
+            n = by.get(name) or nodes.get("ip:" + name)
+            if n:
+                H.events.append({"t": int(now - ago_min * 60), "kind": kind, "key": key.get(n["id"]), "node": n["id"], "name": n["name"], "ip": n.get("ip"), "role": n["role"], "site": n.get("site")})
+        for e in H.known.values():
+            e["first"] = H.since
+threading.Timer(14, seed_history).start()
 threading.Timer(8, main.RESCAN.set).start()   # 2e scan : des postes "disparaissent" -> statut absent
 if LIGHT:
     import probes

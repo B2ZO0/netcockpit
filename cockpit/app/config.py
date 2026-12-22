@@ -43,6 +43,15 @@ UNIFI_PASSWORD = ENV("UNIFI_PASSWORD", "")
 UNIFI_SITE = ENV("UNIFI_SITE", "")                      # vide = tous les sites que le compte peut voir
 UNIFI_VERIFY_TLS = ENV("UNIFI_VERIFY_TLS", "").lower() in ("1", "true", "yes", "on")
 
+VEEAM_URL = ENV("VEEAM_URL", "")                        # https://veeam.example.local:9419
+VEEAM_USER = ENV("VEEAM_USER", "")
+VEEAM_PASSWORD = ENV("VEEAM_PASSWORD", "")
+VEEAM_VERIFY_TLS = ENV("VEEAM_VERIFY_TLS", "").lower() in ("1", "true", "yes", "on")
+PBS_URL = ENV("PBS_URL", "")                            # https://pbs.example.local:8007
+PBS_TOKEN_ID = ENV("PBS_TOKEN_ID", "")                  # ex. netcockpit@pbs!cockpit
+PBS_TOKEN_SECRET = ENV("PBS_TOKEN_SECRET", "")
+PBS_VERIFY_TLS = ENV("PBS_VERIFY_TLS", "").lower() in ("1", "true", "yes", "on")
+
 SNMP_COMMUNITY_ENV = ENV("SNMP_COMMUNITY", "")
 
 AI_PROVIDER = (ENV("AI_PROVIDER", "") or "").lower()       # anthropic | openai | ""

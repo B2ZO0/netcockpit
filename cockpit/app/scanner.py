@@ -283,7 +283,7 @@ ROLE_LABELS = {
     "internet": "Internet", "isp": "Opérateur", "gateway": "Passerelle", "firewall": "Firewall",
     "router": "Routeur", "switch": "Switch", "network": "Équipement réseau", "wifi": "Borne Wi-Fi",
     "esxi": "ESXi", "hypervisor": "Hyperviseur", "vm": "VM", "server": "Serveur", "dc": "Contrôleur de domaine",
-    "windows": "Poste Windows", "linux": "Linux", "nas": "NAS", "printer": "Imprimante", "camera": "Caméra",
+    "windows": "Poste Windows", "linux": "Linux", "nas": "NAS", "ups": "Onduleur", "printer": "Imprimante", "camera": "Caméra",
     "phone": "Téléphone IP", "mobile": "Mobile", "device": "Équipement", "site": "Site", "subnet": "Réseau",
     "group": "Groupe", "other": "Autre",
 }
