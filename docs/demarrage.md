@@ -306,7 +306,7 @@ iwr http://<IP de la VM>:8088/agents/windows/install.ps1 -OutFile $env:TEMP\inst
 curl -fsSL http://<IP de la VM>:8088/agents/linux/install.sh | sudo bash -s <IP de la VM> --token '<AGENT_TOKEN>'
 ```
 
-Remplace `<AGENT_TOKEN>` par le **jeton des agents** : il est affiché à la fin de `./setup.sh`, ou sur la VM de supervision avec `grep AGENT_TOKEN= .env`. La supervision refuse les métriques et les journaux envoyés sans lui : une autre machine du réseau ne peut pas envoyer de fausses données. L'écran « Mise en route » du cockpit donne ces commandes avec ton adresse, et avec un contrôle de l'empreinte du script : prends plutôt celles-là.
+Remplace `<AGENT_TOKEN>` par le **jeton des agents** : il est affiché à la fin de `./setup.sh`, ou sur la VM de supervision avec `grep AGENT_TOKEN= .env`. La supervision refuse les métriques et les journaux envoyés sans lui : une autre machine du réseau ne peut pas envoyer de fausses données. L'écran « Mise en route » du cockpit donne ces commandes avec ton adresse, et avec un contrôle de l'empreinte du script : prends plutôt celles-là. Sous Windows, le jeton est gardé dans `C:\ProgramData\NetCockpit`, un dossier que l'installation donne au groupe Administrateurs et ferme à tous sauf SYSTEM et les administrateurs, même s'il existait déjà.
 
 Le serveur apparaît dans « Serveurs avec agent » en une minute. Si l'installation se termine par « La supervision refuse cet agent », le jeton manque ou il est faux. Détails : [agents.md](agents.md).
 
@@ -453,6 +453,7 @@ Sans git (installation par archive) : décompresse la nouvelle version DANS ce m
 | VMware « non configuré » alors qu'il l'était | `grep ^VCENTER .env` : si c'est vide, remets l'ancien `.env` depuis `backups/<date>/`, ou refais `./setup.sh --configure`. |
 | Des machines affichées par leur IP | Pas de zone DNS inverse : renseigne les DNS internes dans l'assistant. Les PC Windows sont nommés via NetBIOS de toute façon. |
 | Un serveur Windows « en panne » alors qu'il tourne | Il bloque le ping : l'installeur de l'agent ouvre la règle « Echo Request ». |
+| L'installation Windows dit « Impossible de protéger le dossier C:\ProgramData\NetCockpit » et n'a pas écrit le jeton | Le dossier a été créé par un autre compte ou un autre programme et n'a pas pu être repris pour les administrateurs. Regarde ce qu'il contient ; s'il ne vient pas de NetCockpit, supprime-le, puis relance la commande d'installation. |
 | L'agent d'un serveur n'envoie rien ; l'installation a dit « La supervision refuse cet agent » | Jeton des agents absent ou faux. Relance la commande d'installation avec `--token` (Linux) ou `-Token` (Windows) et la valeur de `grep AGENT_TOKEN= .env` sur la VM de supervision. |
 | « Image toute prête indisponible : construction sur cette machine » | La machine n'accède pas à `ghcr.io` (proxy, filtrage), la version vient d'être publiée il y a quelques minutes, ou le processeur n'est ni amd64 ni arm64. Rien à faire : l'image est construite sur place, c'est juste plus long. Pour toujours la construire sur place : `COCKPIT_IMAGE=build` dans `.env`. |
 | `setup.sh` s'arrête avec « NetCockpit tourne déjà depuis le dossier … » | Tu l'as lancé depuis un autre dossier : va dans celui indiqué et relance-le là. |

@@ -57,6 +57,7 @@
 - Switches: a switch that announces its neighbours over CDP (Cisco) keeps its own name; it used to take the name of its last neighbour on the Switches screen and the map.
 - Overview and TV mode: the absent and off counts agree with their number in French ("1 absent, 1 éteint" instead of "1 absents, 1 éteints").
 - Interface: a status or an alert severity the interface does not know (for example from a custom alert rule) is shown as plain text, like every other value.
+- Security: the Windows agent installer takes the folder that keeps the agent token (`C:\ProgramData\NetCockpit`) for the Administrators group and removes every right but SYSTEM's and the administrators', even when the folder existed before the install: any user can create a folder in `C:\ProgramData`, and its owner could have opened it again to read the token. A link left in place of the folder or of the token file is removed, never followed. If the folder cannot be made safe, the token is not written and the installer says what to do. Run the install command again on servers installed earlier to apply it.
 
 ## 1.2.2
 

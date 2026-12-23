@@ -71,13 +71,60 @@ $p = Start-Process -FilePath $exe.FullName -ArgumentList "/S", "/DISABLEREPORTIN
 if ($p.ExitCode -ne 0) { Write-Error "Installation d'Alloy échouée (code $($p.ExitCode))"; exit 1 }
 }
 
-# 2. Jeton d'agent : dans un fichier lisible par SYSTEM (le service Alloy) et les administrateurs seulement
+# 2. Jeton d'agent : dans un fichier lisible par SYSTEM (le service Alloy) et les administrateurs seulement.
+#    Tout utilisateur peut créer un dossier dans C:\ProgramData : si C:\ProgramData\NetCockpit existait déjà, créé par
+#    quelqu'un d'autre, son propriétaire pourrait rouvrir les droits et lire le jeton. Le script prend donc lui-même la
+#    propriété du dossier (groupe Administrateurs), ne garde que SYSTEM et les administrateurs, et vérifie le résultat
+#    avant d'écrire le jeton. Un lien (jonction, lien symbolique) posé à la place du dossier ou du fichier est retiré, sans
+#    toucher à ce vers quoi il pointe.
+$keepSids = @("S-1-5-18", "S-1-5-32-544")   # SYSTEM, Administrateurs (SID : indépendant de la langue du système)
+
+function Remove-Link([string]$Path) {
+  $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+  if (-not $item) { return }
+  # non récursif : une jonction ou un lien est supprimé seul ; un vrai dossier non vide fait échouer (et arrête) le script
+  if ($item.PSIsContainer) { [IO.Directory]::Delete($Path, $false) } else { [IO.File]::Delete($Path) }
+}
+
+function Test-TokenFolder([string]$Dir) {
+  $item = Get-Item -LiteralPath $Dir -Force -ErrorAction SilentlyContinue
+  if (-not $item -or -not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+  $acl = Get-Acl -LiteralPath $Dir
+  if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne "S-1-5-32-544") { return $false }
+  if (-not $acl.AreAccessRulesProtected) { return $false }
+  $sids = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object { $_.IdentityReference.Value })
+  return ($sids.Count -gt 0) -and -not ($sids | Where-Object { $keepSids -notcontains $_ })
+}
+
+function Protect-TokenFolder([string]$Dir) {
+  $item = Get-Item -LiteralPath $Dir -Force -ErrorAction SilentlyContinue
+  if ($item -and (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))) { Remove-Link $Dir }
+  New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+  # 1) propriétaire : le groupe Administrateurs (takeown /A l'impose, même si le dossier appartenait à un autre compte)
+  & takeown.exe /F $Dir /A | Out-Null
+  if ($LASTEXITCODE -ne 0) { return $false }
+  # 2) rien d'hérité de C:\ProgramData, SYSTEM et Administrateurs en contrôle total
+  & icacls.exe $Dir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
+  if ($LASTEXITCODE -ne 0) { return $false }
+  # 3) toute autre autorisation ajoutée avant (par l'ancien propriétaire) est retirée
+  $others = @((Get-Acl -LiteralPath $Dir).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) |
+    ForEach-Object { $_.IdentityReference.Value } | Where-Object { $keepSids -notcontains $_ } | Sort-Object -Unique)
+  foreach ($sid in $others) {
+    & icacls.exe $Dir /remove "*$sid" | Out-Null
+    if ($LASTEXITCODE -ne 0) { return $false }
+  }
+  return (Test-TokenFolder $Dir)
+}
+
 $tokenDir = Join-Path $env:ProgramData "NetCockpit"
 $tokenFile = Join-Path $tokenDir "agent-token"
 $auth = ""
 if ($Token) {
-  New-Item -ItemType Directory -Force -Path $tokenDir | Out-Null
-  & icacls.exe $tokenDir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
+  if (-not (Protect-TokenFolder $tokenDir)) {
+    Write-Error "Impossible de protéger le dossier $tokenDir (propriétaire Administrateurs, accès SYSTEM et administrateurs seulement) : le jeton n'a pas été écrit. Supprime ce dossier s'il ne vient pas de NetCockpit, puis relance le script."
+    exit 1
+  }
+  Remove-Link $tokenFile   # un fichier déjà là (ou un lien vers un autre fichier) est remplacé, jamais suivi
   [IO.File]::WriteAllText($tokenFile, $Token, (New-Object Text.UTF8Encoding $false))
   # le service Alloy tourne en principe sous SYSTEM ; s'il a son propre compte, ce compte peut lire le jeton
   $runAs = (Get-CimInstance Win32_Service -Filter "Name='Alloy'" -ErrorAction SilentlyContinue).StartName

@@ -4,6 +4,7 @@ The gateway itself (nginx) is checked on a running stack by tests/stack_check.py
 generates its rule, how setup.sh introduces the token without cutting off agents already installed, and the agents."""
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -213,6 +214,36 @@ class WindowsAgent(unittest.TestCase):
         config = re.search(r"\$cfg = @'\n(.*?)\n'@", self.PS1, re.S).group(1)
         self.assertEqual(config.count("__AUTH__"), 2)
         self.assertNotIn("Token", config)
+
+    def test_token_folder_is_made_safe_before_the_token_is_written(self):
+        # anyone can create C:\ProgramData\NetCockpit before the install: its owner could open the rights again
+        protect = self.PS1[self.PS1.index("function Protect-TokenFolder"):self.PS1.index("\n}\n", self.PS1.index("function Protect-TokenFolder"))]
+        self.assertLess(protect.index("takeown.exe /F $Dir /A"), protect.index("/inheritance:r"))
+        self.assertLess(protect.index("/inheritance:r"), protect.index("/remove"))
+        self.assertIn("return (Test-TokenFolder $Dir)", protect)
+        self.assertIn('$keepSids = @("S-1-5-18", "S-1-5-32-544")', self.PS1)
+        block = self.PS1[self.PS1.index("if ($Token) {\n  if (-not (Protect-TokenFolder"):]
+        self.assertLess(block.index("exit 1"), block.index("WriteAllText($tokenFile"))
+        self.assertLess(block.index("Remove-Link $tokenFile"), block.index("WriteAllText($tokenFile"))
+        self.assertIn("[IO.Directory]::Delete($Path, $false)", self.PS1)    # a link goes, never what it points to
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell (pwsh) is not installed")
+    def test_installer_parses(self):
+        ps1 = ROOT / "agents" / "windows" / "install.ps1"
+        cmd = ("$e = $null; [void][Management.Automation.Language.Parser]::ParseFile($env:NC_PS1, [ref]$null, [ref]$e); "
+               "$e | ForEach-Object { $_.ToString() }; exit $e.Count")
+        run = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", cmd], capture_output=True, text=True, timeout=120,
+                             env={**os.environ, "NC_PS1": str(ps1)})
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell (pwsh) is not installed")
+    def test_token_folder_taken_back_from_another_owner(self):
+        # the functions of install.ps1, run on real folders and links with simulated takeown, icacls and Get-Acl
+        run = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(ROOT / "tests" / "windows_token_folder.ps1"),
+                              "-Installer", str(ROOT / "agents" / "windows" / "install.ps1")],
+                             capture_output=True, text=True, timeout=300)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual(run.stdout.split(), ["ok", "fresh", "ok", "squatted", "ok", "link", "ok", "token-link", "ok", "refused"])
 
 
 class SetupScreen(unittest.TestCase):
