@@ -32,34 +32,16 @@ const Liquid = (() => {
   // ------------------------------------------------------------ une goutte part du doigt ou de la souris à chaque clic sur un bouton
   function ripple(e) {
     if (!on()) return;
-    const b = e.target.closest("#nav a, .rail-btn, button, .seg a, .gauge.click, .cat");
-    if (!b || b.closest("#lq-open")) return;
+    const b = e.target.closest("button, .seg a, .gauge.click, .cat");
+    if (!b || b.closest("#lq-open, #rail")) return;           // pas dans le menu : l'onde déborderait sur les icônes voisines
     const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;
     const s = document.createElement("span");
     s.className = "lq-ripple";
     s.style.cssText = `left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px;width:${d}px;height:${d}px`;
     if (getComputedStyle(b).position === "static") b.style.position = "relative";
-    b.appendChild(s);
-    setTimeout(() => s.remove(), 650);
-  }
-
-  // ------------------------------------------------------------ la pastille de verre glisse jusqu'à l'onglet choisi, sans le dépasser
-  let pill, lastRect;
-  function movePill() {
-    const nav = document.getElementById("nav");
-    const a = nav && nav.querySelector("a.active");
-    if (!nav) return;
-    if (!pill) { pill = document.createElement("span"); pill.className = "lq-pill"; pill.setAttribute("aria-hidden", "true"); nav.prepend(pill); }
-    if (!a) { pill.style.opacity = "0"; return; }
-    const n = nav.getBoundingClientRect(), r = a.getBoundingClientRect();
-    const x = r.left - n.left + nav.scrollLeft, y = r.top - n.top + nav.scrollTop;
-    const anim = on() && lastRect && pill.style.opacity === "1";
-    pill.style.transition = anim ? "" : "none";
-    pill.style.width = `${r.width}px`; pill.style.height = `${r.height}px`;
-    pill.style.transform = `translate(${x}px, ${y}px)`;
-    pill.style.opacity = "1";
-    lastRect = { x, y };
-    if (!anim) requestAnimationFrame(() => { pill.style.transition = ""; });
+    const box = document.createElement("span"); box.className = "lq-ripple-box"; box.appendChild(s);      // l'onde s'arrête au bord du bouton
+    b.appendChild(box);
+    setTimeout(() => box.remove(), 650);
   }
 
   // ------------------------------------------------------------ une nouvelle alerte tombe comme une goutte (pas au premier affichage)
@@ -77,9 +59,7 @@ const Liquid = (() => {
   function init() {
     opening();
     document.addEventListener("pointerdown", ripple, { passive: true });
-    window.addEventListener("resize", () => { lastRect = null; movePill(); });
-    if (typeof App !== "undefined") App.onRestyle(() => { lastRect = null; movePill(); });
   }
 
-  return { init, opening, ripple, movePill, drops, on };
+  return { init, opening, ripple, drops, on };
 })();

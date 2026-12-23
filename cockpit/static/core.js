@@ -221,7 +221,6 @@ const App = (() => {
     if (opening) opening.abort();                    // un autre écran a été choisi avant l'arrivée de celui-là
     const mine = opening = new AbortController();
     $$("#nav a").forEach((a) => { a.classList.toggle("active", a.dataset.view === v); a.toggleAttribute("aria-current", a.dataset.view === v); });
-    if (typeof Liquid !== "undefined") Liquid.movePill();
     const early = (views[v].needs ? views[v].needs() : []).map((p) => [address(p), request(p, { signal: mine.signal })]);
     const all = Promise.allSettled(early.map(([, p]) => p));      // un échec est montré par l'écran lui-même
     if (state.current) await Promise.race([all, new Promise((ok) => setTimeout(ok, PATIENCE))]);

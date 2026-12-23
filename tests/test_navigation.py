@@ -87,6 +87,11 @@ class NoFlash(unittest.TestCase):
                 at = m.end() if m[2] == "{" else src.index("const setupView = {")
                 self.assertIn("needs: () =>", src[at:at + 120], f"{m[1]}: without needs, the screen is emptied while its data loads")
 
+    def test_the_highlight_of_the_menu_is_the_icon_itself(self):
+        """A bubble placed by calculation jumped past its icon, and stayed one icon off when an entry of the menu appeared."""
+        self.assertNotIn("getElementById(\"nav\")", (STATIC / "liquid.js").read_text())
+        self.assertRegex((STATIC / "style.css").read_text(), r'\[data-style="new"\] #nav a\.active[^{}]*\{[^{}]*transition: none[^{}]*background: linear-gradient')
+
     def test_no_fade_or_blur_when_a_screen_opens(self):
         css = (STATIC / "style.css").read_text()
         for rule in re.findall(r"#view[^{},]*>[^{}]*\{[^{}]*animation:[^{}]*\}", css):

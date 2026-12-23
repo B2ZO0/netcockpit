@@ -614,7 +614,7 @@ body.conn-lost .tv-lost { display: block; }
 [data-style="new"] .mark { border-radius: 12px; color: #9d85ff; background: linear-gradient(160deg, #2c2f46, #0c0e18 72%);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), 0 8px 22px var(--glow), inset 0 1px 0 rgba(255, 255, 255, .24); }
 [data-style="new"] .mark svg { width: 27px; height: 27px; color: var(--violet); filter: drop-shadow(0 0 6px var(--glow)); }
-[data-style="new"] #nav a, [data-style="new"] .rail-btn { border-radius: 12px; transition: background .2s, color .2s, transform .2s; }
+[data-style="new"] #nav a, [data-style="new"] .rail-btn { border-radius: 12px; transition: none; }
 [data-style="new"] #nav a:hover, [data-style="new"] .rail-btn:hover { transform: translateY(-1px); }
 [data-style="new"] #nav a.active { background: color-mix(in srgb, var(--violet) 18%, transparent); color: var(--text); }
 [data-style="new"] #nav a.active i { color: var(--violet); }
@@ -856,18 +856,13 @@ button.ack-chip:hover { background: color-mix(in srgb, var(--violet) 26%, transp
 #lq-open .lq-mark .lq-chev { animation-delay: .8s; }
 @keyframes lq-draw { to { stroke-dashoffset: 0; } }
 
+.lq-ripple-box { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .lq-ripple { position: absolute; border-radius: 50%; pointer-events: none; z-index: 0; background: radial-gradient(circle, color-mix(in srgb, var(--violet) 38%, transparent), transparent 62%);
   transform: scale(0); opacity: .9; animation: lq-ripple .6s cubic-bezier(.2, .7, .2, 1) forwards; }
 @keyframes lq-ripple { to { transform: scale(1); opacity: 0; } }
 
 #nav { position: relative; }
-.lq-pill { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0; border-radius: 12px;
-  background: color-mix(in srgb, var(--violet) 20%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 6px 18px -8px var(--violet);
-  transition: transform .18s cubic-bezier(.2, .8, .2, 1), width .18s, height .18s, opacity .18s; }
-#nav a { z-index: 1; }
-[data-style="new"][data-fx="on"] #nav a.active { background: transparent; }
 [data-style="new"][data-fx="on"] #nav a.active::before { opacity: 0; }
-[data-fx="off"] .lq-pill, [data-style="classic"] .lq-pill { display: none; }
 
 @keyframes lq-in { from { opacity: 0; transform: translateY(10px) scale(.994); filter: blur(10px) saturate(1.5); } to { opacity: 1; transform: none; filter: none; } }
 
@@ -1295,7 +1290,9 @@ button.danger { color: var(--down); border-color: color-mix(in srgb, var(--down)
 [data-style="new"][data-theme="day"] :is(.floating, .pop, #search-results, .mute-menu, .menu, .modal-box) { border-color: rgba(20, 20, 40, .1); }
 [data-style="new"] #top :is(.seg, #search) { background: color-mix(in srgb, var(--sunken) 55%, transparent); border-color: var(--glass-line); }
 [data-style="new"][data-theme="day"] #top :is(.seg, #search) { border-color: rgba(20, 20, 40, .1); }
-[data-style="new"] .lq-pill { background: linear-gradient(160deg, color-mix(in srgb, #fff 18%, transparent), transparent 60%), color-mix(in srgb, var(--violet) 26%, transparent); }
+/* la pastille de verre du menu : le fond de l'icône choisie elle-même, elle ne peut donc jamais être ailleurs */
+[data-style="new"] #nav a.active, [data-style="new"] #nav a.active:hover { transform: none; transition: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 6px 18px -8px var(--violet);
+  background: linear-gradient(160deg, color-mix(in srgb, #fff 18%, transparent), transparent 60%), color-mix(in srgb, var(--violet) 26%, transparent); }
 [data-style="new"] .menu { background: var(--surface); border-color: var(--glass-line); }      /* posé sur une barre déjà en verre : le flou n'y marche pas, donc plein */
 /* sans effets, sans flou possible, ou quand l'ordinateur demande moins de transparence : du plein */
 [data-fx="off"][data-style="new"] { --glass-a: 100%; --halo: 12%; }
