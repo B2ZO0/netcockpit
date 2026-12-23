@@ -220,7 +220,7 @@ iwr http://<host IP>:8088/agents/windows/install.ps1 -OutFile $env:TEMP\install.
 curl -fsSL http://<host IP>:8088/agents/linux/install.sh | sudo bash -s <host IP> --token '<AGENT_TOKEN>'
 ```
 
-Replace `<AGENT_TOKEN>` with the **agent token**: it is shown at the end of `./setup.sh`, or on the monitoring host with `grep AGENT_TOKEN= .env`. The monitoring host refuses metrics and logs sent without it, so another machine on the network cannot send fake data. The "Setup" screen of the cockpit shows these commands with your address.
+Replace `<AGENT_TOKEN>` with the **agent token**: it is shown at the end of `./setup.sh`, or on the monitoring host with `grep AGENT_TOKEN= .env`. The monitoring host refuses metrics and logs sent without it, so another machine on the network cannot send fake data. The "Setup" screen of the cockpit shows these commands with your address. On Windows, the token is kept in `C:\ProgramData\NetCockpit`, a folder the installer gives to the Administrators group and closes to everyone but SYSTEM and administrators, even if it already existed.
 
 The server shows up in "Servers with agent" within a minute. If the installer ends with "the monitoring host refuses this agent", the token is missing or wrong. Details: [agents.md](agents.md).
 
@@ -304,6 +304,7 @@ Without git (installed from an archive): extract the new version INTO that same 
 | VMware "not configured" although it was | `grep ^VCENTER .env`: if empty, restore the previous `.env` from `backups/<date>/`, or run `./setup.sh --configure` again. |
 | Machines shown by IP | No reverse DNS zone: enter your internal DNS servers in the assistant. Windows PCs are named through NetBIOS anyway. |
 | A Windows server shown down although it runs | It blocks ping: the agent installer opens the "Echo Request" rule. |
+| The Windows installer says it cannot protect `C:\ProgramData\NetCockpit` and did not write the token | The folder was created by another account or program and could not be taken back for the administrators. Look at what it holds; if it does not come from NetCockpit, delete it, then run the install command again. |
 | A server's agent sends nothing; the installer said "the monitoring host refuses this agent" | Missing or wrong agent token. Run the install command again with `--token` (Linux) or `-Token` (Windows) and the value of `grep AGENT_TOKEN= .env` on the monitoring host. |
 | "Ready-made image unavailable: building it on this machine" | The host cannot reach `ghcr.io` (proxy, filtering), the version was published a few minutes ago, or the CPU is not amd64/arm64. Nothing to do: it is built locally, it just takes longer. To always build locally: `COCKPIT_IMAGE=build` in `.env`. |
 | `setup.sh` stops with "NetCockpit is already running from …" | You ran it from another folder: go to the one shown and run it there. |
