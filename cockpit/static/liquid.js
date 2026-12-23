@@ -43,7 +43,7 @@ const Liquid = (() => {
     setTimeout(() => s.remove(), 650);
   }
 
-  // ------------------------------------------------------------ la pastille de verre glisse jusqu'à l'onglet choisi, en s'étirant
+  // ------------------------------------------------------------ la pastille de verre glisse jusqu'à l'onglet choisi, sans le dépasser
   let pill, lastRect;
   function movePill() {
     const nav = document.getElementById("nav");
@@ -56,21 +56,10 @@ const Liquid = (() => {
     const anim = on() && lastRect && pill.style.opacity === "1";
     pill.style.transition = anim ? "" : "none";
     pill.style.width = `${r.width}px`; pill.style.height = `${r.height}px`;
-    if (anim) {                                      // s'étire dans le sens du mouvement, puis reprend sa forme
-      const dy = Math.abs(y - lastRect.y), dx = Math.abs(x - lastRect.x);
-      pill.animate([{ scale: "1 1" }, { scale: dx > dy ? "1.35 .82" : ".82 1.35", offset: 0.35 }, { scale: "1 1" }], { duration: 520, easing: "cubic-bezier(.3,.7,.2,1)" });
-    }
     pill.style.transform = `translate(${x}px, ${y}px)`;
     pill.style.opacity = "1";
     lastRect = { x, y };
     if (!anim) requestAnimationFrame(() => { pill.style.transition = ""; });
-  }
-
-  // ------------------------------------------------------------ changement d'écran : le contenu arrive comme à travers du verre dépoli
-  function page(view) {
-    if (!on() || view.classList.contains("enter")) return;
-    view.classList.remove("lq-page"); void view.offsetWidth; view.classList.add("lq-page");
-    clearTimeout(page.tm); page.tm = setTimeout(() => view.classList.remove("lq-page"), 700);
   }
 
   // ------------------------------------------------------------ une nouvelle alerte tombe comme une goutte (pas au premier affichage)
@@ -92,5 +81,5 @@ const Liquid = (() => {
     if (typeof App !== "undefined") App.onRestyle(() => { lastRect = null; movePill(); });
   }
 
-  return { init, opening, ripple, movePill, page, drops, on };
+  return { init, opening, ripple, movePill, drops, on };
 })();

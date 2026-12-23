@@ -140,7 +140,9 @@
   }
 
   const cardIn = (k, cls) => `data-card="${k}" class="${cls}${typeof Look !== "undefined" && Look.hidden(k) ? " off" : ""}"`;
+  const hashView = () => new URLSearchParams(location.hash.split("?")[1] || "").get("view");            // onglet dans l'adresse : #/switches?view=vlans
   App.register("overview", {
+    needs: () => ["api/overview", "api/setup"],
     async render(el, first) {
       const [d, su] = await Promise.all([api("api/overview"), api("api/setup").catch(() => null)]);
       const left = su ? App.setupBadge(su) : 0;
@@ -408,6 +410,7 @@
   }
 
   App.register("tv", {
+    needs: () => ["api/overview", "api/switches", "api/building"],
     full: true,
     async render(el) {
       document.body.classList.add("tv-mode");
@@ -446,6 +449,7 @@
 
   // ================================================================ VMWARE
   App.register("vmware", {
+    needs: () => ["api/vmware"],
     async render(el) {
       const d = await api("api/vmware");
       if (d.configured && !d.hosts.length && App.state.site) { el.innerHTML = `<div class="panel">${empty("layers", t("vm.noneHere", { s: esc(I18n.name(App.state.site)) }), t("flt.hint", { all: esc(App.allSites()) }))}</div>`; return; }
@@ -541,8 +545,9 @@
   }
 
   App.register("switches", {
+    needs: () => [hashView() === "vlans" ? "api/vlans" : "api/switches"],
     async render(el) {
-      if (new URLSearchParams(location.hash.split("?")[1] || "").get("view") === "vlans") return vlanView(el);
+      if (hashView() === "vlans") return vlanView(el);
       const d = await api("api/switches");
       $("#page-sub").textContent = t("sw.sub", { n: d.switches.length }) + (d.snmp.configured ? t("sw.snmp") : "") + (d.unifi && d.unifi.up ? t("sw.unifi") : "");
       const sw = d.switches.map((s) => {
@@ -579,6 +584,7 @@
   const inv = { q: "", cat: "", status: "", sort: "ip", asc: true, lang: null };
   const ipKey = (ip) => (ip && /^\d+\.\d+\.\d+\.\d+$/.test(ip) ? ip.split(".").map((x) => x.padStart(3, "0")).join(".") : "zzz");
   App.register("inventory", {
+    needs: () => ["api/inventory"],
     async render(el, first) {
       const d = await api("api/inventory");
       App.setFeatures(d.features);
@@ -655,6 +661,7 @@
   const hs = { kind: "", days: 30 };
   const HGROUP = { new: ["new", "back", "many"], out: ["down", "up"], move: ["port", "ip"], vm: ["off", "on"], gone: ["gone"] };
   App.register("history", {
+    needs: () => [`api/history?days=${hs.days}`],
     async render(el) {
       const d = await api(`api/history?days=${hs.days}`);
       const keep = HGROUP[hs.kind], list = d.events.filter((e) => !keep || keep.includes(e.kind));
@@ -679,8 +686,9 @@
   });
 
   App.register("alerts", {
+    needs: () => [hashView() === "advice" ? "api/advice" : "api/alerts"],
     async render(el) {
-      if (new URLSearchParams(location.hash.split("?")[1] || "").get("view") === "advice") return adviceView(el);
+      if (hashView() === "advice") return adviceView(el);
       const d = await api("api/alerts");
       App.setFeatures(d.features);
       const all = d.alerts;
@@ -744,6 +752,7 @@
   }
 
   App.register("services", {
+    needs: () => ["api/services"],
     async render(el) {
       const d = await api("api/services");
       const st = (u) => statusBadge(u === 1 ? "up" : u === 0 ? "down" : "unknown");
@@ -866,6 +875,7 @@
   App.setupRemaining = setupRemaining; App.setupBadge = setupBadge;
 
   const setupView = {
+    needs: () => ["api/setup"],
     async render(el) {
       const d = await api("api/setup");
       setupBadge(d);

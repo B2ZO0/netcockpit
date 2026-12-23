@@ -18,7 +18,7 @@ const Building = (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const up = (v, s = UNIT) => Math.ceil(v / s - 1e-6) * s;
 
-  let root = null, D = null, P = null, WH = null, G = null, sig = "", site = "";
+  let root = null, D = null, P = null, WH = null, G = null, sig = "", site = "", risen = false;
   let phi = store.get("bld.angle", null), anim = 0, VB = null, FIT = null, sel = null, cardFor = null, focus = null, zt = 0, zoomed = false;
 
   // ------------------------------------------------------------ textes
@@ -754,7 +754,7 @@ const Building = (() => {
     }
     FIT = frame(phi);
     if (first || !VB || !zoomed) { zoomed = false; setVB(FIT); } else setVB(VB);
-    if (first && fxOn()) { el.classList.add("rise"); setTimeout(() => el.classList.remove("rise"), 1700); }
+    if (first && !risen && fxOn()) { risen = true; el.classList.add("rise"); setTimeout(() => el.classList.remove("rise"), 1700); }
     pickCard();
     paint(false);
     stats();
@@ -993,11 +993,11 @@ const Building = (() => {
   const ro = new ResizeObserver(() => { if (root && G && VB) { setVB(VB); placeCard(); } });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && root && focus && !(typeof Plan !== "undefined" && Plan.isOpen())) { closeSide(); select(null); } });
 
+  const path = () => { const want = App.state.site || site; return `api/building${want ? `?site=${encodeURIComponent(want)}` : ""}`; };
   async function render(container, first) {
     if (first || !root || !document.getElementById("bld")) { build(container); sig = ""; sel = null; focus = null; VB = null; if (typeof Plan !== "undefined") Plan.close(true); }
     if (typeof Plan !== "undefined" && Plan.editing()) return;          // en cours de modification : le brouillon reste à l'écran
-    const want = App.state.site || site;
-    const d = await App.api(`api/building${want ? `?site=${encodeURIComponent(want)}` : ""}`);
+    const d = await App.api(path());
     if (typeof Plan !== "undefined" && Plan.editing()) return;
     site = d.site || "";
     $("#page-sub").textContent = d.site ? `${App.words().one}${I18n.lang === "fr" ? " : " : ": "}${I18n.name(d.site)} · ${t("bd.beta")}` : t("bd.beta");
@@ -1047,5 +1047,5 @@ const Building = (() => {
   const lib = { kindOf, isInfra, GEAR, SLOT, UNIT, PAD, ROOM_KINDS, rule, ip4, locate, counts, layout, fit, suggestions, makeRooms, pack, planOf, roomName, levelName, useText, countText, LABEL, stClass, natural,
     get data() { return D; }, get plan() { return P; }, get where() { return WH; }, get angle() { return ((Math.round(phi || 0) % 360) + 360) % 360; },
     saved, select, root: () => root };
-  return { render, leave, levelName, roomName, wall, lib };
+  return { render, leave, path, levelName, roomName, wall, lib };
 })();

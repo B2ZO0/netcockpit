@@ -164,10 +164,12 @@ const App = (() => {
   }
 
   // ------------------------------------------------------------ API
-  async function request(path, opts) {
+  function address(path) {
     const sep = path.includes("?") ? "&" : "?";
-    const site = state.site && !/[?&]site=/.test(path) && !path.startsWith("api/node") && !path.startsWith("api/ai") ? `${sep}site=${encodeURIComponent(state.site)}` : "";
-    const r = await fetch(path + site, Object.assign({ cache: "no-store" }, opts || {}));
+    return path + (state.site && !/[?&]site=/.test(path) && !path.startsWith("api/node") && !path.startsWith("api/ai") ? `${sep}site=${encodeURIComponent(state.site)}` : "");
+  }
+  async function request(path, opts) {
+    const r = await fetch(address(path), Object.assign({ cache: "no-store" }, opts || {}));
     if (r.status === 401) { location.href = "login" + location.hash; throw new Error("401"); }
     if (!r.ok) {
       let why = "";
@@ -181,8 +183,9 @@ const App = (() => {
   // bon titre (clics rapides dans le menu). La fiche, la recherche et les actions passent par request : elles ne dépendent
   // pas de l'écran ouvert.
   async function api(path, opts) {
-    const gen = state.gen;
-    const d = await request(path, opts);
+    const gen = state.gen, url = address(path), early = opts ? null : ready.get(url);
+    if (early) ready.delete(url);                    // demandé par route() avant d'ouvrir l'écran
+    const d = await (early || request(path, opts));
     if (gen !== state.gen) { const e = new Error("screen changed while loading"); e.stale = true; throw e; }
     return d;
   }
@@ -206,23 +209,39 @@ const App = (() => {
 
   function register(name, impl) { views[name] = impl; }
 
+  // L'ancien écran reste affiché, entier, jusqu'à ce que les données du nouveau soient là : tout change alors dans la même
+  // image. Vider l'écran d'abord donnait un éclair noir à chaque clic du menu. Au-delà de PATIENCE, « Chargement » s'affiche.
+  const PATIENCE = 400;
+  const ready = new Map();                           // données arrivées pour l'écran qui s'ouvre (needs), prises une fois par api()
+  let opening = null;                                // ouverture en cours, l'ancien écran encore affiché
+  const viewName = () => { const n = location.hash.replace(/^#\//, "").split("?")[0]; return views[n] ? n : "overview"; };
+
   async function route() {
-    const name = (location.hash.replace(/^#\//, "").split("?")[0]) || "overview";
-    const v = views[name] ? name : "overview";
-    if (state.current && state.current.leave) state.current.leave();
-    state.view = v; state.current = views[v];
+    const v = viewName();
+    if (opening) opening.abort();                    // un autre écran a été choisi avant l'arrivée de celui-là
+    const mine = opening = new AbortController();
     $$("#nav a").forEach((a) => { a.classList.toggle("active", a.dataset.view === v); a.toggleAttribute("aria-current", a.dataset.view === v); });
     if (typeof Liquid !== "undefined") Liquid.movePill();
+    const early = (views[v].needs ? views[v].needs() : []).map((p) => [address(p), request(p, { signal: mine.signal })]);
+    const all = Promise.allSettled(early.map(([, p]) => p));      // un échec est montré par l'écran lui-même
+    if (state.current) await Promise.race([all, new Promise((ok) => setTimeout(ok, PATIENCE))]);
+    if (opening !== mine) return;
+    opening = null;
+    if (viewName() !== v) return route();            // l'adresse a changé pendant l'attente (onglet de l'ancien écran)
+    ready.clear(); early.forEach(([u, p]) => ready.set(u, p));
+    if (state.current && state.current.leave) state.current.leave();
+    state.view = v; state.current = views[v];
     $("#page-title").textContent = title(v);
     $("#page-sub").textContent = "";
     const el = $("#view"); el.className = views[v].full ? "full" : ""; el.innerHTML = `<div class="loading"><span class="spinner"></span>${t("loading")}</div>`;
+    el.scrollTop = 0;
     await refresh(true);
     if (state.current !== views[v]) return;          // un autre écran a été ouvert entre-temps
-    if (typeof Liquid !== "undefined") Liquid.page(el);
     if (typeof Tour !== "undefined") Tour.maybe();
   }
 
   async function refresh(first) {
+    if (opening) return;                             // le prochain écran arrive : l'ancien n'est plus redessiné
     if (first) state.gen++;                          // nouvel écran ou autre bâtiment : ce qui charge encore pour l'ancien est oublié
     try {
       if (state.current) await state.current.render($("#view"), first);

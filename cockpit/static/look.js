@@ -218,6 +218,8 @@ const Look = (() => {
     });
   }
   function enter(root) {
+    if (enter.done) return;                                 // à l'ouverture de NetCockpit, pas à chaque retour sur la vue d'ensemble
+    enter.done = true;
     if (!fx() || document.documentElement.dataset.style !== "new") return;
     const go = () => {
       root.classList.remove("enter"); void root.offsetWidth; root.classList.add("enter"); countUp(root);

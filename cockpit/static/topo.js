@@ -437,6 +437,7 @@ const Topo = (() => {
 
   App.register("topology", {
     full: true,
+    needs: () => [viewMode() === "building" ? Building.path() : "api/graph"],
     async render(container, first) {
       if (viewMode() === "building") {
         if (shown !== "building") { first = true; clearInterval(blinkTimer); if (cy) { cy.destroy(); cy = null; } }
