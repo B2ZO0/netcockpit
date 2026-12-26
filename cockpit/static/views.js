@@ -673,6 +673,7 @@
       list.forEach((e) => { const k = dayOf(e.t); if (!days.length || days[days.length - 1].k !== k) days.push({ k, t: e.t, rows: [] }); days[days.length - 1].rows.push(e); });
       $("#page-sub").textContent = t("h.sub", { n: d.total });
       el.innerHTML = `<div class="toolbar">${chip("", d.events.length)}${Object.keys(HGROUP).map((k) => chip(k, count(k))).join("")}
+          <a class="btn sm" href="#/topology?view=map&replay=${[1, 7, 30].includes(hs.days) ? hs.days : 30}">${App.svg("rewind")}${t("ex.replayMap")}</a>
           <select id="h-days" class="count" aria-label="${esc(t("h.period"))}">${[1, 7, 30, 180].map((n) => `<option value="${n}" ${n === hs.days ? "selected" : ""}>${t("h.last", { n })}</option>`).join("")}</select></div>
         ${d.learning ? `<div class="notice"><h3>${t("h.learnT")}</h3>${t("h.learn")}</div>` : ""}
         ${days.length ? days.map((g) => `<div class="panel h-day"><h2>${esc(head(g.t))}</h2><div class="h-list">${g.rows.map((e) =>
@@ -872,7 +873,7 @@
     if (b) { b.textContent = n; b.classList.toggle("hidden", !n); }
     return n;
   }
-  App.setupRemaining = setupRemaining; App.setupBadge = setupBadge;
+  App.setupRemaining = setupRemaining; App.setupBadge = App.state.onSetup = setupBadge;
 
   const setupView = {
     needs: () => ["api/setup"],

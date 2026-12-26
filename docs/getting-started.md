@@ -410,6 +410,16 @@ On the **Services** screen: each backup with its result, when it ran, when it ru
 - **Veeam Backup & Replication** (version 11 or later): in Veeam, *Users and Roles*, give a service account the **Backup Viewer** role, without a second factor. Then `./setup.sh --configure`, with the account written `DOMAIN/account`. The monitoring host must reach port 9419 of the Veeam server.
 - **Proxmox Backup Server**: *Configuration → Access Control → API Token*, then a permission on `/` with the **Audit** role, for the user and for the token. Then `./setup.sh --configure`.
 
+### Ask your map questions
+
+Three buttons at the top of **Topology**, and two on each device sheet:
+
+- **Path**: choose two devices (type their name or click them on the map). The route lights up, with the ports, the traffic and the device that takes it from one VLAN to the other. If a device does not answer, you see where it stops.
+- **What if it fails?**: choose a switch or a hypervisor and see who would be cut off. Without a choice, the devices the most others depend on. It is a simulation: nothing is cut.
+- **Replay**: the outages and returns of the last 24 hours, 7 or 30 days, played again on the map from the Journal.
+
+All of it comes from the links NetCockpit sees (LLDP, CDP, SNMP). A link it does not see is marked as such, and a device whose port is unknown is not counted. Firewall rules cannot be read: the path may exist and still be blocked.
+
 ### The journal
 
 The **Journal** screen writes what changes, by itself: a device appears, stops answering and comes back (with how long it lasted), moves to another switch port, changes address, a VM is turned off, a device has not been seen for a week. Each device sheet has its own history. A lost ping or an incomplete scan is not written, and neither is a workstation turned off in the evening. For the first two hours NetCockpit learns what is already there and announces no new device. Kept for 6 months in `data/history.json`, on your machine only.

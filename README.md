@@ -86,6 +86,7 @@ Open **http://localhost:8088**. Without Docker: `pip install pyyaml requests && 
 | **Topology** | Hierarchical tree with grouping, per-site filter, "problems only" mode, export to print or PDF (A4 pages per building), SVG, draw.io (beta, editable) and PNG, live status every 15 s, mini map on the overview |
 | **Switches** | CDP/LLDP from ESXi (vCenter API) and Linux servers (lldpd); full map from SNMP: LLDP/CDP neighbours, MAC tables, ARP, port status, speed, traffic; or from the UniFi controller, with PoE and Wi-Fi clients |
 | **VLANs** | Every VLAN with its network, gateway, ports and devices; what routes between them; links set differently at each end |
+| **Path, what if, replay** | On the map: the route between two devices, who would be cut off if one failed, the outages of the last days played again |
 | **Journal** | New devices, outages and returns, ports and addresses that move, for the whole network and per device |
 | **Backups** | Last run of Veeam, Proxmox VE and Proxmox Backup Server jobs, alert when one fails or does not run |
 | **UPS, NAS, printers** | Runtime left, volumes and disks, toner, over SNMP; one small file per family, easy to extend |

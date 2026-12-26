@@ -86,6 +86,7 @@ Ouvre ensuite **http://localhost:8088**. Sans Docker : `pip install pyyaml reque
 | **Topologie** | Arbre hiérarchique avec regroupement, filtre par site, mode « problèmes seulement », export pour imprimer ou en PDF (pages A4 par bâtiment), SVG, draw.io (bêta, modifiable) et PNG, état en direct toutes les 15 s, mini-carte sur la vue d'ensemble |
 | **Switchs** | CDP/LLDP via les ESXi (API vCenter) et les serveurs Linux (lldpd) ; carte complète en SNMP : voisins LLDP/CDP, tables MAC, ARP, état, vitesse et trafic des ports ; ou par le contrôleur UniFi, avec le PoE et les clients Wi-Fi |
 | **VLAN** | Chaque VLAN avec son réseau, sa passerelle, ses ports et ses équipements ; ce qui route entre eux ; les liaisons réglées différemment à chaque bout |
+| **Chemin, et si, rejouer** | Sur la carte : la route entre deux équipements, qui serait coupé si l'un tombait, les pannes des derniers jours rejouées |
 | **Journal** | Nouveaux équipements, pannes et retours, prises et adresses qui changent, pour tout le réseau et par équipement |
 | **Sauvegardes** | Dernière exécution des jobs Veeam, Proxmox VE et Proxmox Backup Server, alerte si l'une échoue ou ne tourne pas |
 | **Onduleurs, NAS, imprimantes** | Autonomie restante, volumes et disques, toner, en SNMP ; un petit fichier par famille, facile à compléter |

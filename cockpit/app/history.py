@@ -195,7 +195,8 @@ class History:
     def view(self, site=None, days=30, limit=500, now=None):
         now = now or time.time()
         with self.lock:
-            rows = [{k: v for k, v in e.items() if k != "key"} for e in reversed(self.events)
+            # par date : une panne est datée de son début, donc notée après des événements plus récents qu'elle
+            rows = [{k: v for k, v in e.items() if k != "key"} for e in sorted(reversed(self.events), key=lambda e: -e["t"])
                     if now - e["t"] < days * 86400 and (not site or e.get("site") == site)]
             return {"events": rows[:limit], "total": len(rows), "since": self.since, "learning": self.since is None or now - self.since < LEARN}
 
@@ -205,5 +206,5 @@ class History:
             e = next((e for e in self.known.values() if e["id"] == node), None)
             if not e:
                 return None
-            rows = [{k: v for k, v in x.items() if k not in ("key", "node", "name", "role", "site")} for x in reversed(self.events) if x.get("key") == e["key"]]
+            rows = [{k: v for k, v in x.items() if k not in ("key", "node", "name", "role", "site")} for x in sorted(reversed(self.events), key=lambda x: -x["t"]) if x.get("key") == e["key"]]
             return {"events": rows[:limit], "first": e.get("first"), "watched": self.since, "state": e.get("state"), "state_at": e.get("state_at")}

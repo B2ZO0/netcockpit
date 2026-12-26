@@ -62,6 +62,13 @@ const Look = (() => {
   const toggle = (id, on, lab, sub) => `<div class="lk-row"><div><b>${lab}</b><div class="muted">${sub}</div></div>
     <button type="button" class="lk-switch ${on ? "on" : ""}" id="${id}" role="switch" aria-checked="${on}" aria-label="${esc(lab)}"><span></span></button></div>`;
 
+  /* la version installée : l'étiquette publiée (v1.3.0), sinon le commit et sa date (18b6e67_2026-12-23) */
+  function build() {
+    const [v, day] = String((App.state.features && App.state.features.build) || "").split("_");
+    if (!v) return "";
+    return `<span class="muted lk-build">NetCockpit <b class="mono">${esc(v)}</b>${day ? ` · ${esc(new Date(`${day}T12:00`).toLocaleDateString(I18n.locale, { day: "numeric", month: "long", year: "numeric" }))}` : ""}</span>`;
+  }
+
   function panel() {
     const v = get(), th = themeMode();
     const styles = [["new", "lk.new", "lk.newSub"], ["classic", "lk.classic", "lk.classicSub"]].map(([k, a, b]) =>
@@ -105,7 +112,7 @@ const Look = (() => {
       <div class="lk-sec"><h3>${t("lk.me")}</h3><input id="lk-me" class="lk-me" maxlength="30" value="${esc(v.me)}" autocomplete="given-name"><div class="muted" style="margin-top:4px">${t("lk.meSub")}</div></div>
       <div class="lk-sec"><h3>${t("lk.cards")}</h3><div class="muted lk-note">${t("lk.cardsSub")}</div><div class="lk-cards lk-order">${cards}</div>
         ${v.order.length ? `<button type="button" class="sm" id="lk-order-x">${t("lk.orderReset")}</button>` : ""}</div>${more}
-      <div class="lk-foot"><button type="button" id="lk-tour" class="sm">${t("tour.again")}</button><button type="button" id="lk-reset" class="sm">${t("lk.reset")}</button></div>`;
+      <div class="lk-foot"><button type="button" id="lk-tour" class="sm">${t("tour.again")}</button><button type="button" id="lk-reset" class="sm">${t("lk.reset")}</button>${build()}</div>`;
   }
 
   function wire(box) {

@@ -410,6 +410,16 @@ Dans l'écran **Services** : chaque sauvegarde avec son résultat, sa dernière 
 - **Veeam Backup & Replication** (version 11 ou plus) : dans Veeam, *Users and Roles*, donne le rôle **Backup Viewer** à un compte de service, sans deuxième facteur. Puis `./setup.sh --configure`, avec le compte écrit `DOMAINE/compte`. La machine de supervision doit joindre le port 9419 du serveur Veeam.
 - **Proxmox Backup Server** : *Configuration → Access Control → API Token*, puis une permission sur `/` avec le rôle **Audit**, pour l'utilisateur et pour le jeton. Puis `./setup.sh --configure`.
 
+### Poser des questions à la carte
+
+Trois boutons en haut de la **Topologie**, et deux sur chaque fiche :
+
+- **Chemin** : choisis deux équipements (en tapant leur nom ou en les cliquant sur la carte). La route s'allume, avec les ports, le trafic et l'équipement qui fait passer d'un VLAN à l'autre. Si un équipement ne répond pas, tu vois où ça s'arrête.
+- **Et si ça tombe ?** : choisis un switch ou un hyperviseur et vois qui serait coupé. Sans choix, la liste des équipements dont dépend le plus de monde. C'est une simulation : rien n'est coupé.
+- **Rejouer** : les pannes et les retours des dernières 24 h, 7 ou 30 jours, rejoués sur la carte à partir du Journal.
+
+Tout est calculé d'après les liaisons que NetCockpit voit (LLDP, CDP, SNMP). Une liaison qu'il ne voit pas est signalée, et un équipement dont le port est inconnu n'est pas compté. Les règles d'un pare-feu ne se lisent pas : le chemin peut exister et être bloqué.
+
 ### Le journal
 
 L'écran **Journal** écrit tout seul ce qui change : un équipement apparaît, ne répond plus puis revient (avec la durée), change de prise ou d'adresse, une VM est éteinte, un équipement n'est plus vu depuis une semaine. Chaque fiche a son propre historique. Un ping perdu ou un scan incomplet n'est pas noté, un poste éteint le soir non plus. Les deux premières heures, NetCockpit apprend ce qui est déjà là et n'annonce aucun nouvel équipement. Gardé 6 mois dans `data/history.json`, sur ta machine seulement.

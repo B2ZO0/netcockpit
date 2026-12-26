@@ -239,7 +239,7 @@ def detected_hypervisors():
 
 
 def features():
-    return {"light": C.LIGHT,
+    return {"light": C.LIGHT, "build": C.BUILD or None,
             "vcenter": None if not VC else {"up": VC.state["up"], "error": VC.state["error"]},
             "proxmox": None if not PVE else {"up": PVE.state["up"], "error": PVE.state["error"]},
             "virt": bool(VC or PVE), "virt_detected": detected_hypervisors(),

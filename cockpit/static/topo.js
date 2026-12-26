@@ -10,6 +10,7 @@ const Topo = (() => {
   const expanded = new Set();
   let cy = null, data = null, sig = "", blinkTimer = null, shown = null;
   let closeMenu = null;
+  const tools = typeof Explore !== "undefined" && !!Explore.mount;
 
   // ------------------------------------------------------------ la carte ou le bâtiment (bêta) : le choix est gardé
   function viewMode() {
@@ -75,6 +76,11 @@ const Topo = (() => {
       { selector: 'edge[status="down"]', style: { "line-color": C.down, "line-style": "dashed", width: 2.6 } },
       { selector: "edge.lbl", style: { "text-opacity": 1 } },
       { selector: ".faded", style: { opacity: 0.12 } },
+      // les outils de la carte (explore.js) : la route allumée, l'équipement qu'on fait tomber
+      { selector: "node.trail", style: { "overlay-color": C.magenta, "overlay-opacity": 0.16, "overlay-padding": 9, "z-index": 12 } },
+      { selector: "edge.trail", style: { width: 5, "line-color": C.magenta, "line-opacity": 1, "text-opacity": 0, "z-index": 11 } },
+      { selector: "edge.trail.flow", style: { "line-dash-pattern": [14, 6] } },
+      { selector: "node.cause", style: { "border-width": 7, "border-color": C.down, "overlay-color": C.down, "overlay-opacity": 0.28, "overlay-padding": 16, "z-index": 13 } },
     ];
   }
   App.onRestyle(() => {
@@ -108,7 +114,7 @@ const Topo = (() => {
       if (now - last < 40 || document.hidden) return;
       last = now;
       const sec = (now - t0) / 1000;
-      c.batch(() => c.edges(".flow").forEach((e) => e.style("line-dash-offset", -((sec * speed(e)) % 2200))));
+      c.batch(() => c.edges(".flow").forEach((e) => e.style("line-dash-offset", (e.data("rev") ? 1 : -1) * ((sec * (e.hasClass("trail") ? 70 : speed(e))) % 2200))));
     };
     flows.set(c, requestAnimationFrame(tick));
   }
@@ -126,6 +132,7 @@ const Topo = (() => {
         </div>
         <div class="floating"><button class="sm" id="o-fit">${t("tp.fit")}</button><span class="menu-wrap"><button class="sm" id="o-export" aria-haspopup="true" aria-expanded="false">${t("tp.export")} ▾</button><div class="menu hidden" id="o-menu" role="menu">
           ${[["print", "tp.print", "tp.printHint"], ["svg", "tp.svg", "tp.svgHint"], ["drawio", "tp.drawio", "tp.drawioHint"], ["png", "tp.png", "tp.pngHint"]].map(([k, a, b]) => `<button type="button" role="menuitem" id="o-${k}"><b>${t(a)}</b><small>${esc(t(b))}</small></button>`).join("")}</div></span><button class="sm" id="o-3d" data-tview="building" title="${esc(t("tp.3dHint"))}">${t("tp.3d")}</button></div>
+        ${typeof Explore !== "undefined" ? Explore.buttons() : ""}
         <div class="floating topo-stats" id="topo-stats"></div>
       </div>
       <div class="floating topo-legend">
@@ -180,27 +187,29 @@ const Topo = (() => {
     cy.on("tap", "node", (e) => {
       const n = e.target;
       if (n.data("role") === "group") { const k = n.id(); expanded.has(k) ? expanded.delete(k) : expanded.add(k); sig = ""; draw(); return; }
+      if (tools && Explore.tap(n.id())) return;                     // un outil est ouvert : le clic choisit l'équipement
       App.openNode(n.id());
     });
-    cy.on("tap", (e) => { if (e.target === cy) cy.elements().removeClass("faded"); });
+    cy.on("tap", (e) => { if (e.target === cy && !(tools && Explore.busy())) cy.elements().removeClass("faded"); });
     cy.on("zoom", labels);
     clearInterval(blinkTimer);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) blinkTimer = setInterval(() => cy && cy.nodes(".problem").toggleClass("blink"), 800);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) blinkTimer = setInterval(() => cy && !(tools && Explore.busy()) && cy.nodes(".problem").toggleClass("blink"), 800);
+    if (tools) Explore.mount(container, { data: () => data, redraw: (again) => { if (again) sig = ""; draw(); } });
   }
 
   function labels() { const z = cy.zoom() > 0.9; cy.edges().forEach((e) => e.toggleClass("lbl", z && !!e.data("label"))); }
 
   // ------------------------------------------------------------ préparation (groupes, filtres)
-  function prepare(d) {
+  function prepare(d, pins = new Set()) {                             // pins : à montrer un par un, quels que soient les filtres
     const byId = new Map(d.nodes.map((n) => [n.id, n]));
     const kids = new Map();
     d.nodes.forEach((n) => { if (n.parent && byId.has(n.parent)) { if (!kids.has(n.parent)) kids.set(n.parent, []); kids.get(n.parent).push(n); } });
-    const nodes = d.nodes.filter((n) => opts.vms || n.role !== "vm" || ["down", "critical", "warning"].includes(n.status));
+    const nodes = d.nodes.filter((n) => opts.vms || pins.has(n.id) || n.role !== "vm" || ["down", "critical", "warning"].includes(n.status));
     const keepIds = new Set(nodes.map((n) => n.id));
     const out = [], groups = new Map();
     for (const n of nodes) {
       const isLeaf = !kids.has(n.id);
-      if (opts.group && MINOR.has(n.category) && isLeaf && n.parent) {
+      if (opts.group && !pins.has(n.id) && MINOR.has(n.category) && isLeaf && n.parent) {
         const gid = `grp:${n.parent}:${n.category}`;
         const sib = (kids.get(n.parent) || []).filter((s) => s.category === n.category && !kids.has(s.id));
         if (sib.length >= 4 && !expanded.has(gid)) {
@@ -223,7 +232,7 @@ const Topo = (() => {
     if (opts.problems) {
       const keep = new Set(["internet"]);
       const byOut = new Map(out.map((n) => [n.id, n]));
-      out.filter((n) => ["down", "critical", "warning"].includes(n.status) || (n.alerts && n.alerts.length)).forEach((n) => {
+      out.filter((n) => pins.has(n.id) || ["down", "critical", "warning"].includes(n.status) || (n.alerts && n.alerts.length)).forEach((n) => {
         let p = n.id; while (p && !keep.has(p)) { keep.add(p); p = byOut.get(p) && byOut.get(p).parent; }
       });
       return out.filter((n) => keep.has(n.id));
@@ -320,21 +329,23 @@ const Topo = (() => {
 
   function draw() {
     if (!data || !cy) return;
-    const nodes = prepare(data);
+    const v = tools ? Explore.view(data) : { d: data };
+    const nodes = prepare(v.d, v.pins);
     const newSig = nodes.map((n) => n.id).sort().join("|");
     const relayout = newSig !== sig; sig = newSig;
     const pos = relayout ? layout(nodes) : null;
     sync(cy, nodes, data.extra_edges, pos);
     flow(cy);
-    if (relayout) {
+    if (relayout && !(tools && Explore.framed())) {
       cy.fit(undefined, 50);
-      if (cy.zoom() < 0.62) {          // trop large : on garde une taille lisible, en haut de l'arbre
+      if (cy.zoom() < 0.62) {          // trop large : on garde une taille lisible, en haut de l'arbre, Internet au milieu
         cy.zoom(0.62);
-        const bb = cy.elements().boundingBox();
-        cy.pan({ x: cy.width() / 2 - ((bb.x1 + bb.x2) / 2) * cy.zoom(), y: 90 - bb.y1 * cy.zoom() });
+        const bb = cy.elements().boundingBox(), top = cy.getElementById("internet"), x = top.empty() ? (bb.x1 + bb.x2) / 2 : top.position("x");
+        cy.pan({ x: cy.width() / 2 - x * cy.zoom(), y: (cy.width() > 760 ? 84 : 170) - bb.y1 * cy.zoom() });
       }
     }
     labels();
+    if (tools) Explore.paint(cy, relayout);
     const s = data.stats || {};
     $("#topo-stats").innerHTML = `<span><b>${s.total ?? 0}</b> <span class="muted">${t("tp.devices")}</span></span>
       <span style="color:var(--up)"><b>${s.up ?? 0}</b> ${t("tp.ok")}</span>
@@ -440,7 +451,7 @@ const Topo = (() => {
     needs: () => [viewMode() === "building" ? Building.path() : "api/graph"],
     async render(container, first) {
       if (viewMode() === "building") {
-        if (shown !== "building") { first = true; clearInterval(blinkTimer); if (cy) { cy.destroy(); cy = null; } }
+        if (shown !== "building") { first = true; if (tools) Explore.unmount(); clearInterval(blinkTimer); if (cy) { cy.destroy(); cy = null; } }
         shown = "building";
         return Building.render(container, first);
       }
@@ -451,8 +462,9 @@ const Topo = (() => {
       App.setFeatures(data.features);
       $("#page-sub").textContent = App.state.site ? `${App.words().one}${I18n.lang === "fr" ? " : " : ": "}${I18n.name(App.state.site)}` : App.allSites();
       draw();
+      if (tools) Explore.refreshed(first);
     },
-    leave() { clearInterval(blinkTimer); if (cy) { cy.destroy(); cy = null; } if (shown === "building") Building.leave(); shown = null; },
+    leave() { if (tools) Explore.unmount(); clearInterval(blinkTimer); if (cy) { cy.destroy(); cy = null; } if (shown === "building") Building.leave(); shown = null; },
   });
   return { highlight, drawMini, dropMini, switcher, miniPlan };
 })();

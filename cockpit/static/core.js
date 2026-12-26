@@ -44,6 +44,10 @@ const App = (() => {
     hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
     battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M11 8.5 8.5 12h4L10 15.5"/>',
     save: '<rect x="3" y="4" width="18" height="6" rx="2"/><path d="M5 10v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8M9.5 14.5l2.5 2.5 2.5-2.5M12 11v6"/>',
+    route: '<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/>',
+    unplug: '<path d="m19 5 3-3M2 22l3-3M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4zM7.5 13.5 10 11M10.5 16.5 13 14M12 6l6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0z"/>',
+    rewind: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7.5V12l3.2 1.9"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z"/>', pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
     trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
   };
   const ROLE_ICON = { server: "server", dc: "key", vm: "vm", esxi: "layers", hypervisor: "layers", switch: "switch", network: "switch",
@@ -307,7 +311,7 @@ const App = (() => {
     $("#ext-links").classList.toggle("hidden", !ext.length);
     $("#btn-ai").classList.toggle("hidden", !f.ai);
   }
-  function setSite(s) { state.site = s; store.set("site", s); markSite(); refresh(true); }
+  function setSite(s) { state.site = s; store.set("site", s); markSite(); refresh(true); counts(true); }
   function markSite() {
     $$("#site-seg button").forEach((b) => b.classList.toggle("on", b.dataset.site === (state.site || "")));
     // filtre actif toujours visible (sur téléphone, les boutons des bâtiments sont masqués) ; un appui = tous les bâtiments
@@ -321,6 +325,17 @@ const App = (() => {
   // Alertes du cockpit lui-même (installation légère) : la phrase s'écrit dans la langue de l'interface. Le reste arrive rédigé.
   const alertText = (a) => (a.say ? t(`say.${a.say.k}`, { name: esc(a.say.name || "") }) : esc(a.summary || a.name)) + (a.cuts ? ` <span class="cuts">${t("al.cuts", { n: a.cuts })}</span>` : "");
 
+  /* les pastilles du menu, sur tous les écrans : ceux qui ont déjà ces chiffres les donnent eux-mêmes */
+  let countAt = 0;
+  async function counts(first) {
+    if (!first && (["overview", "alerts", "tv"].includes(state.view) || Date.now() - countAt < 55000)) return;
+    countAt = Date.now();
+    try {
+      const c = { critical: 0, warning: 0 }; (await request("api/alerts")).alerts.forEach((a) => { if (a.severity in c) c[a.severity]++; });
+      setAlertCount(c);
+      if (first && state.onSetup) state.onSetup(await request("api/setup"));
+    } catch (e) { /* au prochain tour */ }
+  }
   function setAlertCount(c) {
     const el = $("#nav-alerts"); const n = (c.critical || 0) + (c.warning || 0);
     el.textContent = n; el.classList.toggle("hidden", !n); el.classList.toggle("warn", !c.critical);
@@ -429,7 +444,7 @@ const App = (() => {
       <div class="d-head"><div class="tile-ic" style="--c:var(--${esc(n.status)})">${roleIcon(n.role)}</div>
         <div><h3>${esc(nm(n.name))}</h3><div class="muted">${esc(roleLabel(n))}${n.ip ? `, <span class="mono">${esc(n.ip)}</span>` : ""}</div><div style="margin-top:6px;display:flex;gap:6px">${statusBadge(n.status)}${n.new ? `<span class="badge b-info">${t("d.new")}</span>` : ""}</div></div></div>
       ${alerts ? `<div class="alist">${alerts}</div>` : ""}
-      ${ai ? `<div class="d-actions">${ai}</div><div id="d-ai-out"></div>` : ""}
+      ${ai || typeof Explore !== "undefined" ? `<div class="d-actions">${ai}${typeof Explore !== "undefined" ? Explore.actions(n) : ""}</div><div id="d-ai-out"></div>` : ""}
       ${plug}
       <div class="d-sec"><h4>${t("d.identity")}</h4><div class="kv">${rows.join("")}</div></div>
       ${n.gear ? `<div class="d-sec"><h4>${t(`gear.${n.gear.kind}`)}</h4>${gearBody(n.gear)}</div>` : ""}
@@ -522,10 +537,11 @@ const App = (() => {
     if (typeof Look !== "undefined") Look.init();
     if (typeof Liquid !== "undefined") Liquid.init();
     route();
-    state.timer = setInterval(() => { if (!document.hidden) { refresh(false); request("api/features").then((f) => setFeatures(f)).catch(() => {}); } }, 20000);
+    state.timer = setInterval(() => { if (!document.hidden) { refresh(false); request("api/features").then((f) => setFeatures(f)).catch(() => {}); counts(); } }, 20000);
+    counts(true);
   }
 
   return { words, allSites, guideUrl, ICONS, ROLE_ICON, COLORS, LABELS, icon, roleIcon, roleLabel, nm, iconUri, svg, esc, $, $$, fmt, bar, meter, lamp, segBar, spark, areaChart, md,
     statusBadge, sevBadge, pctColor, api, post, register, state, store, setFeatures, setSite, setAlertCount, alertText, eventText, gearBody, HCOLOR, GLEVEL, openNode, closeDrawer, hydrateIcons,
-    aiBox, onRestyle, toast, init, restyle, setTheme, refresh };
+    aiBox, onRestyle, toast, init, restyle, setTheme, refresh, fetch: request, portText };
 })();

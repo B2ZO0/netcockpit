@@ -67,6 +67,7 @@ AGENT_TOKEN = ENV("AGENT_TOKEN", "")
 # light : cockpit, scan et carte seulement (petite machine) ; full : avec Prometheus, Loki, Alertmanager, Grafana (défaut)
 LIGHT = (ENV("INSTALL_MODE", "") or "").strip().lower() == "light"
 INSTALL_DIR = ENV("COCKPIT_INSTALL_DIR", "")              # dossier de NetCockpit sur l'hôte (affiché dans « Mise en route »)
+BUILD = "".join(c for c in ENV("COCKPIT_BUILD", "") if c.isalnum() or c in "._-")[:40]    # version installée, écrite par setup.sh
 SCAN_OVERRIDE = ENV("COCKPIT_SCAN")  # "0" pour désactiver (tests)
 
 

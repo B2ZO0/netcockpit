@@ -160,7 +160,7 @@ fi
 # ------------------------------------------------------------------ 1. .env : création, ou ajout des nouveaux réglages (tes valeurs ne sont jamais modifiées)
 NEW_ENV=""; [[ -f .env ]] || NEW_ENV=1
 [[ -f .env ]] || { touch .env; chmod 600 .env; }
-MANAGED='COMPOSE_PROFILES|GRAFANA_PUBLIC_URL|COCKPIT_PUBLIC_URL|ALERTMANAGER_PUBLIC_URL|ZABBIX_PUBLIC_URL|COCKPIT_ZABBIX_URL|COCKPIT_INSTALL_DIR'
+MANAGED='COMPOSE_PROFILES|GRAFANA_PUBLIC_URL|COCKPIT_PUBLIC_URL|ALERTMANAGER_PUBLIC_URL|ZABBIX_PUBLIC_URL|COCKPIT_ZABBIX_URL|COCKPIT_INSTALL_DIR|COCKPIT_BUILD'
 sed -i -E "/^# --- (géré par setup.sh|managed by setup.sh)/d; /^(${MANAGED})=/d; /^COMPOSE_FILE=docker-compose\.light\.yml\$/d" .env   # un COMPOSE_FILE à toi reste
 added=0
 while IFS= read -r line; do
@@ -257,6 +257,8 @@ ZURL=""; [[ " ${profiles[*]} " == *" zabbix "* ]] && ZURL="http://127.0.0.1:${ZP
   echo "ZABBIX_PUBLIC_URL=$([[ -n "$ZURL" ]] && echo "http://${PUBLIC_HOST}:${ZPORT}")"
   echo "COCKPIT_ZABBIX_URL=${ZURL}"
   echo "COCKPIT_INSTALL_DIR=${HERE}"
+  # la version affichée dans Personnaliser : l'étiquette publiée, sinon le commit et sa date
+  echo "COCKPIT_BUILD=$( { git describe --tags --exact-match 2>/dev/null || git log -1 --format=%h_%cs 2>/dev/null || true; } | tr -cd 'A-Za-z0-9._-' | cut -c1-40)"
 } >> .env
 
 # ------------------------------------------------------------------ 4. configurations générées

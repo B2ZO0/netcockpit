@@ -573,7 +573,7 @@ def seed_history():
          (17, 2, 58, "up", "SW-A-FLOOR2", {"lasted": 1020}), (15, 10, 20, "new", "laptop-hr", {}), (13, 8, 47, "ip", "prn-siteb", {"was": "10.20.0.41", "now": "10.20.0.60"}),
          (11, 22, 5, "off", "LEGACY-2012", {}), (9, 11, 32, "port", "pc-110", {"was": ["SW-A-FLOOR2", "1/1/18"], "now": ["SW-A-FLOOR1", "1/1/11"]}), (8, 16, 0, "new", "ups-rack", {}),
          (6, 3, 15, "down", "glpi", {}), (6, 3, 21, "up", "glpi", {"lasted": 360}), (4, 9, 30, "new", "laptop-sales", {}), (3, 13, 44, "port", "pcb-104", {"was": ["SW-SITE-B", "1/1/21"], "now": ["SW-SITE-B", "1/1/5"]}),
-         (2, 5, 2, "down", "nas01", {}), (2, 5, 9, "up", "nas01", {"lasted": 420}), (1, 10, 8, "ip", "pc-103", {"was": "10.10.0.187", "now": "10.10.0.103"})]
+         (1, 2, 14, "down", "SW-B-ANNEX", {}), (1, 2, 31, "up", "SW-B-ANNEX", {"lasted": 1020}), (2, 5, 2, "down", "nas01", {}), (2, 5, 9, "up", "nas01", {"lasted": 420}), (1, 10, 8, "ip", "pc-103", {"was": "10.10.0.187", "now": "10.10.0.103"})]
     with H.lock:
         H.since = now - 21 * 86400
         for d, h, m, kind, name, kw in E:
