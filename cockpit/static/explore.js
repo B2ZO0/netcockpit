@@ -166,7 +166,7 @@ const Explore = (() => {
     const m = readHash();
     if (m) open(m, true);
   }
-  function unmount() { stop(); clearTimeout(waveTimer); cancelAnimationFrame(raf); mode = null; topo = null; box = null; }
+  function unmount() { stop(); clearTimeout(waveTimer); cancelAnimationFrame(raf); mode = null; topo = null; box = null; document.body.classList.remove("exploring"); }
 
   async function open(m, kept) {
     stop(); clearTimeout(waveTimer); found = null; last = null;
