@@ -20,7 +20,7 @@
 
 <a href="https://alternativeto.net/software/netcockpit/about/?utm_source=badge&utm_medium=referral"><img src="https://alternativeto.net/static/badges/badge-wide-dark.svg" alt="NetCockpit on AlternativeTo" height="40"></a>
 
-<img src="docs/images/demo.gif" alt="NetCockpit demo: status headline, device sheet with AI analysis, topology, VMware, switches, day theme" width="100%">
+<img src="docs/images/demo.gif" alt="NetCockpit demo: overview, path between two devices, what if a switch fails, last days replayed, building in 3D, day theme" width="100%">
 
 <sub>Everything above is the built-in demo: names and IP addresses are fictitious.</sub>
 
@@ -40,6 +40,9 @@ It does not replace Prometheus, Grafana or Zabbix: it **ships them, configures t
 
 - 🗺️ **Real topology, automatically.** Internet → ISP → firewall → sites → networks → switches → servers and ESXi → VMs. No manual drawing, updated every 15 seconds.
 - 🔌 **Which port is everything plugged into?** CDP/LLDP is read **through your ESXi hosts** and Linux servers, without touching the switches. Add read-only SNMP and you get the full port-by-port map.
+- 🧭 **A map that answers.** The path between two devices, port by port and VLAN by VLAN. Who would be cut off if this switch failed. Last night's outages, played again on the map. A simulation: nothing is cut, nothing is changed.
+- 🕸️ **VLANs, a journal, last night's backups.** Where each VLAN goes and the links set wrong on one side; what changed on the network and when; Veeam and Proxmox jobs that failed or did not run.
+- 🏢 **Your building in 3D** *(beta)*. Floor by floor, room by room, with each device where it really is and the problem pointed at.
 - 🏷️ **Real names, not IPs.** AD DNS, NetBIOS (Windows names and MACs even across routers), vCenter and agent names.
 - 🚦 **No false alarms.** A laptop that went home is *absent* (grey), not *down*. Red is reserved for servers, VMs, hypervisors, firewalls, switches and domain controllers that stopped answering.
 - 🖥️ **VMware and Proxmox at a glance.** Every host, its VMs (CPU, RAM, IPs, OS), datastores and alarms. Works with **vCenter, a standalone ESXi, or Proxmox VE** (VMs and LXC containers, *experimental*), always read-only.
@@ -53,15 +56,17 @@ It does not replace Prometheus, Grafana or Zabbix: it **ships them, configures t
 
 | Overview | Same screen, day theme, in French |
 |---|---|
-| ![Overview](docs/images/overview.png) | ![Overview, day theme, French](docs/images/overview-day-fr.png) |
-| **Live topology** | **Problems only (wall screen)** |
-| ![Topology](docs/images/topology.png) | ![Problems](docs/images/topology-problems.png) |
-| **VMware** | **Switches, port by port** |
-| ![VMware](docs/images/vmware.png) | ![Switches](docs/images/switches.png) |
-| **Inventory (CSV export)** | **Device sheet + AI analysis** |
-| ![Inventory](docs/images/inventory.png) | ![Device](docs/images/device-ai.png) |
-| **Setup checklist (ticks itself)** | **Alerts from every source** |
-| ![Setup](docs/images/setup.png) | ![Alerts](docs/images/alerts.png) |
+| ![Overview](docs/images/overview.webp) | ![Same screen, day theme, in French](docs/images/overview-day-fr.webp) |
+| **Path between two devices** | **What if this switch fails?** |
+| ![Path between two devices](docs/images/topology-path.webp) | ![What if this switch fails?](docs/images/topology-whatif.webp) |
+| **Replay: last night's outage, on the map** | **Your building in 3D (beta)** |
+| ![Replay: last night's outage, on the map](docs/images/topology-replay.webp) | ![Your building in 3D (beta)](docs/images/building.webp) |
+| **VLANs, and what links them** | **Switches, port by port** |
+| ![VLANs, and what links them](docs/images/vlans.webp) | ![Switches, port by port](docs/images/switches.webp) |
+| **Device sheet + AI analysis** | **VMware and Proxmox** |
+| ![Device sheet + AI analysis](docs/images/device-ai.webp) | ![VMware and Proxmox](docs/images/vmware.webp) |
+| **Backups, UPS, NAS, printers** | **TV mode for the wall** |
+| ![Backups, UPS, NAS, printers](docs/images/services.webp) | ![TV mode for the wall](docs/images/tv-mode.webp) |
 
 The interface follows your browser language and your system theme; switch both from the left rail.
 

@@ -20,7 +20,7 @@
 
 <a href="https://alternativeto.net/software/netcockpit/about/?utm_source=badge&utm_medium=referral"><img src="https://alternativeto.net/static/badges/badge-wide-dark.svg" alt="NetCockpit on AlternativeTo" height="40"></a>
 
-<img src="docs/images/demo.gif" alt="Démo NetCockpit : verdict, fiche équipement avec analyse IA, topologie, VMware, switchs, thème jour" width="100%">
+<img src="docs/images/demo.gif" alt="Démo NetCockpit : vue d'ensemble, chemin entre deux équipements, simulation d'un switch qui tombe, derniers jours rejoués, bâtiment en 3D, thème jour" width="100%">
 
 <sub>Tout ce qui est affiché vient de la démo intégrée : les noms et les adresses IP sont fictifs.</sub>
 
@@ -40,6 +40,9 @@ Il ne remplace ni Prometheus, ni Grafana, ni Zabbix : il **les installe, les con
 
 - 🗺️ **Une vraie topologie, automatique.** Internet → opérateur → firewall → sites → réseaux → switchs → serveurs et ESXi → VM. Rien à dessiner, mise à jour toutes les 15 secondes.
 - 🔌 **Qui est branché sur quel port ?** Le CDP/LLDP est lu **via les ESXi** et les serveurs Linux, sans toucher aux switchs. Avec un accès SNMP en lecture seule, tu obtiens la carte complète, port par port.
+- 🧭 **Une carte qui répond.** Le chemin entre deux équipements, port par port et VLAN par VLAN. Qui serait coupé si ce switch tombait. Les pannes de la nuit, rejouées sur la carte. C'est une simulation : rien n'est coupé, rien n'est modifié.
+- 🕸️ **Les VLAN, un journal, les sauvegardes de la nuit.** Où passe chaque VLAN et les liaisons mal réglées d'un côté ; ce qui a changé sur le réseau et quand ; les tâches Veeam et Proxmox qui ont échoué ou n'ont pas tourné.
+- 🏢 **Ton bâtiment en 3D** *(bêta)*. Étage par étage, pièce par pièce, avec chaque équipement à sa vraie place et le problème montré du doigt.
 - 🏷️ **De vrais noms, pas des IP.** DNS AD, NetBIOS (noms et MAC des PC Windows, même sur un site distant), noms vCenter et noms des agents.
 - 🚦 **Pas de fausses alertes.** Un portable rentré à la maison apparaît *absent*, en gris. Le rouge est réservé aux serveurs, VM, hyperviseurs, firewalls, switchs et contrôleurs de domaine qui ne répondent plus.
 - 🖥️ **VMware et Proxmox d'un coup d'œil.** Chaque hôte, ses VM (CPU, RAM, IP, OS), les datastores et les alarmes. Fonctionne avec un **vCenter, un ESXi seul ou Proxmox VE** (VM et conteneurs LXC, *expérimental*), toujours en lecture seule.
@@ -53,15 +56,17 @@ Il ne remplace ni Prometheus, ni Grafana, ni Zabbix : il **les installe, les con
 
 | Vue d'ensemble | Le même écran, thème jour, en français |
 |---|---|
-| ![Vue d'ensemble](docs/images/overview.png) | ![Vue d'ensemble, thème jour](docs/images/overview-day-fr.png) |
-| **Topologie en direct** | **Problèmes seulement (écran mural)** |
-| ![Topologie](docs/images/topology.png) | ![Problèmes](docs/images/topology-problems.png) |
-| **VMware** | **Switchs, port par port** |
-| ![VMware](docs/images/vmware.png) | ![Switchs](docs/images/switches.png) |
-| **Inventaire (export CSV)** | **Fiche équipement + analyse IA** |
-| ![Inventaire](docs/images/inventory.png) | ![Fiche](docs/images/device-ai.png) |
-| **Mise en route (se coche toute seule)** | **Alertes de toutes les sources** |
-| ![Mise en route](docs/images/setup.png) | ![Alertes](docs/images/alerts.png) |
+| ![Vue d'ensemble](docs/images/overview.webp) | ![Le même écran, thème jour, en français](docs/images/overview-day-fr.webp) |
+| **Le chemin entre deux équipements** | **Et si ce switch tombe ?** |
+| ![Le chemin entre deux équipements](docs/images/topology-path.webp) | ![Et si ce switch tombe ?](docs/images/topology-whatif.webp) |
+| **Rejouer : la panne de la nuit, sur la carte** | **Ton bâtiment en 3D (bêta)** |
+| ![Rejouer : la panne de la nuit, sur la carte](docs/images/topology-replay.webp) | ![Ton bâtiment en 3D (bêta)](docs/images/building.webp) |
+| **Les VLAN, et ce qui les relie** | **Switchs, port par port** |
+| ![Les VLAN, et ce qui les relie](docs/images/vlans.webp) | ![Switchs, port par port](docs/images/switches.webp) |
+| **Fiche équipement + analyse IA** | **VMware et Proxmox** |
+| ![Fiche équipement + analyse IA](docs/images/device-ai.webp) | ![VMware et Proxmox](docs/images/vmware.webp) |
+| **Sauvegardes, onduleurs, NAS, imprimantes** | **Mode télé pour le mur** |
+| ![Sauvegardes, onduleurs, NAS, imprimantes](docs/images/services.webp) | ![Mode télé pour le mur](docs/images/tv-mode.webp) |
 
 L'interface suit la langue du navigateur et le thème du système ; les deux se changent depuis la barre de gauche.
 

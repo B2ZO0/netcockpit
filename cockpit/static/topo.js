@@ -62,7 +62,7 @@ const Topo = (() => {
       { selector: "node.problem.blink", style: { "border-width": 12, "border-opacity": 0.45 } },
       { selector: "node:selected, node.hl", style: { "overlay-color": C.magenta, "overlay-opacity": 0.18, "overlay-padding": 9 } },
       { selector: "edge", style: { width: 1.6, "line-color": C.line2, "curve-style": "taxi", "taxi-direction": "downward", "taxi-turn": 34,
-        label: "data(label)", "font-size": 9.5, "font-family": "B612 Mono, monospace", color: C.violet, "text-background-color": C.bg,
+        "target-label": "data(label)", "target-text-offset": 30, "font-size": 9.5, "font-family": "B612 Mono, monospace", color: C.violet, "text-background-color": C.bg,      /* près de l'équipement : au milieu, les prises d'un même switch s'écrivaient l'une sur l'autre */
         "text-background-opacity": 0.9, "text-background-padding": 2, "text-opacity": 0, "source-endpoint": "outside-to-node", "target-endpoint": "outside-to-node" } },
       { selector: 'edge[kind="route"]', style: { width: 4, "line-color": C.magenta, "curve-style": "bezier" } },
       { selector: 'edge[kind="site"]', style: { width: 3, "line-color": C.violet } },
@@ -197,7 +197,7 @@ const Topo = (() => {
     if (tools) Explore.mount(container, { data: () => data, redraw: (again) => { if (again) sig = ""; draw(); } });
   }
 
-  function labels() { const z = cy.zoom() > 0.9; cy.edges().forEach((e) => e.toggleClass("lbl", z && !!e.data("label"))); }
+  function labels() { const z = cy.zoom() > 0.9 && !(tools && Explore.busy()); cy.edges().forEach((e) => e.toggleClass("lbl", z && !!e.data("label"))); }
 
   // ------------------------------------------------------------ préparation (groupes, filtres)
   function prepare(d, pins = new Set()) {                             // pins : à montrer un par un, quels que soient les filtres
@@ -314,7 +314,7 @@ const Topo = (() => {
           const eid = `e:${n.parent}>${n.id}`;
           const ed = { id: eid, source: n.parent, target: n.id, child: n.id, kind: n.link_kind || "lan", bps: n.link_bps || 0,
             label: [n.link, n.link_bps != null ? fmt.bps(n.link_bps) : ""].filter(Boolean).join(" · "),
-            status: ["down", "critical"].includes(n.status) && n.role !== "group" ? "down" : "up" };
+            status: (n.role === "group" ? n.status === "down" && !!n.members && n.members.every((x) => ["down", "absent", "off"].includes(x.status)) : ["down", "critical"].includes(n.status)) ? "down" : "up" };
           const e = c.getElementById(eid); if (e.empty()) c.add({ group: "edges", data: ed }); else e.data(ed);
         }
       });

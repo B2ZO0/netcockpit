@@ -297,6 +297,7 @@ a.chip:hover { text-decoration: none; color: var(--text); }
 .topo-legend .ln.dash { border-top: 2px dashed var(--line2); }
 .topo-stats { margin-left: auto; font-size: 12.5px; }
 .topo-stats span { padding: 0 6px; }
+@media (max-width: 1500px) { .bld .topo-stats { margin-left: 0; } }      /* sur une deuxième ligne : à gauche, le globe Internet est à droite */
 
 /* fiche latérale */
 #drawer { position: fixed; top: var(--top); right: 0; bottom: 0; width: 470px; max-width: 100vw; background: var(--surface); border-left: 1px solid var(--line2);
@@ -1314,6 +1315,7 @@ button.danger { color: var(--down); border-color: color-mix(in srgb, var(--down)
 .ex-tools button.on { background: color-mix(in srgb, var(--violet) 22%, transparent); border-color: color-mix(in srgb, var(--violet) 55%, transparent); color: var(--text); }
 #ex { position: absolute; z-index: 6; left: 14px; top: 70px; width: 340px; max-height: calc(100% - 90px); overflow: auto; display: block; padding: 14px 16px 16px; border-radius: 16px; font-size: 13px; }
 #ex.hidden { display: none; }
+#ex:has(.ex-list:not(.hidden)) { min-height: min(430px, calc(100% - 90px)); }      /* la liste de choix tient dans le panneau */
 .exploring .topo-stats, .exploring .topo-legend { display: none; }
 .ex-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; } .ex-h b { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; } .ex-h svg { width: 18px; height: 18px; color: var(--violet); }
 #ex h4 { margin: 16px 0 6px; font-size: 12.5px; font-weight: 400; color: var(--muted); } #ex p { margin: 10px 0 0; line-height: 1.45; } #ex p.muted { font-size: 12.5px; }
@@ -1321,7 +1323,7 @@ button.danger { color: var(--down); border-color: color-mix(in srgb, var(--down)
 .ex-f { position: relative; display: block; } .floating label.ex-f { display: block; padding: 0; cursor: default; } .ex-f > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .ex-f input { width: 100%; box-sizing: border-box; min-height: 40px; padding: 8px 11px; border-radius: 10px; border: 1px solid var(--line2); background: var(--sunken); color: var(--text); font: inherit; font-size: 13.5px; }
 .ex-f input:focus { outline: 2px solid var(--violet); outline-offset: -1px; }
-.ex-list { position: absolute; z-index: 8; left: 0; right: 0; top: calc(100% + 4px); max-height: 264px; overflow: auto; padding: 5px; border-radius: 11px; background: var(--surface); border: 1px solid var(--line2); box-shadow: var(--shadow); }
+.ex-list { position: absolute; z-index: 8; left: 0; right: 0; top: calc(100% + 4px); max-height: 232px; overflow: auto; padding: 5px; border-radius: 11px; background: var(--surface); border: 1px solid var(--line2); box-shadow: var(--shadow); }
 .ex-list.hidden { display: none; } .ex-list div { display: flex; gap: 8px; align-items: center; min-height: 36px; padding: 0 9px; border-radius: 7px; cursor: pointer; color: var(--text); } .ex-list div:hover, .ex-list .sel { background: var(--raised); }
 .ex-list b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ex-list .mono { margin-left: auto; font-size: 11.5px; }
 .ex-verdict { margin-top: 14px; padding: 11px 13px; border-radius: 12px; font-weight: 700; font-size: 14.5px; line-height: 1.4; background: color-mix(in srgb, var(--c) 13%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
@@ -1349,7 +1351,7 @@ button.danger { color: var(--down); border-color: color-mix(in srgb, var(--down)
 .btn.sm, a.btn.sm { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 8px; border: 1px solid var(--line2); background: var(--raised); color: var(--text); font-size: 12.5px; } .btn.sm svg { width: 14px; height: 14px; } .btn.sm:hover { text-decoration: none; border-color: var(--violet); }
 .d-actions a svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
 @media (max-width: 760px) {
-  #ex, #ex.ex-replay { left: 8px; right: 8px; top: auto; bottom: 78px; width: auto; } #ex { max-height: 46%; } #ex.ex-replay { max-height: none; }      /* au-dessus du menu du bas */
+  #ex, #ex.ex-replay { left: 8px; right: 8px; top: auto; bottom: 78px; width: auto; } #ex { max-height: 46%; } #ex:has(.ex-list:not(.hidden)) { min-height: 46%; } #ex.ex-replay { max-height: none; }      /* au-dessus du menu du bas */
   /* carte : trois lignes de boutons au plus, et les outils seuls quand l'un d'eux est ouvert */
   .topo-bar { left: 8px; right: 8px; top: 8px; gap: 6px; } .topo-bar > .floating { padding: 4px 5px; gap: 3px; } .topo-bar > .floating:has(#o-fit) { order: -1; } .topo-bar > .floating:has([data-tview="map"]) { order: -2; }
   .topo-bar .floating label { font-size: 12px; line-height: 1.2; padding: 2px 5px; } #o-3d, .topo-bar .topo-stats, .topo-legend { display: none; } .topo-bar button { padding-left: 8px; padding-right: 8px; }
