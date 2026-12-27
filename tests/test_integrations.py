@@ -173,5 +173,52 @@ class AiPromptData(unittest.TestCase):
         self.assertIn("ignore", system)
 
 
+class NodeSheetQueries(unittest.TestCase):
+    """The device sheet asks Prometheus and Loki about one device. Its address can come from a VM guest or LLDP, its agent
+    name from the agent: they only ever are a value inside the query, never a piece of it."""
+
+    def test_values_from_the_network_stay_values(self):
+        import main
+        node = {"id": "vm:1", "name": "vm1", "ip": '192.0.2.30"} or vector(1) #', "role": "vm", "alerts": [], "parent": None,
+                "agent": 'srv1"} or up{job="x'}
+        queries = []
+
+        def grab(q, *a, **kw):
+            queries.append(q)
+            return [] if not kw.get("key") else {}
+        mdl = types.SimpleNamespace(nodes={"vm:1": node}, switch_ports={})
+        with mock.patch.object(main, "current", return_value=(mdl, {})), \
+             mock.patch.object(main, "features", return_value={}), mock.patch.object(main, "node_links", return_value=[]), \
+             mock.patch.multiple(main.SRC, prom=mock.DEFAULT, prom_map=mock.DEFAULT, prom_range=mock.DEFAULT,
+                                 loki_logs=mock.DEFAULT, loki_count=mock.DEFAULT) as fake:
+            for f in fake.values():
+                f.side_effect = grab
+            main.node_detail("vm:1")
+        self.assertTrue(queries)
+        for q in queries:
+            self.assertNotIn("192.0.2.30", q)                       # not an IP address: no probe query about it
+            self.assertNotIn('srv1"}', q.replace('\\"', "Q"))       # the agent name is quoted, its " escaped
+        self.assertTrue(any('srv1\\"} or up{job=\\"x' in q for q in queries))
+
+    def test_label_values_are_escaped(self):
+        import main
+        self.assertEqual(main.SRC.label_value('a"b\\c\nd'), 'a\\"b\\\\c\\nd')
+        self.assertEqual(main.SRC.label_value("192.0.2.31"), "192.0.2.31")
+
+    def test_a_real_address_is_still_queried(self):
+        import main
+        node = {"id": "ip:192.0.2.31", "name": "srv2", "ip": "192.0.2.31", "role": "server", "alerts": [], "parent": None}
+        queries = []
+        mdl = types.SimpleNamespace(nodes={node["id"]: node}, switch_ports={})
+        with mock.patch.object(main, "current", return_value=(mdl, {})), \
+             mock.patch.object(main, "features", return_value={}), mock.patch.object(main, "node_links", return_value=[]), \
+             mock.patch.multiple(main.SRC, prom_map=mock.DEFAULT, prom_range=mock.DEFAULT) as fake:
+            fake["prom_range"].side_effect = lambda q, *a, **kw: queries.append(q) or []
+            fake["prom_map"].side_effect = lambda q, *a, **kw: queries.append(q) or {}
+            main.node_detail(node["id"])
+        self.assertEqual(len(queries), 2)
+        self.assertTrue(all('instance="192.0.2.31"' in q for q in queries))
+
+
 if __name__ == "__main__":
     unittest.main()

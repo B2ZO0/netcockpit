@@ -309,17 +309,17 @@ def node_detail(nid):
     d["children"] = [{"id": c["id"], "name": c["name"], "status": c["status"], "role_label": c["role_label"], "ip": c.get("ip"),
                       "link": c.get("link")} for c in mdl.nodes.values() if c.get("parent") == nid][:200]
     ip = n.get("ip")
-    if ip and n["role"] not in ("subnet", "site"):
+    if probe_address(ip) and n["role"] not in ("subnet", "site"):   # une adresse venue d'une VM ou de LLDP : une vraie IP
         s = SRC.prom_range(f'max(probe_icmp_duration_seconds{{job="blackbox_icmp", instance="{ip}", phase="rtt"}}) * 1000', hours=24)
         d["latency_series"] = s[0]["points"] if s else []
         av = SRC.prom_map(f'avg_over_time(probe_success{{job="blackbox_icmp", instance="{ip}"}}[24h]) * 100')
         d["availability_24h"] = round(av[ip], 1) if ip in av else None
     if n.get("agent"):
-        inst = n["agent"]
+        inst = SRC.label_value(n["agent"])   # dans les requêtes ; le nom brut sert à retrouver la série
         cpu = SRC.prom_range(f'({SRC.CPU})', hours=24)
         mem = SRC.prom_range(f'({SRC.MEM})', hours=24)
-        d["cpu_series"] = next((s["points"] for s in cpu if s["labels"].get("instance") == inst), [])
-        d["mem_series"] = next((s["points"] for s in mem if s["labels"].get("instance") == inst), [])
+        d["cpu_series"] = next((s["points"] for s in cpu if s["labels"].get("instance") == n["agent"]), [])
+        d["mem_series"] = next((s["points"] for s in mem if s["labels"].get("instance") == n["agent"]), [])
         disks = SRC.prom(f'(1 - node_filesystem_avail_bytes{{instance="{inst}", fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs|fuse.*"}} '
                          f'/ node_filesystem_size_bytes{{instance="{inst}", fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs|fuse.*"}}) * 100') or []
         disks += SRC.prom(f'(1 - windows_logical_disk_free_bytes{{instance="{inst}", volume!~"HarddiskVolume.*"}} '

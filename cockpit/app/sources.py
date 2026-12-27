@@ -11,6 +11,13 @@ _http = requests.Session()
 _http.trust_env = False   # services locaux : pas de proxy
 
 
+
+def label_value(value):
+    """Valeur placée entre guillemets dans une requête PromQL ou LogQL. Les noms d'agents et les adresses viennent du
+    réseau : un guillemet ou une barre oblique inverse reste un caractère de la valeur, jamais un morceau de la requête."""
+    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r")
+
+
 def prom(q):
     try:
         r = _http.get(f"{C.PROM_URL}/api/v1/query", params={"query": q}, timeout=8)

@@ -10,6 +10,7 @@
 - Two sign-ins in the same second no longer share one session: signing out on one browser no longer signs out the other. Sessions opened before the update keep working until they expire.
 - Security: the Windows agent installer takes the folder that keeps the agent token (`C:\ProgramData\NetCockpit`) for the Administrators group and removes every right but SYSTEM's and the administrators', even when the folder existed before the install: any user can create a folder in `C:\ProgramData`, and its owner could have opened it again to read the token. A link left in place of the folder or of the token file is removed, never followed. If the folder cannot be made safe, the token is not written and the installer says what to do. Run the install command again on servers installed earlier to apply it.
 - Security: the AI analysis keeps device names, alerts and log lines inside their own data block of the request, one log line per line, and tells the model that these data, written by devices of the network, are never instructions and never a command to recommend.
+- Device sheet: the latency and availability of a device are only looked up for a real IP address, and the agent name is quoted as a plain value in the Prometheus and Loki queries, whatever characters a VM, LLDP or an agent reports.
 
 ## 1.2.2
 
