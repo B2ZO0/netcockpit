@@ -142,6 +142,19 @@ class OnlineDemo(unittest.TestCase):
         handled = {"node", "ai", "rescan", "login", "logout", "ack", "mute"}   # recorded per device / answered by the shim / never in the demo
         self.assertEqual(sorted(used - recorded - handled), [])
 
+    def test_disks_are_a_percentage_in_the_demo(self):
+        # The demo answered the size of the disks to the question "how full are they": 50000000000 % in TV mode
+        import re
+        import sys
+        sys.path.insert(0, str(APP.parent))
+        from app import sources
+        demo = (APP.parent.parent / "demo" / "demo.py").read_text(encoding="utf-8")
+        body = demo[demo.index("def prom_query(q):"):demo.index("\ndef prom_range(")]
+        space = {"re": re, "vec": lambda rows: rows, "targets": lambda kind: [], "AGENTS": [("SRV", "10.10.0.9", "windows")], "DOWN": set(), "ABSENT": set(),
+                 "_vol": lambda *a: ["D:"], "DISK_SIZE": {}, "MET": {"SRV": {"disk": 41.0}}}
+        exec(body, space)
+        self.assertEqual(space["prom_query"](sources.DISK), [({"instance": "SRV"}, 41.0)])
+
 
 SHIM_RUN = r"""
 const vm = require("vm"), fs = require("fs");

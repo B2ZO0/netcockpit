@@ -340,7 +340,7 @@ def used_at(inst, vol, t):
     return MET.get(inst, {}).get("disk", 40.0) + r.uniform(-0.8, 0.8)
 
 def prom_query(q):
-    if "node_filesystem_size_bytes{" in q and "windows_logical_disk_size_bytes{" in q:
+    if "node_filesystem_size_bytes{" in q and "windows_logical_disk_size_bytes{" in q and "_avail_bytes" not in q:
         return vec([({"instance": i, ("volume" if o == "windows" else "mountpoint"): v}, DISK_SIZE.get((i, v), 500e9))
                     for i, ip, o in AGENTS for v in _vol(i, ip, o)])
     if q.startswith("(probe_ssl_earliest_cert_expiry") and "instance=" not in q: return vec([])
