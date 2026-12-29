@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 1.3, the redesign: a New style (the 1.2 look stays one click away as Classic), the traffic moving on the map, your building floor by floor in 3D, "I'm on it" on every alert, what is coming up, and the brand of each device. Then what an IT team asks every morning: did the backups work, what changed on the network, where does this VLAN go, how long will the UPS last.
 
