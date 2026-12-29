@@ -72,6 +72,7 @@ T = {
         "pbsi": "  Identifiant du jeton (compte@pbs!nom)", "pbss": "  Secret du jeton (rien ne s'affiche) : ",
         "uni": "Contrôleur UniFi Network : adresse (Entrée pour passer)",
         "uni_keep": "UniFi déjà configuré ({v}). Entrée pour garder, ou nouvelle adresse",
+        "uni_cloud": "unifi.ui.com est le site d'Ubiquiti, pas ton contrôleur. Donne son adresse sur ton réseau, par exemple https://192.0.2.10 (dans UniFi : Paramètres, Gestion, Adresse IP).",
         "uniu": "  Compte local en lecture seule",
         "unip": "  Mot de passe de ce compte (rien ne s'affiche) : ",
         "snmp": "Switchs et firewall : communauté SNMP en lecture seule, ou v3 (Entrée pour passer)",
@@ -143,6 +144,7 @@ T = {
         "pbsi": "  Token ID (account@pbs!name)", "pbss": "  Token secret (nothing is shown): ",
         "uni": "UniFi Network controller: address (Enter to skip)",
         "uni_keep": "UniFi already configured ({v}). Enter to keep, or a new address",
+        "uni_cloud": "unifi.ui.com is Ubiquiti's website, not your controller. Give its address on your network, for example https://192.0.2.10 (in UniFi: Settings, Management, IP address).",
         "uniu": "  Read-only local account",
         "unip": "  Password of that account (nothing is shown): ",
         "snmp": "Switches and firewall: read-only SNMP community, or v3 (Enter to skip)",
@@ -297,6 +299,12 @@ def env_set(values):
 
 
 # ------------------------------------------------------------------ questions
+def unifi_cloud(url):
+    """Le site d'Ubiquiti (unifi.ui.com, account.ui.com…) au lieu du contrôleur."""
+    host = str(url or "").split("://")[-1].split("/")[0].split(":")[0].lower()
+    return host == "ui.com" or host.endswith((".ui.com", ".ubnt.com"))
+
+
 class Ask:
     def __init__(self, lang, interactive):
         self.s, self.i = T[lang], interactive
@@ -508,8 +516,13 @@ def main():
     uni_cur = env.get("UNIFI_URL", "")
     ask.hint("h_uni")
     host = ask("uni_keep", "", v=uni_cur) if uni_cur else ask("uni")
+    if unifi_cloud(host or uni_cur):
+        ask.hint("uni_cloud")
+        host = ask("uni")
+        host = "" if unifi_cloud(host) else host
     if host:
-        env_new["UNIFI_URL"] = (host if host.startswith(("http://", "https://")) else f"https://{host}").rstrip("/")
+        host = host if host.startswith(("http://", "https://")) else f"https://{host}"
+        env_new["UNIFI_URL"] = "/".join(host.split("/")[:3])          # « https://adresse/login » collé depuis le navigateur
         env_new["UNIFI_USER"] = ask("uniu", env.get("UNIFI_USER", ""))
         pw = ask.secret("unip")
         if pw:

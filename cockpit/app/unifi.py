@@ -127,6 +127,8 @@ class Unifi:
 
     def _find(self):
         """Où est le contrôleur, et lequel : application seule (/api) ou UniFi OS (/proxy/network/api)."""
+        if (urlparse(self.bases[0]).hostname or "").endswith("ui.com"):
+            raise RuntimeError("unifi.ui.com est le site d'Ubiquiti : mets l'adresse du contrôleur sur ton réseau dans UNIFI_URL")
         tls_error = other = None
         for base in self.bases:
             try:

@@ -47,5 +47,14 @@ class EnvValues(unittest.TestCase):
         self.assertEqual({k: got[k] for k in got if k in env}, {"SNMP_V3_USER": "ro", "SNMP_V3_AUTH_PROTOCOL": "SHA512"})
 
 
+class UnifiAddress(unittest.TestCase):
+    def test_the_website_of_the_maker_is_not_a_controller(self):
+        import configure
+        for bad in ("https://unifi.ui.com/consoles/AA:1/network/default", "unifi.ui.com", "https://account.ui.com"):
+            self.assertTrue(configure.unifi_cloud(bad), bad)
+        for good in ("https://192.0.2.10", "unifi.example.com:8443", "", None):
+            self.assertFalse(configure.unifi_cloud(good), good)
+
+
 if __name__ == "__main__":
     unittest.main()

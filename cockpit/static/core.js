@@ -240,6 +240,7 @@ const App = (() => {
     el.scrollTop = 0;
     await refresh(true);
     if (state.current !== views[v]) return;          // un autre écran a été ouvert entre-temps
+    if (typeof Liquid !== "undefined") Liquid.arrive(el);
     if (typeof Tour !== "undefined") Tour.maybe();
   }
 

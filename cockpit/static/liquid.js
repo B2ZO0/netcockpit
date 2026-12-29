@@ -44,6 +44,17 @@ const Liquid = (() => {
     setTimeout(() => box.remove(), 650);
   }
 
+  // ------------------------------------------------------------ un écran arrive : il est déjà complet et net, il finit juste sa course
+  /* Jamais de fondu depuis le vide ni de flou : c'était l'éclair à chaque clic. En cliquant vite, rien ne bouge. */
+  let arrived = 0;
+  function arrive(view) {
+    const now = performance.now(), quick = now - arrived < 420;
+    arrived = now;
+    if (quick || !on() || view.classList.contains("enter") || view.classList.contains("full") || !view.animate) return;
+    [...view.children].slice(0, 8).forEach((c, i) =>
+      c.animate([{ transform: `translateY(${10 + i * 5}px)` }, { transform: "none" }], { duration: 300 + i * 25, easing: "cubic-bezier(.2, .8, .2, 1)" }));
+  }
+
   // ------------------------------------------------------------ une nouvelle alerte tombe comme une goutte (pas au premier affichage)
   const seen = new Set();
   let primed = false;
@@ -61,5 +72,5 @@ const Liquid = (() => {
     document.addEventListener("pointerdown", ripple, { passive: true });
   }
 
-  return { init, opening, ripple, drops, on };
+  return { init, opening, ripple, arrive, drops, on };
 })();

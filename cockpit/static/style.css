@@ -1359,3 +1359,8 @@ button.danger { color: var(--down); border-color: color-mix(in srgb, var(--down)
   .ex-tools button { min-height: 40px; } .ex-play { flex-wrap: wrap; gap: 10px; } .ex-now { flex: 1 1 60%; } .ex-now > span { white-space: normal; } .ex-days { order: 3; } .ex-days button, .btn.sm { min-height: 40px; } .ex-list { max-height: 190px; } .ex-list div { min-height: 42px; }
 }
 .lk-foot .lk-build { margin-left: auto; align-self: center; font-size: 12.5px; }
+/* l'icône choisie s'allume : le dessin grossit et le halo respire, la couleur ne quitte jamais l'icône */
+[data-style="new"][data-fx="on"] #nav a.active i { animation: nav-pop .32s cubic-bezier(.3, 1.5, .5, 1); }
+[data-style="new"][data-fx="on"] #nav a.active { animation: nav-glow .5s ease-out; }
+@keyframes nav-pop { from { transform: scale(.72); } to { transform: none; } }
+@keyframes nav-glow { from { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 0 0 4px color-mix(in srgb, var(--violet) 45%, transparent); } }

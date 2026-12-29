@@ -92,6 +92,13 @@ class NoFlash(unittest.TestCase):
         self.assertNotIn("getElementById(\"nav\")", (STATIC / "liquid.js").read_text())
         self.assertRegex((STATIC / "style.css").read_text(), r'\[data-style="new"\] #nav a\.active[^{}]*\{[^{}]*transition: none[^{}]*background: linear-gradient')
 
+    def test_the_arrival_of_a_screen_only_moves_it(self):
+        src = (STATIC / "liquid.js").read_text()
+        body = src[src.index("function arrive("):]
+        body = body[:body.index("\n  }\n")]
+        self.assertNotRegex(body, "opacity|filter|scale", "a screen is whole and sharp from its first image")
+        self.assertIn("quick", body, "clicking quickly, nothing moves")
+
     def test_no_fade_or_blur_when_a_screen_opens(self):
         css = (STATIC / "style.css").read_text()
         for rule in re.findall(r"#view[^{},]*>[^{}]*\{[^{}]*animation:[^{}]*\}", css):

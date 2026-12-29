@@ -28,6 +28,12 @@ def _none():
     return None
 
 
+def label_value(value):
+    """Valeur placée entre guillemets dans une requête PromQL ou LogQL. Les noms d'agents et les adresses viennent du
+    réseau : un guillemet ou une barre oblique inverse reste un caractère de la valeur, jamais un morceau de la requête."""
+    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r")
+
+
 @full_only(_none)
 def prom(q):
     try:
