@@ -16,11 +16,11 @@
 ![Interface : English | Français](https://img.shields.io/badge/interface-English%20%7C%20Fran%C3%A7ais-4cc9f0)
 [![Cité dans Awesome Proxmox VE](https://awesome.re/mentioned-badge.svg)](https://github.com/Corsinvest/awesome-proxmox-ve#monitoring)
 
-[English](README.md) · **Français** · [**Démo en ligne**](https://b2zo0.github.io/netcockpit/) · [🎬 Vidéo (4 min)](https://youtu.be/G1qtRnapp1k) · [📺 Mode télé (2 min)](https://youtu.be/iTcVKcgcrV8) · [Lancer la démo](#-démo-en-une-minute) · [Guide pas à pas](docs/demarrage.md) · [Comment ça marche](docs/comment-ca-marche.md) · [Documentation](docs/)
+[English](README.md) · **Français** · [**Démo en ligne**](https://b2zo0.github.io/netcockpit/) · [🎬 **Bande-annonce 1.3 (2 min)**](https://youtu.be/iojlLzfTnRY) · [📺 Mode télé (2 min)](https://youtu.be/iTcVKcgcrV8) · [Lancer la démo](#-démo-en-une-minute) · [Guide pas à pas](docs/demarrage.md) · [Comment ça marche](docs/comment-ca-marche.md) · [Documentation](docs/)
 
 <a href="https://alternativeto.net/software/netcockpit/about/?utm_source=badge&utm_medium=referral"><img src="https://alternativeto.net/static/badges/badge-wide-dark.svg" alt="NetCockpit on AlternativeTo" height="40"></a>
 
-<img src="docs/images/demo.gif" alt="Démo NetCockpit : vue d'ensemble, chemin entre deux équipements, simulation d'un switch qui tombe, derniers jours rejoués, bâtiment en 3D, thème jour" width="100%">
+<a href="https://youtu.be/iojlLzfTnRY"><img src="docs/images/demo.gif" alt="Démo NetCockpit : vue d'ensemble, chemin entre deux équipements, simulation d'un switch qui tombe, derniers jours rejoués, bâtiment en 3D, thème jour" width="100%"></a>
 
 <sub>Tout ce qui est affiché vient de la démo intégrée : les noms et les adresses IP sont fictifs.</sub>
 
@@ -72,7 +72,7 @@ L'interface suit la langue du navigateur et le thème du système ; les deux se 
 
 ## ⚡ Démo en une minute
 
-**Sans rien installer :** ouvre la [démo en ligne](https://b2zo0.github.io/netcockpit/) dans ton navigateur, ou regarde la [vidéo de 4 minutes](https://youtu.be/G1qtRnapp1k) : présentation, démo et installation pas à pas.
+**Sans rien installer :** ouvre la [démo en ligne](https://b2zo0.github.io/netcockpit/) dans ton navigateur, ou regarde la [bande-annonce de 2 minutes](https://youtu.be/iojlLzfTnRY) (et la [vidéo de 4 minutes](https://youtu.be/G1qtRnapp1k) pour l'installation pas à pas).
 
 La démo simule un réseau complet sur deux sites : firewall, 2 ESXi, 11 VM, switchs, bornes Wi-Fi, imprimantes, téléphones IP, PC, et quelques pannes. **Rien n'est scanné, aucun identifiant n'est nécessaire.**
 
