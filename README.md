@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/logo.svg" width="92" alt="NetCockpit logo">
+<img src="docs/images/logo.svg" width="120" alt="NetCockpit logo">
 
 # NetCockpit
 
@@ -49,7 +49,7 @@ It does not replace Prometheus, Grafana or Zabbix: it **ships them, configures t
 - 🔔 **One alert pipeline.** Prometheus, Loki and Zabbix all go through Alertmanager to Telegram, Discord or email, grouped and de-duplicated: if the firewall dies, you get one message, not 80.
 - ☕ **A morning briefing.** Every weekday at 8:00, one short message on the same channel: what is still down, what went down overnight and came back, new devices, disks and certificates that run out this week.
 - 🤖 **AI diagnosis, optional.** "Explain this problem" on any device and a situation briefing, with a cloud LLM API or a **local model** (Ollama: nothing leaves your network).
-- ✈️ **A real cockpit, not another admin template.** One sentence tells you how things are, the route to the Internet is drawn like the magenta line of a flight plan, and the UI uses [B612](https://github.com/polarsys/b612), the typeface Airbus designed for cockpit screens. Night and day themes, English and French.
+- ✈️ **A real cockpit, not another admin template.** One sentence tells you how things are, the route to the Internet is drawn like the magenta line of a flight plan, and the maps use [B612](https://github.com/polarsys/b612), the typeface Airbus designed for cockpit screens. Night and day themes, English and French.
 - 📦 **One command, no YAML to write.** `./setup.sh` detects your network, asks a few questions with sensible defaults, backs up your settings and starts everything. The cockpit arrives as a ready-made image (amd64 and arm64): nothing to compile. Later, `./setup.sh --update` moves to the latest published version without touching your settings or history.
 
 ## 📸 Screenshots
