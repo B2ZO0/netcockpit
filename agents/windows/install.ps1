@@ -76,7 +76,8 @@ if ($p.ExitCode -ne 0) { Write-Error "Installation d'Alloy échouée (code $($p.
 #    quelqu'un d'autre, son propriétaire pourrait rouvrir les droits et lire le jeton. Le script prend donc lui-même la
 #    propriété du dossier (groupe Administrateurs), ne garde que SYSTEM et les administrateurs, et vérifie le résultat
 #    avant d'écrire le jeton. Un lien (jonction, lien symbolique) posé à la place du dossier ou du fichier est retiré, sans
-#    toucher à ce vers quoi il pointe.
+#    toucher à ce vers quoi il pointe. Le fichier du jeton reçoit ensuite ses propres droits (rien d'hérité), vérifiés eux
+#    aussi : il reste protégé même si quelqu'un rouvre plus tard les droits du dossier.
 $keepSids = @("S-1-5-18", "S-1-5-32-544")   # SYSTEM, Administrateurs (SID : indépendant de la langue du système)
 
 function Remove-Link([string]$Path) {
@@ -116,6 +117,41 @@ function Protect-TokenFolder([string]$Dir) {
   return (Test-TokenFolder $Dir)
 }
 
+function Get-ServiceSid([string]$RunAs) {
+  # compte du service Alloy (« .\svc-alloy », « EXEMPLE\svc-alloy ») -> son SID ; SYSTEM (cas normal) -> rien à ajouter
+  if (-not $RunAs -or $RunAs -match '^(LocalSystem|NT AUTHORITY\\SYSTEM)$') { return "" }
+  if ($RunAs -match '^NT AUTHORITY\\Local ?Service$') { return "S-1-5-19" }     # comptes de service intégrés de Windows
+  if ($RunAs -match '^NT AUTHORITY\\Network ?Service$') { return "S-1-5-20" }
+  $name = $RunAs -replace '^\.\\', ($env:COMPUTERNAME + '\')
+  try { return (New-Object Security.Principal.NTAccount $name).Translate([Security.Principal.SecurityIdentifier]).Value }
+  catch { return $null }
+}
+
+function Test-TokenFile([string]$File, [string]$ReaderSid) {
+  $item = Get-Item -LiteralPath $File -Force -ErrorAction SilentlyContinue
+  if (-not $item -or $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+  $acl = Get-Acl -LiteralPath $File
+  if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne "S-1-5-32-544") { return $false }
+  if (-not $acl.AreAccessRulesProtected) { return $false }
+  $allowed = @($keepSids) + @($ReaderSid | Where-Object { $_ })
+  $sids = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object { $_.IdentityReference.Value })
+  return ($sids.Count -gt 0) -and -not ($sids | Where-Object { $allowed -notcontains $_ })
+}
+
+function Protect-TokenFile([string]$File, [string]$ReaderSid) {
+  # droits propres au fichier, sans compter sur ceux du dossier : propriétaire Administrateurs, rien d'hérité,
+  # SYSTEM et Administrateurs en contrôle total, le compte du service Alloy (s'il n'est pas SYSTEM) en lecture seule
+  & takeown.exe /F $File /A | Out-Null
+  if ($LASTEXITCODE -ne 0) { return $false }
+  & icacls.exe $File /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:F" | Out-Null
+  if ($LASTEXITCODE -ne 0) { return $false }
+  if ($ReaderSid) {
+    & icacls.exe $File /grant:r "*${ReaderSid}:R" | Out-Null
+    if ($LASTEXITCODE -ne 0) { return $false }
+  }
+  return (Test-TokenFile $File $ReaderSid)
+}
+
 $tokenDir = Join-Path $env:ProgramData "NetCockpit"
 $tokenFile = Join-Path $tokenDir "agent-token"
 $auth = ""
@@ -124,11 +160,20 @@ if ($Token) {
     Write-Error "Impossible de protéger le dossier $tokenDir (propriétaire Administrateurs, accès SYSTEM et administrateurs seulement) : le jeton n'a pas été écrit. Supprime ce dossier s'il ne vient pas de NetCockpit, puis relance le script."
     exit 1
   }
+  # le service Alloy tourne en principe sous SYSTEM ; s'il a son propre compte, ce compte peut lire le jeton (lecture seule)
+  $runAs = (Get-CimInstance Win32_Service -Filter "Name='Alloy'" -ErrorAction SilentlyContinue).StartName
+  $readerSid = Get-ServiceSid $runAs
+  if ($null -eq $readerSid) {
+    Write-Error "Le service Alloy tourne sous le compte $runAs, introuvable : le jeton n'a pas été écrit. Remets le service sous le compte Système local, puis relance le script."
+    exit 1
+  }
   Remove-Link $tokenFile   # un fichier déjà là (ou un lien vers un autre fichier) est remplacé, jamais suivi
   [IO.File]::WriteAllText($tokenFile, $Token, (New-Object Text.UTF8Encoding $false))
-  # le service Alloy tourne en principe sous SYSTEM ; s'il a son propre compte, ce compte peut lire le jeton
-  $runAs = (Get-CimInstance Win32_Service -Filter "Name='Alloy'" -ErrorAction SilentlyContinue).StartName
-  if ($runAs -and $runAs -notmatch '^(LocalSystem|NT AUTHORITY\\SYSTEM)$') { & icacls.exe $tokenFile /grant "${runAs}:R" | Out-Null }
+  if (-not (Protect-TokenFile $tokenFile $readerSid)) {
+    Remove-Item -LiteralPath $tokenFile -Force -ErrorAction SilentlyContinue
+    Write-Error "Impossible de donner au fichier $tokenFile ses propres droits (propriétaire Administrateurs, accès SYSTEM et administrateurs seulement) : le jeton a été retiré. Relance le script ; si cela recommence, supprime le dossier $tokenDir puis relance-le."
+    exit 1
+  }
   $auth = 'bearer_token_file = "' + ($tokenFile -replace '\\', '/') + '"'
 } else {
   Remove-Item $tokenFile -Force -ErrorAction SilentlyContinue

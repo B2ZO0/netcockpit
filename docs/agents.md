@@ -33,7 +33,7 @@ Invoke-Command -ComputerName DC01,FILESRV01,APPSRV01 -FilePath .\agents\windows\
 
 What it does:
 - downloads one fixed version of the Alloy installer from GitHub (the one tested with NetCockpit), checks its SHA-256 and installs it silently; the same version or a newer one already there is kept;
-- stores the agent token in `C:\ProgramData\NetCockpit\agent-token`, readable by SYSTEM and administrators only: the installer makes the Administrators group the owner of that folder and removes any other right, even if the folder existed before (any user can create a folder in `C:\ProgramData`). If it cannot, it stops without writing the token;
+- stores the agent token in `C:\ProgramData\NetCockpit\agent-token`, readable by SYSTEM and administrators only: the installer makes the Administrators group the owner of that folder and removes any other right, even if the folder existed before (any user can create a folder in `C:\ProgramData`). If it cannot, it stops without writing the token. The token file then gets its own rights, checked right after it is written: owner Administrators, nothing inherited from the folder, SYSTEM and administrators only (plus read-only for the Alloy service account if Alloy does not run as SYSTEM). If that fails, the file is removed and the installer stops;
 - writes a config with the Windows exporter (CPU, memory, disks, network, services) and the **System** and **Application** event logs (level mapped from the numeric value, so it works with any Windows language);
 - enables the "File and Printer Sharing (Echo Request)" firewall rule, so the cockpit can ping the server (`-NoPing` to skip).
 

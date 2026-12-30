@@ -1,10 +1,10 @@
-# Runs the token-folder functions of agents/windows/install.ps1 with simulated takeown.exe, icacls.exe and Get-Acl,
+# Runs the token-folder and token-file functions of agents/windows/install.ps1 with simulated takeown.exe, icacls.exe and Get-Acl,
 # on real folders and links (PowerShell 7, Linux or Windows). Called by tests/test_agent_token.py; prints "ok <case>".
 param([Parameter(Mandatory = $true)][string]$Installer)
 $ErrorActionPreference = "Stop"
 
 $ast = [Management.Automation.Language.Parser]::ParseFile($Installer, [ref]$null, [ref]$null)
-$wanted = "Remove-Link", "Test-TokenFolder", "Protect-TokenFolder"
+$wanted = "Remove-Link", "Test-TokenFolder", "Protect-TokenFolder", "Get-ServiceSid", "Test-TokenFile", "Protect-TokenFile"
 foreach ($f in $ast.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
   if ($wanted -contains $f.Name) { . ([ScriptBlock]::Create($f.Extent.Text)) }
 }
@@ -115,6 +115,43 @@ try {
   Reset-Acl $ADMINS @((rule $SYSTEM $false), (rule $ADMINS $false)) $false
   Check (-not (Test-TokenFolder $dir)) "inherited rights not protected"
   "ok refused"
+
+  # 6. The token file gets its own rights, whatever its folder gives it
+  $dir = Join-Path $root "fresh"; $file = Join-Path $dir "agent-token"
+  [IO.File]::WriteAllText($file, "token")
+  Reset-Acl "S-1-5-21-1-2-3-500" @((rule $SYSTEM $true), (rule $ADMINS $true), (rule $USERS $true))
+  Check (Protect-TokenFile $file "") "token file protected"
+  Check ($script:Sd.Owner -eq $ADMINS -and $script:Sd.Protected -and (Only-Kept)) "token file ACL: nothing inherited, SYSTEM and Administrators only"
+  Check ($script:Calls[0] -like "takeown /F*agent-token /A") "ownership of the file taken first"
+  Check (-not ($script:Calls -match "/grant:r \*:R")) "no reader granted when Alloy runs as SYSTEM"
+  "ok file"
+
+  # 7. Alloy under its own account: that account may read the token, nothing more
+  $SVC = "S-1-5-21-1111111111-2222222222-3333333333-1002"
+  Reset-Acl $ADMINS @((rule $SYSTEM $true), (rule $ADMINS $true))
+  Check (Protect-TokenFile $file $SVC) "token file protected with a service account"
+  Check ($script:Calls -contains "icacls $file /grant:r *${SVC}:R") "service account granted read only"
+  Check (Test-TokenFile $file $SVC) "service account accepted"
+  Check (-not (Test-TokenFile $file "")) "the same account is refused when Alloy runs as SYSTEM"
+  Check ((Get-ServiceSid "LocalSystem") -eq "" -and (Get-ServiceSid "NT AUTHORITY\SYSTEM") -eq "" -and (Get-ServiceSid "") -eq "") "SYSTEM needs no reader"
+  Check ((Get-ServiceSid "NT AUTHORITY\LocalService") -eq "S-1-5-19" -and (Get-ServiceSid "NT AUTHORITY\NetworkService") -eq "S-1-5-20") "built-in service accounts"
+  Check ($null -eq (Get-ServiceSid "EXAMPLE\nc-no-such-account-1f3a")) "unknown account"
+  "ok service"
+
+  # 8. Anything that cannot be done on the file means no token
+  Reset-Acl $INTRUDER @((rule $ADMINS $true)); $script:Fail.takeown = $true
+  Check (-not (Protect-TokenFile $file "")) "takeown refused on the file"
+  Reset-Acl $INTRUDER @((rule $INTRUDER $false), (rule $ADMINS $true))
+  Check (-not (Protect-TokenFile $file "")) "a right given beforehand to someone else is caught by the check"
+  Reset-Acl $ADMINS @((rule $SYSTEM $false), (rule $ADMINS $false)) $false
+  Check (-not (Test-TokenFile $file "")) "inherited rights on the file not protected"
+  Reset-Acl $ADMINS @((rule $SYSTEM $false), (rule $ADMINS $false)) $true
+  Check (Test-TokenFile $file "") "a protected file passes"
+  Check (-not (Test-TokenFile $dir "")) "a folder is not a token file"
+  $victim2 = Join-Path $root "victim2.txt"; Set-Content -LiteralPath $victim2 -Value "original"
+  $link2 = Join-Path $root "token-link2"; New-Item -ItemType SymbolicLink -Path $link2 -Target $victim2 | Out-Null
+  Check (-not (Test-TokenFile $link2 "")) "a link is not a token file"
+  "ok file-refused"
 } finally {
   Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 }

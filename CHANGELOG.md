@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Security: the Windows agent installer now gives the token file (`C:\ProgramData\NetCockpit\agent-token`) its own rights right after writing it, instead of relying only on those of its folder: owner Administrators, nothing inherited, SYSTEM and administrators only, plus read-only for the Alloy service account when Alloy does not run as SYSTEM (granted by its SID, `LocalService` and `NetworkService` included). The result is checked; if it is not right, the token file is removed and the installer stops and says what to do. The token stays closed even if the rights of the folder are opened again later. Run the install command again on servers installed earlier to apply it. Checked on simulated `takeown`, `icacls` and `Get-Acl` with PowerShell 7 in CI; not tested on a real Windows server yet.
+
 ## 1.3.0
 
 1.3, the redesign: a New style (the 1.2 look stays one click away as Classic), the traffic moving on the map, your building floor by floor in 3D, "I'm on it" on every alert, what is coming up, and the brand of each device. Then what an IT team asks every morning: did the backups work, what changed on the network, where does this VLAN go, how long will the UPS last.

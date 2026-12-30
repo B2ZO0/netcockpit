@@ -227,6 +227,22 @@ class WindowsAgent(unittest.TestCase):
         self.assertLess(block.index("Remove-Link $tokenFile"), block.index("WriteAllText($tokenFile"))
         self.assertIn("[IO.Directory]::Delete($Path, $false)", self.PS1)    # a link goes, never what it points to
 
+    def test_token_file_gets_its_own_rights_right_after_it_is_written(self):
+        # the file must not rely only on its folder: rights opened again on the folder later must not reach the token
+        protect = self.PS1[self.PS1.index("function Protect-TokenFile"):self.PS1.index("\n}\n", self.PS1.index("function Protect-TokenFile"))]
+        self.assertLess(protect.index("takeown.exe /F $File /A"), protect.index("/inheritance:r"))
+        self.assertIn('/inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:F"', protect)
+        self.assertIn('/grant:r "*${ReaderSid}:R"', protect)                # the Alloy account, if not SYSTEM: read only
+        self.assertIn("return (Test-TokenFile $File $ReaderSid)", protect)
+        block = self.PS1[self.PS1.index("if ($Token) {\n  if (-not (Protect-TokenFolder"):self.PS1.index("} else {", self.PS1.index("if ($Token) {\n  if (-not (Protect-TokenFolder"))]
+        written = block.index("WriteAllText($tokenFile")
+        self.assertLess(block.index("Get-ServiceSid $runAs"), written)
+        after = block[written:]
+        self.assertLess(after.index("Protect-TokenFile $tokenFile $readerSid"), after.index("$auth ="))
+        failed = after[after.index("Protect-TokenFile"):after.index("$auth =")]
+        self.assertLess(failed.index("Remove-Item -LiteralPath $tokenFile"), failed.index("exit 1"))   # no token left behind
+        self.assertNotIn('/grant "${runAs}:R"', self.PS1)                  # by SID now, checked afterwards
+
     @unittest.skipUnless(shutil.which("pwsh"), "PowerShell (pwsh) is not installed")
     def test_installer_parses(self):
         ps1 = ROOT / "agents" / "windows" / "install.ps1"
@@ -243,7 +259,8 @@ class WindowsAgent(unittest.TestCase):
                               "-Installer", str(ROOT / "agents" / "windows" / "install.ps1")],
                              capture_output=True, text=True, timeout=300)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-        self.assertEqual(run.stdout.split(), ["ok", "fresh", "ok", "squatted", "ok", "link", "ok", "token-link", "ok", "refused"])
+        self.assertEqual(run.stdout.split(), ["ok", "fresh", "ok", "squatted", "ok", "link", "ok", "token-link", "ok", "refused",
+                                              "ok", "file", "ok", "service", "ok", "file-refused"])
 
 
 class SetupScreen(unittest.TestCase):
