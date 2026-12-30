@@ -16,7 +16,7 @@
 ![Interface : English | Français](https://img.shields.io/badge/interface-English%20%7C%20Fran%C3%A7ais-4cc9f0)
 [![Cité dans Awesome Proxmox VE](https://awesome.re/mentioned-badge.svg)](https://github.com/Corsinvest/awesome-proxmox-ve#monitoring)
 
-[English](README.md) · **Français** · [**Démo en ligne**](https://b2zo0.github.io/netcockpit/) · [🎬 **Bande-annonce 1.3 (2 min)**](https://youtu.be/iojlLzfTnRY) · [📺 Mode télé (2 min)](https://youtu.be/iTcVKcgcrV8) · [Lancer la démo](#-démo-en-une-minute) · [Guide pas à pas](docs/demarrage.md) · [Comment ça marche](docs/comment-ca-marche.md) · [Documentation](docs/)
+[English](README.md) · **Français** · [**Démo en ligne**](https://b2zo0.github.io/netcockpit/) · [🎬 **Bande-annonce 1.3 (2 min)**](https://youtu.be/iojlLzfTnRY) · [📺 Mode télé (2 min)](https://youtu.be/iTcVKcgcrV8) · [Lancer la démo](#-démo-en-une-minute) · [Guide pas à pas](docs/demarrage.md) · [Comment ça marche](docs/comment-ca-marche.md) · [Comparatif](docs/comparaison.md) · [Documentation](docs/)
 
 <a href="https://alternativeto.net/software/netcockpit/about/?utm_source=badge&utm_medium=referral"><img src="https://alternativeto.net/static/badges/badge-wide-dark.svg" alt="NetCockpit on AlternativeTo" height="40"></a>
 

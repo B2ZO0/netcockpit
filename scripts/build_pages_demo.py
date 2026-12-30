@@ -14,6 +14,22 @@ OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "
 PORT = "18088"
 BASE = f"http://127.0.0.1:{PORT}/"
 REPO = "https://github.com/B2ZO0/netcockpit"
+TITLE = "NetCockpit demo: open-source network monitoring with a live map"
+ABOUT = ("NetCockpit is a free, self-hosted network monitoring cockpit for small IT teams and homelabs. It discovers the network, "
+         "draws a live topology map, shows the path between two devices and what would be cut off if a switch failed. "
+         "One command installs Prometheus, Grafana, Loki and Zabbix. Read-only, MIT licence.")
+IMAGE = "https://raw.githubusercontent.com/B2ZO0/netcockpit/main/docs/images/social-preview.png"
+# What search engines and link previews read: without it, the demo is an empty page to them
+HEAD = f"""<title>{TITLE}</title>
+<meta name="description" content="{ABOUT}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{TITLE}">
+<meta property="og:description" content="{ABOUT}">
+<meta property="og:image" content="{IMAGE}">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{json.dumps({"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "NetCockpit", "description": ABOUT, "applicationCategory": "Network monitoring", "operatingSystem": "Linux, Docker", "license": "https://opensource.org/licenses/MIT", "url": REPO, "sameAs": [REPO], "image": IMAGE, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}})}</script>"""
+NOSCRIPT = f"""<noscript><h1>NetCockpit</h1><p>{ABOUT}</p><p><a href="{REPO}">Source code and installation</a> ·
+<a href="{REPO}/blob/main/docs/comparison.md">Compared with Zabbix, LibreNMS, PRTG and Uptime Kuma</a></p></noscript>"""
 
 
 def fnv(s):
@@ -86,6 +102,7 @@ def main():
         shim = open(os.path.join(ROOT, "scripts", "demo-shim.js"), encoding="utf-8").read()
         html = html.replace('<script src="lib/cytoscape.min.js"></script>',
                             f"<script>\n{shim}\n</script>\n" + '<script src="lib/cytoscape.min.js"></script>', 1)
+        html = html.replace("<title>NetCockpit</title>", HEAD, 1).replace("</body>", NOSCRIPT + "\n</body>", 1)
         open(os.path.join(OUT, "index.html"), "w", encoding="utf-8").write(html)
         open(os.path.join(OUT, ".nojekyll"), "w").close()
         print(f"static demo: {OUT} ({len(os.listdir(data))} answers, {len(ids)} devices)")
